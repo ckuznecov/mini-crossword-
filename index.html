@@ -1,0 +1,2695 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Мини-кроссворды</title>
+  <!-- Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       Цветовые токены: Тёмная («Матовый графит») и Светлая («Тёплая бумага»)
+       ========================================================================== */
+    :root,
+    [data-theme="dark"] {
+      --bg-app: #141619;
+      --bg-surface: #1B1E23;
+      --bg-surface-hover: #252932;
+      --bg-cell: #1E2126;
+      --border-cell: #2C313A;
+      --text-main: #E4E6EB;
+      --text-muted: #8E95A2;
+      --text-number: #7A8290;
+
+      --cell-word-bg: #263140;
+      --cell-word-border: #37475B;
+
+      --cell-active-bg: #D99B52;
+      --cell-active-border: #E5AC68;
+      --cell-active-text: #141619;
+
+      --cell-solved-bg: #22362B;
+      --cell-solved-border: #2F4D3C;
+      --cell-solved-text: #9ADCB2;
+
+      --cell-error-bg: #4A2528;
+      --cell-error-border: #6D3439;
+      --cell-error-text: #F29B9B;
+
+      --key-bg: #23272F;
+      --key-active: #363E4C;
+      --key-special-bg: #2C313C;
+      --key-text: #E4E6EB;
+      --key-shadow: rgba(0, 0, 0, 0.36);
+
+      --popup-bg: #323846;
+      --popup-border: #4A5468;
+      --popup-text: #FFFFFF;
+
+      --badge-bg: rgba(217, 155, 82, 0.16);
+      --badge-text: #E2AA66;
+      --modal-overlay: rgba(10, 12, 15, 0.76);
+      --divider: #262A32;
+      --progress-track: #252932;
+    }
+
+    [data-theme="light"] {
+      --bg-app: #F3EFE6;
+      --bg-surface: #FAF7F0;
+      --bg-surface-hover: #ECE6DA;
+      --bg-cell: #FAF7F0;
+      --border-cell: #DDD6C7;
+      --text-main: #2B2A27;
+      --text-muted: #767065;
+      --text-number: #8C8579;
+
+      --cell-word-bg: #E6DEC8;
+      --cell-word-border: #D2C7AA;
+
+      --cell-active-bg: #D99B52;
+      --cell-active-border: #C4873E;
+      --cell-active-text: #141619;
+
+      --cell-solved-bg: #DDECE0;
+      --cell-solved-border: #BDD8C3;
+      --cell-solved-text: #1F5736;
+
+      --cell-error-bg: #F4D8D8;
+      --cell-error-border: #DDA8A8;
+      --cell-error-text: #9E2E35;
+
+      --key-bg: #FAF7F0;
+      --key-active: #E4DDD0;
+      --key-special-bg: #EAE3D5;
+      --key-text: #2B2A27;
+      --key-shadow: rgba(43, 42, 39, 0.11);
+
+      --popup-bg: #FFFFFF;
+      --popup-border: #D5CCB9;
+      --popup-text: #2B2A27;
+
+      --badge-bg: rgba(217, 155, 82, 0.2);
+      --badge-text: #9E631D;
+      --modal-overlay: rgba(43, 42, 39, 0.46);
+      --divider: #E4DDD0;
+      --progress-track: #E5DEC9;
+    }
+
+    /* ==========================================================================
+       Базовый сброс и оболочка приложения
+       ========================================================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+      touch-action: manipulation;
+      transition: background-color 0.22s ease, color 0.22s ease;
+    }
+
+    .app-root {
+      width: 100%;
+      max-width: 480px;
+      height: var(--tg-viewport-stable-height, 100dvh);
+      min-height: 100dvh;
+      margin: 0 auto;
+      position: relative;
+      background-color: var(--bg-app);
+      overflow: hidden;
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-app);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.985);
+      z-index: 0;
+    }
+
+    .screen.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+      z-index: 2;
+    }
+
+    /* Общие кнопки и бейджи */
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--divider);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .icon-btn:hover { background: var(--bg-surface-hover); }
+    .icon-btn:active { transform: scale(0.93); }
+
+    .icon-btn svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.95;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .theme-badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       ЭКРАН 1: КАРТА УРОВНЕЙ (50 уровней)
+       ========================================================================== */
+    .map-header {
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 12px;
+      background: var(--bg-app);
+      border-bottom: 1px solid var(--divider);
+      flex-shrink: 0;
+      z-index: 5;
+    }
+
+    .map-header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .brand-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand-title {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--cell-solved-text);
+      opacity: 0.75;
+      display: inline-block;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .sync-dot.syncing {
+      background: var(--cell-active-bg);
+      transform: scale(1.25);
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .progress-track {
+      flex: 1;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--progress-track);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #D99B52, #9ADCB2);
+      transition: width 0.35s ease;
+    }
+
+    .progress-count {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      min-width: 44px;
+      text-align: right;
+    }
+
+    .map-scroll {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .continue-card {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      border: 1px solid var(--cell-active-border);
+      background: linear-gradient(135deg, rgba(217, 155, 82, 0.16), rgba(217, 155, 82, 0.05));
+      color: var(--text-main);
+      cursor: pointer;
+      font-family: inherit;
+      text-align: left;
+      margin-bottom: 18px;
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    .continue-card:active { transform: scale(0.985); }
+
+    .continue-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--badge-text);
+      margin-bottom: 3px;
+    }
+
+    .continue-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .continue-sub {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .continue-play-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--cell-active-bg);
+      color: #141619;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .stage-section {
+      margin-bottom: 20px;
+    }
+
+    .stage-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding: 0 2px;
+    }
+
+    .stage-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .stage-meta {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .levels-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .lvl-card {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 13px;
+      border: 1.5px solid var(--divider);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 0.1s ease, border-color 0.15s ease, background-color 0.15s ease;
+      padding: 4px;
+    }
+
+    .lvl-card:active { transform: scale(0.94); }
+
+    .lvl-card.completed {
+      background: var(--cell-solved-bg);
+      border-color: var(--cell-solved-border);
+      color: var(--cell-solved-text);
+    }
+
+    .lvl-card.current {
+      border-color: var(--cell-active-bg);
+      box-shadow: 0 0 0 1px var(--cell-active-bg);
+    }
+
+    .lvl-card.thematic:not(.completed) {
+      background: linear-gradient(180deg, var(--bg-surface), rgba(217, 155, 82, 0.08));
+    }
+
+    .lvl-num {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .lvl-tag {
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--badge-text);
+      line-height: 1;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .lvl-card.completed .lvl-tag {
+      color: var(--cell-solved-text);
+      opacity: 0.85;
+    }
+
+    .lvl-check {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 14px;
+      height: 14px;
+      color: var(--cell-solved-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ==========================================================================
+       ЭКРАН 2: ИГРОВОЙ ЭКРАН (строго 100dvh без скролла)
+       ========================================================================== */
+    .game-screen {
+      justify-content: space-between;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 4px;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .level-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--divider);
+      color: var(--text-main);
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    /* Игровое поле */
+    .board-area {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 12px;
+      position: relative;
+    }
+
+    .grid-container {
+      display: grid;
+      gap: 3.5px;
+      width: 100%;
+      max-width: 356px;
+      max-height: 100%;
+      aspect-ratio: 1 / 1;
+    }
+
+    .cell {
+      position: relative;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.13s ease, border-color 0.13s ease, color 0.13s ease, transform 0.09s ease;
+    }
+
+    .cell.empty {
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .cell.playable {
+      background: var(--bg-cell);
+      border: 1.5px solid var(--border-cell);
+      color: var(--text-main);
+    }
+
+    .cell.in-word {
+      background: var(--cell-word-bg);
+      border-color: var(--cell-word-border);
+    }
+
+    .cell.solved {
+      background: var(--cell-solved-bg);
+      border-color: var(--cell-solved-border);
+      color: var(--cell-solved-text);
+    }
+
+    .cell.active {
+      background: var(--cell-active-bg);
+      border-color: var(--cell-active-border);
+      color: var(--cell-active-text);
+      transform: scale(1.03);
+      z-index: 2;
+    }
+
+    .cell.error {
+      background: var(--cell-error-bg) !important;
+      border-color: var(--cell-error-border) !important;
+      color: var(--cell-error-text) !important;
+    }
+
+    .cell.pop {
+      animation: cellPop 0.25s ease;
+    }
+
+    @keyframes cellPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.09); }
+      100% { transform: scale(1); }
+    }
+
+    .cell-number {
+      position: absolute;
+      top: 2px;
+      left: 3px;
+      font-size: 8.5px;
+      font-weight: 600;
+      line-height: 1;
+      color: var(--text-number);
+      pointer-events: none;
+    }
+
+    .cell.active .cell-number { color: rgba(20, 22, 25, 0.72); }
+    .cell.solved .cell-number { color: var(--cell-solved-text); opacity: 0.75; }
+
+    .cell-letter {
+      font-size: clamp(14px, 4.4vw, 22px);
+      line-height: 1;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+
+    /* Панель текущего вопроса */
+    .clue-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin: 0 6px 6px;
+      padding: 6px 4px;
+      background: var(--bg-surface);
+      border: 1px solid var(--divider);
+      border-radius: 12px;
+      flex-shrink: 0;
+      min-height: 48px;
+    }
+
+    .clue-nav-btn {
+      width: 32px;
+      height: 34px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .clue-nav-btn:hover { background: var(--bg-surface-hover); color: var(--text-main); }
+    .clue-nav-btn:active { transform: scale(0.92); }
+
+    .clue-content {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 8px;
+    }
+
+    .clue-meta {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--badge-text);
+      margin-bottom: 1px;
+      letter-spacing: 0.02em;
+    }
+
+    .clue-text {
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.22;
+      color: var(--text-main);
+    }
+
+    /* ==========================================================================
+       Клавиатура ЙЦУКЕН (100% ширины, 3px зазоры, высокие клавиши, без АБВ)
+       ========================================================================== */
+    .keyboard {
+      width: 100%;
+      padding: 2px 3px calc(6px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+      touch-action: none;
+    }
+
+    .kb-row {
+      display: flex;
+      justify-content: center;
+      gap: 3px;
+      width: 100%;
+    }
+
+    .kb-key {
+      flex: 1;
+      min-width: 0;
+      height: clamp(44px, 6.8dvh, 54px);
+      border: none;
+      border-radius: 7px;
+      background: var(--key-bg);
+      color: var(--key-text);
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+      box-shadow: 0 1px 2px var(--key-shadow);
+      transition: background-color 0.07s ease, transform 0.06s ease;
+      touch-action: none;
+    }
+
+    .kb-key.backspace {
+      flex: 1.85;
+      background: var(--key-special-bg);
+    }
+
+    .kb-key.pressed {
+      background: var(--key-active) !important;
+      transform: scale(0.95);
+    }
+
+    .kb-key .sub-hint {
+      position: absolute;
+      top: 2px;
+      right: 3px;
+      font-size: 8.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .kb-key svg {
+      width: 21px;
+      height: 21px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.1;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+    }
+
+    /* Всплывающий пузырёк предпросмотра буквы */
+    .key-popup {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 54px;
+      height: 62px;
+      border-radius: 12px;
+      background: var(--popup-bg);
+      border: 1.5px solid var(--popup-border);
+      color: var(--popup-text);
+      font-size: 28px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
+      pointer-events: none;
+      z-index: 120;
+      opacity: 0;
+      transform: translate(-50%, -100%) scale(0.9);
+      transition: opacity 0.06s ease, transform 0.06s ease;
+      will-change: left, top, opacity, transform;
+    }
+
+    .key-popup.visible {
+      opacity: 1;
+      transform: translate(-50%, -100%) scale(1);
+    }
+
+    /* Тост-уведомление */
+    .toast {
+      position: fixed;
+      top: calc(56px + env(safe-area-inset-top, 0px));
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: var(--bg-surface);
+      border: 1px solid var(--divider);
+      color: var(--text-main);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 80;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Модальное окно победы */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--modal-overlay);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 90;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 350px;
+      background: var(--bg-surface);
+      border: 1px solid var(--divider);
+      border-radius: 20px;
+      padding: 22px 20px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.36);
+      transform: translateY(10px) scale(0.98);
+      transition: transform 0.2s ease;
+    }
+
+    .modal-backdrop.open .modal-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .win-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 18px;
+      background: var(--cell-solved-bg);
+      color: var(--cell-solved-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 12px;
+    }
+
+    .win-title {
+      text-align: center;
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .win-subtitle {
+      text-align: center;
+      font-size: 13.5px;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+    }
+
+    .win-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .stat-box {
+      background: var(--bg-app);
+      border: 1px solid var(--divider);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .stat-label {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 13px;
+      border-radius: 14px;
+      border: none;
+      background: var(--cell-active-bg);
+      color: #141619;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+
+    .primary-btn:active { transform: scale(0.98); }
+
+    .secondary-btn {
+      width: 100%;
+      padding: 11px;
+      margin-top: 8px;
+      border-radius: 14px;
+      border: 1px solid var(--divider);
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-root">
+    <!-- ======================================================================
+         ЭКРАН 1: КАРТА УРОВНЕЙ (50 уровней)
+         ====================================================================== -->
+    <section class="screen active" id="mapScreen" aria-label="Карта уровней">
+      <header class="map-header">
+        <div class="map-header-top">
+          <div class="brand-block">
+            <div class="brand-title">
+              Мини-кроссворды
+              <span class="sync-dot" id="syncDot" title="Прогресс синхронизирован"></span>
+            </div>
+            <div class="brand-sub">50 уровней • от разминки к испытанию</div>
+          </div>
+          <button class="icon-btn" id="mapThemeBtn" title="Сменить тему" aria-label="Сменить тему"></button>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <div class="progress-count" id="progressCount">0 / 50</div>
+        </div>
+      </header>
+
+      <div class="map-scroll" id="mapScroll">
+        <button class="continue-card" id="continueBtn">
+          <div>
+            <div class="continue-label" id="continueLabel">Продолжить игру</div>
+            <div class="continue-title" id="continueTitle">Уровень 1 • Разминка</div>
+            <div class="continue-sub" id="continueSub">Сетка 5×5</div>
+          </div>
+          <div class="continue-play-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+          </div>
+        </button>
+
+        <div id="stagesContainer"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         ЭКРАН 2: ИГРОВОЙ ЭКРАН
+         ====================================================================== -->
+    <section class="screen game-screen hidden" id="gameScreen" aria-label="Игровое поле">
+      <header class="top-bar">
+        <div class="top-left">
+          <button class="icon-btn" id="backToMapBtn" title="К карте уровней" aria-label="К карте уровней">
+            <svg viewBox="0 0 24 24">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <div class="level-pill" id="levelPill">Уровень 1</div>
+        </div>
+
+        <div class="top-actions">
+          <button class="icon-btn" id="hintBtn" title="Открыть букву" aria-label="Открыть букву">
+            <svg viewBox="0 0 24 24">
+              <path d="M9 18h6"></path>
+              <path d="M10 22h4"></path>
+              <path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path>
+            </svg>
+          </button>
+
+          <button class="icon-btn" id="checkBtn" title="Проверить ошибки" aria-label="Проверить ошибки">
+            <svg viewBox="0 0 24 24">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+          </button>
+
+          <button class="icon-btn" id="gameThemeBtn" title="Сменить тему" aria-label="Сменить тему"></button>
+        </div>
+      </header>
+
+      <main class="board-area">
+        <div class="grid-container" id="grid"></div>
+      </main>
+
+      <section class="clue-bar" aria-live="polite">
+        <button class="clue-nav-btn" id="prevClueBtn" aria-label="Предыдущий вопрос">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+
+        <div class="clue-content" id="clueContent" title="Нажмите, чтобы сменить направление">
+          <div class="clue-meta" id="clueMeta">→ 1 • По горизонтали</div>
+          <div class="clue-text" id="clueText">Загрузка...</div>
+        </div>
+
+        <button class="clue-nav-btn" id="nextClueBtn" aria-label="Следующий вопрос">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+      </section>
+
+      <section class="keyboard" id="keyboard" aria-label="Клавиатура ЙЦУКЕН"></section>
+    </section>
+
+    <!-- Всплывающий пузырёк предпросмотра буквы -->
+    <div class="key-popup" id="keyPopup" aria-hidden="true"></div>
+
+    <!-- Тост-уведомление -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Модальное окно победы -->
+    <div class="modal-backdrop" id="winModal">
+      <div class="modal-card">
+        <div class="win-icon">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <div class="win-title" id="winTitle">Уровень пройден!</div>
+        <div class="win-subtitle" id="winSubtitle">Отличная разминка для ума</div>
+        <div class="win-stats">
+          <div class="stat-box">
+            <div class="stat-val" id="winTime">0:00</div>
+            <div class="stat-label">Время</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="winHints">0</div>
+            <div class="stat-label">Подсказок</div>
+          </div>
+        </div>
+        <button class="primary-btn" id="nextLevelBtn">Следующий уровень</button>
+        <button class="secondary-btn" id="winToMapBtn">К карте уровней</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. TELEGRAM WEBAPP SDK & ХАПТИК & ЦВЕТА ШАПКИ
+       ========================================================================== */
+    const tg = window.Telegram?.WebApp || null;
+    const hasCloudStorage = Boolean(tg && tg.CloudStorage && typeof tg.CloudStorage.getItems === 'function');
+
+    if (tg) {
+      try {
+        tg.ready();
+        tg.expand();
+      } catch (_) {}
+    }
+
+    function hapticSelect() {
+      try { tg?.HapticFeedback?.selectionChanged(); } catch (_) {}
+    }
+    function hapticImpact(style = 'light') {
+      try { tg?.HapticFeedback?.impactOccurred(style); } catch (_) {}
+    }
+    function hapticNotify(type = 'success') {
+      try { tg?.HapticFeedback?.notificationOccurred(type); } catch (_) {}
+    }
+
+    function syncTelegramColors(theme) {
+      if (!tg) return;
+      const bg = theme === 'dark' ? '#141619' : '#F3EFE6';
+      try {
+        if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor(bg);
+        if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor(bg);
+      } catch (_) {}
+    }
+
+    /* ==========================================================================
+       2. СЛОВАРЬ (400+ уникальных русских существительных, Ё -> Е, 3..8 букв)
+       ========================================================================== */
+    const EASY_WORDS = [
+      ['ДОМ','Жилое здание'],['КОТ','Домашний питомец, любящий молоко'],['СОН','Ночной отдых организма'],
+      ['ЛЕС','Большой участок земли, поросший деревьями'],['НОС','Орган обоняния'],['РОТ','Орган для приёма пищи и речи'],
+      ['ЛЕД','Замёрзшая вода'],['МЕД','Сладкий продукт пчеловодства'],['СЫР','Молочный продукт из свёрнутого молока'],
+      ['ЧАЙ','Ароматный горячий напиток из листьев'],['СОК','Жидкость, выжатая из фруктов или овощей'],['ЛУК','Огородное растение, от которого текут слёзы'],
+      ['МАК','Полевой цветок с красными лепестками'],['ДУБ','Могучее дерево с желудями'],['ЕЛЬ','Хвойное новогоднее дерево'],
+      ['РАК','Речное членистоногое с клешнями'],['КИТ','Самое большое морское млекопитающее'],['ЖУК','Насекомое с твёрдыми надкрыльями'],
+      ['ОСА','Полосатое жалящее насекомое'],['УЖ','Неядовитая змея с жёлтыми пятнами'],['ЕЖ','Колючий лесной зверёк'],
+      ['ЛЕВ','Царь зверей с густой гривой'],['БЫК','Крупное рогатое животное'],['ПЕС','Верный друг человека'],
+      ['МЕЧ','Старинное холодное оружие с длинным клинком'],['ЩИТ','Доспех для защиты от ударов'],['ШАР','Геометрическое тело круглой формы'],
+      ['КУБ','Правильный шестигранник'],['КОД','Система условных знаков для шифрования'],['ТОК','Направленное движение заряженных частиц'],
+      ['ГАЗ','Вещество в парообразном состоянии'],['ПАР','Вода в газообразном состоянии'],['ДЫМ','Летучие продукты горения'],
+      ['МОРЕ','Большой водоём с солёной водой'],['РЕКА','Постоянный природный поток воды'],['ГОРА','Высокая возвышенность на земной поверхности'],
+      ['ПОЛЕ','Большой безлесный участок земли'],['ЛУНА','Естественный спутник Земли'],['НЕБО','Пространство над землёй'],
+      ['СНЕГ','Белые зимние осадки'],['ГРАД','Ледяные шарики, падающие с неба'],['ГРОМ','Гулкий звук во время грозы'],
+      ['ЗИМА','Самое холодное время года'],['ЛЕТО','Самое тёплое время года'],['НОЧЬ','Тёмное время суток'],
+      ['ДЕНЬ','Светлое время суток'],['УТРО','Начало дня после рассвета'],['РУКА','Часть тела от плеча до кисти'],
+      ['НОГА','Нижняя конечность человека'],['ГЛАЗ','Орган зрения'],['УХО','Орган слуха'],
+      ['ЗУБ','Костное образование во рту'],['ХЛЕБ','Основной продукт из печёного теста'],['СУП','Жидкое первое блюдо'],
+      ['КАША','Блюдо из сваренной крупы'],['ТОРТ','Праздничный сладкий десерт'],['СОЛЬ','Белая приправа для усиления вкуса'],
+      ['ВОДА','Прозрачная жидкость, основа жизни'],['МОСТ','Сооружение для перехода через реку'],['СТОЛ','Мебель с горизонтальной поверхностью'],
+      ['СТУЛ','Мебель для сидения со спинкой'],['ОКНО','Проём в стене для света'],['КЛЮЧ','Инструмент для открывания замка'],
+      ['КНИГА','Печатное издание со страницами'],['РУЧКА','Письменная принадлежность с чернилами'],['ЛАМПА','Осветительный прибор'],
+      ['ЧАСЫ','Прибор для измерения времени'],['СЛОН','Самое крупное сухопутное животное'],['ВОЛК','Хищный лесной зверь из семейства псовых'],
+      ['ЛИСА','Рыжая хитрая лесная хищница'],['ТИГР','Полосатая большая дикая кошка'],['ЗАЯЦ','Длинноухий прыгучий зверёк'],
+      ['РЫБА','Водное позвоночное с жабрами'],['УТКА','Водоплавающая птица с широким клювом'],['СОВА','Ночная хищная птица'],
+      ['ГУСЬ','Крупная водоплавающая птица'],['КОНЬ','Благородное верховое животное'],['ОВЦА','Домашнее животное, дающее шерсть'],
+      ['КОЗА','Рогатое домашнее животное, дающее молоко'],['РОЗА','Цветок с шипами и нежным ароматом'],['ЛИПА','Дерево с душистыми медоносными цветами'],
+      ['КЛЕН','Дерево с резными осенними листьями'],['ИВА','Дерево с гибкими свисающими ветвями'],['ГРИБ','Лесной дар со шляпкой и ножкой'],
+      ['ЯБЛОКО','Сочный садовый плод'],['ГРУША','Сладкий фрукт вытянутой формы'],['СЛИВА','Сочный плод с косточкой'],
+      ['АРБУЗ','Большая полосатая сладкая ягода'],['ДЫНЯ','Ароматный жёлтый бахчевой плод'],['СОКОЛ','Быстрая хищная птица'],
+      ['ОРЕЛ','Крупная горная хищная птица'],['БЕРЕГ','Полоса земли вдоль водоёма'],['ВЕТЕР','Движение воздуха в атмосфере'],
+      ['ДОЖДЬ','Капли воды, падающие из туч'],['ТУМАН','Скопление мелких капель влаги у земли'],['ПЕСОК','Сыпучая порода на пляже'],
+      ['КАМЕНЬ','Твёрдая горная порода'],['ОГОНЬ','Пламя, дающее свет и тепло'],['ЗЕМЛЯ','Почва или третья планета от Солнца']
+    ];
+
+    const MEDIUM_WORDS = [
+      ['КОМПАС','Прибор для определения сторон света'],['СОРОКА','Белобокая птица, любящая блестящее'],['СЕКРЕТ','То, что держат в тайне'],
+      ['АРКА','Дугообразное перекрытие проёма'],['ЯКОРЬ','Металлическое устройство для удержания судна'],['ПАРУС','Ткань, ловящая ветер на корабле'],
+      ['МАЯК','Башня с огнём для ориентира кораблям'],['ОСТРОВ','Участок суши, окружённый водой'],['ВУЛКАН','Гора, извергающая лаву и пепел'],
+      ['ВОДОПАД','Падение потока реки с высокого уступа'],['РАДУГА','Разноцветная дуга на небе после дождя'],['МОЛНИЯ','Яркий электрический разряд в грозу'],
+      ['ЗЕРКАЛО','Гладкая поверхность, отражающая свет'],['КАРТИНА','Произведение живописи на холсте'],['ПОРТРЕТ','Изображение человека в искусстве'],
+      ['ПЕЙЗАЖ','Изображение природы в живописи'],['СЛОВАРЬ','Книга с перечнем и толкованием слов'],['АЛФАВИТ','Упорядоченный набор букв языка'],
+      ['УЧЕБНИК','Книга для изучения предмета'],['ТЕТРАДЬ','Сшитые листы бумаги для записей'],['КАРАНДАШ','Письменный инструмент с графитовым стержнем'],
+      ['ЛАСТИК','Резинка для стирания карандаша'],['ЛИНЕЙКА','Инструмент для измерения и черчения линий'],['ЦИРКУЛЬ','Инструмент для вычерчивания окружностей'],
+      ['ФОНАРИК','Карманный источник света'],['РЮКЗАК','Сумка для ношения на спине'],['ЧЕМОДАН','Дорожный ящик для вещей'],
+      ['ЗОНТИК','Приспособление для защиты от дождя'],['ПЛАТОК','Квадратный кусок ткани'],['ПЕРЧАТКА','Одежда для кисти руки с пальцами'],
+      ['ШАРФИК','Тёплая повязка на шею'],['КОШЕЛЕК','Небольшая сумочка для денег'],['БИЛЕТ','Документ на право проезда или входа'],
+      ['ПАСПОРТ','Основной документ гражданина'],['ПОДАРОК','Вещь, которую дарят на праздник'],['ПРАЗДНИК','Торжественный день веселья'],
+      ['ЗАГАДКА','Иносказательное описание, которое нужно отгадать'],['СКАЗКА','Вымышленная история с чудесами'],['ЛЕГЕНДА','Древнее поэтическое предание'],
+      ['РОМАН','Крупное повествовательное произведение'],['ПОЭМА','Большое стихотворное произведение'],['СЮЖЕТ','Ход событий в художественном произведении'],
+      ['ГЕРОЙ','Главное действующее лицо истории'],['КОМИК','Актёр, исполняющий смешные роли'],['ЦИРК','Арена для акробатов, клоунов и фокусников'],
+      ['КЛОУН','Весёлый артист цирка'],['ФОКУС','Ловкий трюк иллюзиониста'],['МАСКА','Накладка на лицо для карнавала'],
+      ['КОРОНА','Головной убор монарха'],['ЗАМОК','Укреплённый средневековый дворец'],['РЫЦАРЬ','Средневековый конный воин в латах'],
+      ['ДРАКОН','Мифический огнедышащий змей'],['ФЕНИКС','Мифическая птица, возрождающаяся из пепла'],['АМУЛЕТ','Предмет, приносящий удачу и защиту'],
+      ['КЛАД','Спрятанные в земле сокровища'],['МОНЕТА','Металлический денежный знак'],['ЗОЛОТО','Благородный жёлтый металл'],
+      ['СЕРЕБРО','Благородный белый металл'],['АЛМАЗ','Самый твёрдый драгоценный камень'],['ЯНТАРЬ','Окаменелая древняя смола'],
+      ['ЖЕМЧУГ','Перламутровое образование из раковины'],['КОРАЛЛ','Морской полип, образующий рифы'],['РАКУШКА','Известковый домик моллюска'],
+      ['ДЕЛЬФИН','Умное дружелюбное морское животное'],['ПИНГВИН','Нелетающая птица Антарктиды'],['ЖИРАФ','Самое высокое животное с длинной шеей'],
+      ['ЗЕБРА','Африканская полосатая лошадь'],['ВЕРБЛЮД','Пустынное животное с горбами'],['МЕДВЕДЬ','Крупный лесной зверь, впадающий в спячку'],
+      ['БЕЛКА','Пушистый грызун, живущий на деревьях'],['БОБЕР','Грызун, строящий плотины на реках'],['ЕНОТ','Зверёк с полосатым хвостом и «маской»'],
+      ['ПАНДА','Чёрно-белый бамбуковый медведь'],['КОАЛА','Австралийский сумчатый зверёк на эвкалипте'],['КЕНГУРУ','Сумчатое животное, передвигающееся прыжками'],
+      ['ФЛАМИНГО','Длинноногая птица с розовым оперением'],['ПАВЛИН','Птица с роскошным веерообразным хвостом'],['ПОПУГАЙ','Яркая тропическая птица, умеющая говорить'],
+      ['ЛАСТОЧКА','Перелётная птица с раздвоенным хвостом'],['СНЕГИРЬ','Зимняя птица с красной грудкой'],['ДЯТЕЛ','Лесная птица, стучащая клювом по коре'],
+      ['БАБОЧКА','Насекомое с яркими нежными крыльями'],['СТРЕКОЗА','Хищное насекомое с прозрачными крыльями'],['МУРАВЕЙ','Трудолюбивое общественное насекомое'],
+      ['ПЧЕЛА','Насекомое, собирающее нектар и делающее мёд'],['ПАУК','Восьминогое членистоногое, плетущее сеть'],['УЛИТКА','Медлительный моллюск с домиком на спине'],
+      ['ЧЕРЕПАХА','Рептилия с прочным панцирем'],['ЯЩЕРИЦА','Юркая рептилия, способная отбрасывать хвост'],['КРОКОДИЛ','Крупная водная хищная рептилия']
+    ];
+
+    const HARD_WORDS = [
+      ['ФОРМУЛА','Краткая запись математического правила'],['ГИПОТЕЗА','Научное предположение, требующее проверки'],
+      ['АКСИОМА','Утверждение, принимаемое без доказательств'],['ТЕОРЕМА','Математическое утверждение, требующее доказательства'],
+      ['ПАРАДОКС','Неожиданное суждение, противоречащее здравому смыслу'],['МЕТАФОРА','Образное сравнение в литературе'],
+      ['СИНОНИМ','Слово, близкое по значению к другому'],['АНТОНИМ','Слово с противоположным значением'],
+      ['ЭПИЛОГ','Заключительная часть литературного произведения'],['ПРОЛОГ','Вводная часть книги или спектакля'],
+      ['МОНОЛОГ','Развёрнутая речь одного действующего лица'],['ДИАЛОГ','Разговор между двумя людьми'],
+      ['РЕЗОНАНС','Резкое усиление колебаний при совпадении частот'],['ИМПУЛЬС','Кратковременный толчок или количество движения'],
+      ['СПЕКТР','Разложение света на составляющие цвета'],['ПРИЗМА','Оптическое тело, преломляющее свет'],
+      ['ИНЕРЦИЯ','Свойство тела сохранять состояние покоя или движения'],['ГРАВИТАЦИЯ','Сила взаимного притяжения тел'],
+      ['МОЛЕКУЛА','Мельчайшая частица вещества, сохраняющая его свойства'],['ЭЛЕКТРОН','Отрицательно заряженная элементарная частица'],
+      ['ИЗОТОП','Разновидность атома с разным числом нейтронов'],['КАТАЛИЗ','Ускорение химической реакции особым веществом'],
+      ['КРИСТАЛЛ','Твёрдое тело с упорядоченной решёткой атомов'],['МИНЕРАЛ','Природное химическое соединение в земной коре'],
+      ['БАЗАЛЬТ','Тёмная вулканическая горная порода'],['ГРАНИТ','Прочная зернистая горная порода'],
+      ['МРАМОР','Благородный камень для скульптур и отделки'],['ОБСИДИАН','Вулканическое природное стекло'],
+      ['САПФИР','Драгоценный камень глубокого синего цвета'],['ИЗУМРУД','Драгоценный камень насыщенного зелёного цвета'],
+      ['РУБИН','Драгоценный камень ярко-красного цвета'],['ТОПАЗ','Прозрачный золотистый или голубой самоцвет'],
+      ['ЛАБИРИНТ','Запутанная сеть ходов и коридоров'],['ОБЕЛИСК','Сужающийся кверху каменный памятный столб'],
+      ['ПИРАМИДА','Древняя монументальная гробница в Египте'],['СФИНКС','Мифическое существо с телом льва и головой человека'],
+      ['АНТИЧНОСТЬ','Эпоха Древней Греции и Древнего Рима'],['РЕНЕССАНС','Эпоха Возрождения в европейской культуре'],
+      ['БАРОККО','Пышный архитектурный и художественный стиль'],['ГОТИКА','Средневековый стиль со стрельчатыми сводами'],
+      ['ФРЕСКА','Живопись красками по сырой штукатурке'],['МОЗАИКА','Узор из мелких кусочков цветного стекла или камня'],
+      ['ВИТРАЖ','Орнамент из цветного стекла в оконном проёме'],['ГРАВЮРА','Оттиск рисунка с резной доски'],
+      ['СКУЛЬПТУРА','Объёмное произведение искусства из камня или бронзы'],['ЭТЮД','Небольшое подготовительное произведение художника'],
+      ['ПАЛИТРА','Дощечка для смешивания красок'],['МОЛЬБЕРТ','Подставка для холста художника'],
+      ['МАЭСТРО','Почётное обращение к выдающемуся музыканту'],['ВИРТУОЗ','Исполнитель, в совершенстве владеющий техникой'],
+      ['ДЕБЮТ','Первое публичное выступление или начало партии'],['АПОГЕЙ','Высшая точка расцвета или удалённости орбиты'],
+      ['ЗЕНИТ','Точка небесной сферы прямо над головой'],['ГОРИЗОНТ','Видимая граница между небом и землёй'],
+      ['МИРАЖ','Оптический обман в пустыне или на море'],['ЦИКЛОН','Атмосферный вихрь с низким давлением в центре'],
+      ['МУССОН','Устойчивый сезонный ветер в тропиках'],['ШТИЛЬ','Полное безветрие на море'],
+      ['ФАРВАТЕР','Безопасный проход для судов среди мелей'],['ШХУНА','Парусное судно с косыми парусами'],
+      ['ФРЕГАТ','Быстроходный трёхмачтовый парусный корабль'],['КАРАВЕЛЛА','Лёгкое парусное судно эпохи открытий'],
+      ['КОМПАКТ','Небольшой и удобный по размерам предмет'],['ФЕНОМЕН','Редкое, необычное или исключительное явление'],
+      ['АРТЕФАКТ','Предмет древней материальной культуры'],['СИМВОЛ','Условный знак, выражающий глубокий смысл'],
+      ['ЭМБЛЕМА','Отличительный графический знак организации'],['ГЕРБ','Официальный отличительный знак государства или города'],
+      ['ХРОНИКА','Последовательная запись исторических событий'],['АРХИВ','Собрание ценных исторических документов'],
+      ['МАНУСКРИПТ','Древняя рукописная книга или свиток'],['ПАПИРУС','Древнеегипетский материал для письма'],
+      ['ПЕРГАМЕНТ','Материал для письма из выделанной кожи'],['КАЛЛИГРАФИЯ','Искусство красивого и чёткого письма']
+    ];
+
+    /* 10 тематических пулов для уровней 5, 10, 15, 20, 25, 30, 35, 40, 45, 50 */
+    const THEMATIC_POOLS = {
+      5: {
+        name: 'Еда',
+        icon: '🍽️',
+        words: [
+          ['САЛАТ','Холодное блюдо из нарезанных овощей'],['МЯТА','Ароматная трава для чая и десертов'],
+          ['КАКАО','Горячий шоколадный напиток'],['СЫРНИК','Творожная оладья на завтрак'],
+          ['ЛАЙМ','Кислый зелёный цитрус'],['ТОРТ','Праздничный десерт с кремом'],
+          ['ПИЦЦА','Итальянская лепёшка с сыром и начинкой'],['ПАСТА','Итальянские макаронные изделия'],
+          ['СУШИ','Японское блюдо из риса и рыбы'],['БОРЩ','Густой красный суп со свёклой'],
+          ['ПЛОВ','Восточное блюдо из риса с мясом и специями'],['БЛИН','Тонкая румяная лепёшка на сковороде'],
+          ['ПИРОГ','Выпечка с начинкой внутри'],['БУЛКА','Мягкое пшеничное хлебобулочное изделие'],
+          ['КОФЕ','Бодрящий напиток из обжаренных зёрен'],['КЕФИР','Полезный кисломолочный напиток'],
+          ['ТВОРОГ','Белый кисломолочный продукт'],['ОМЛЕТ','Блюдо из взбитых яиц на сковороде']
+        ]
+      },
+      10: {
+        name: 'Природа',
+        icon: '🌿',
+        words: [
+          ['БЕРЕЗА','Белоствольное дерево с чёрными полосками'],['СОСНА','Высокое хвойное дерево с длинной хвоей'],
+          ['ОСИНА','Дерево с дрожащими на ветру листьями'],['РЯБИНА','Дерево с гроздьями красных осенних ягод'],
+          ['РОМАШКА','Полевой цветок с белыми лепестками и жёлтой серединой'],['ТЮЛЬПАН','Весенний луковичный цветок в форме бокала'],
+          ['ЛАНДЫШ','Нежный лесной цветок с белыми колокольчиками'],['ВАСИЛЕК','Синий полевой цветок среди колосьев'],
+          ['РОДНИК','Чистый природный источник воды из-под земли'],['РУЧЕЙ','Небольшой звонкий водный поток'],
+          ['БОЛОТО','Увлажнённый участок земли со мхом и кочками'],['ОЗЕРО','Природный водоём, окружённый сушей'],
+          ['ТАЙГА','Обширный северный хвойный лес'],['СТЕПЬ','Бескрайняя равнина, поросшая травой'],
+          ['ТУНДРА','Северная безлесная природная зона'],['ОПУШКА','Край леса, переходящий в поле'],
+          ['ПОЛЯНА','Открытый участок земли среди леса'],['РОСА','Капельки влаги на траве ранним утром']
+        ]
+      },
+      15: {
+        name: 'Космос',
+        icon: '🪐',
+        words: [
+          ['КОСМОС','Бесконечное пространство за пределами Земли'],['МАРС','Красная планета Солнечной системы'],
+          ['ВЕНЕРА','Самая горячая планета Солнечной системы'],['САТУРН','Планета-гигант со знаменитыми кольцами'],
+          ['ЮПИТЕР','Крупнейшая планета Солнечной системы'],['УРАН','Ледяной гигант, вращающийся «на боку»'],
+          ['НЕПТУН','Самая дальняя большая планета от Солнца'],['ПЛУТОН','Известная карликовая планета на краю системы'],
+          ['ЗВЕЗДА','Гигантский раскалённый газовый шар'],['КОМЕТА','Небесное тело с ярким светящимся хвостом'],
+          ['МЕТЕОР','«Падающая звезда», сгорающая в атмосфере'],['ОРБИТА','Путь движения планеты вокруг звезды'],
+          ['РАКЕТА','Аппарат для полётов за пределы атмосферы'],['СПУТНИК','Тело, вращающееся вокруг планеты'],
+          ['СКАФАНДР','Герметичный костюм космонавта'],['КРАТЕР','Чашеобразное углубление на поверхности Луны'],
+          ['ЭКЛИПТИКА','Видимый годовой путь Солнца по небу'],['КВАЗАР','Сверхъяркое ядро далёкой галактики']
+        ]
+      },
+      20: {
+        name: 'Кино',
+        icon: '🎬',
+        words: [
+          ['ФИЛЬМ','Художественное или документальное кинопроизведение'],['КАДР','Отдельный снимок на киноплёнке'],
+          ['ДУБЛЬ','Повторная съёмка одной и той же сцены'],['СЦЕНА','Законченный эпизод действия в фильме'],
+          ['АКТЕР','Исполнитель ролей в кино и театре'],['АКТРИСА','Женщина, исполняющая роли в кино'],
+          ['РОЛЬ','Образ, воплощаемый артистом на экране'],['РЕЖИССЕР','Главный постановщик фильма'],
+          ['СЦЕНАРИЙ','Литературная основа будущего фильма'],['МОНТАЖ','Сборка отснятых кадров в единое кино'],
+          ['ТИТРЫ','Список создателей фильма на экране'],['ПРЕМЬЕРА','Первый публичный показ новой картины'],
+          ['КАМЕРА','Аппарат для съёмки движущегося изображения'],['ЭКРАН','Поверхность, на которую проецируется кино'],
+          ['ОСКАР','Знаменитая золотая кинопремия'],['КАМЕО','Короткое появление известного лица в фильме'],
+          ['ТРЕЙЛЕР','Короткий рекламный ролик перед выходом фильма'],['СИКВЕЛ','Продолжение популярного фильма']
+        ]
+      },
+      25: {
+        name: 'География',
+        icon: '🌍',
+        words: [
+          ['НИЛ','Одна из длиннейших рек мира в Африке'],['ВОЛГА','Крупнейшая река Европы'],
+          ['БАЙКАЛ','Самое глубокое озеро на планете'],['АЛЬПЫ','Высокая горная система в Европе'],
+          ['АНДЫ','Длиннейшая горная цепь в Южной Америке'],['ЭВЕРЕСТ','Высочайшая горная вершина Земли'],
+          ['САХАРА','Крупнейшая жаркая пустыня мира'],['АРКТИКА','Северная полярная область Земли'],
+          ['ЭКВАТОР','Воображаемая линия, делящая Землю пополам'],['ПОЛЮС','Крайняя северная или южная точка планеты'],
+          ['МАТЕРИК','Огромный массив суши, омываемый океанами'],['ОКЕАН','Крупнейший водный объект на Земле'],
+          ['ПРОЛИВ','Узкое водное пространство между двумя участками суши'],['ЗАЛИВ','Часть моря, глубоко вдающаяся в сушу'],
+          ['АТОЛЛ','Коралловый остров в форме кольца'],['ГЕЙЗЕР','Источник, периодически выбрасывающий фонтан горячей воды'],
+          ['ЛЕДНИК','Медленно движущаяся масса льда в горах'],['ДЕЛЬТА','Разветвлённое устье крупной реки']
+        ]
+      },
+      30: {
+        name: 'Спорт',
+        icon: '🏆',
+        words: [
+          ['ФУТБОЛ','Командная игра с мячом и воротами'],['ХОККЕЙ','Командная игра с шайбой и клюшками на льду'],
+          ['ТЕННИС','Игра ракетками через сетку'],['БОКС','Единоборство в перчатках на ринге'],
+          ['ШАХМАТЫ','Интеллектуальная игра на клетчатой доске'],['ШАШКИ','Настольная игра с фишками на 64 клетках'],
+          ['ГОЛ','Забитый мяч или шайба в ворота соперника'],['ПАС','Точная передача мяча партнёру по команде'],
+          ['МАТЧ','Официальная встреча двух соперников'],['РАУНД','Отрезок времени в боксёрском поединке'],
+          ['ФИНИШ','Конечная черта беговой дистанции'],['СТАРТ','Начало спортивного состязания'],
+          ['РЕКОРД','Высшее достижение в спорте'],['МЕДАЛЬ','Награда призёру соревнований'],
+          ['КУБОК','Почётный трофей победителя турнира'],['ТРЕНЕР','Наставник, готовящий спортсменов'],
+          ['АРБИТР','Судья, следящий за правилами игры'],['СТАДИОН','Крупная арена для соревнований и зрителей']
+        ]
+      },
+      35: {
+        name: 'Музыка',
+        icon: '🎵',
+        words: [
+          ['НОТА','Графический знак музыкального звука'],['АККОРД','Созвучие из трёх и более звуков'],
+          ['РИТМ','Чередование сильных и слабых долей в музыке'],['ТЕМП','Скорость исполнения музыкального произведения'],
+          ['ГАММА','Последовательный ряд звуков вверх или вниз'],['ОКТАВА','Интервал из восьми ступеней звукоряда'],
+          ['ГИТАРА','Популярный струнный щипковый инструмент'],['СКРИПКА','Смычковый инструмент с высоким певучим голосом'],
+          ['ФЛЕЙТА','Духовой инструмент с нежным звучанием'],['ТРУБА','Медный духовой инструмент с ярким тембром'],
+          ['БАРАБАН','Ударный инструмент с натянутой мембраной'],['РОЯЛЬ','Большой концертный клавишный инструмент'],
+          ['АРФА','Древний щипковый инструмент с множеством струн'],['ОРГАН','Величественный клавишно-духовой инструмент'],
+          ['ОРКЕСТР','Большой коллектив музыкантов'],['ХОР','Коллектив певцов, исполняющих музыку вместе'],
+          ['ОПЕРА','Музыкально-театральное произведение с пением'],['ВАЛЬС','Плавный бальный танец в размере три четверти']
+        ]
+      },
+      40: {
+        name: 'Город',
+        icon: '🏙️',
+        words: [
+          ['УЛИЦА','Дорога с домами и тротуарами в городе'],['ПРОСПЕКТ','Широкая прямая главная улица'],
+          ['ПЛОЩАДЬ','Большое открытое пространство в центре города'],['БУЛЬВАР','Широкая аллея с деревьями для прогулок'],
+          ['ПЕРЕУЛОК','Небольшая улочка, соединяющая две более крупные'],['ТРОТУАР','Пешеходная дорожка вдоль проезжей части'],
+          ['ФОНТАН','Архитектурное сооружение со струями воды'],['СКВЕР','Небольшой уютный городской сад'],
+          ['ПАРК','Обширная зелёная зона отдыха в городе'],['МЕТРО','Скоростной подземный городской транспорт'],
+          ['ТРАМВАЙ','Рельсовый городской электротранспорт'],['АВТОБУС','Многоместный пассажирский транспорт'],
+          ['ВОКЗАЛ','Здание для обслуживания пассажиров поездов'],['МУЗЕЙ','Учреждение, хранящее памятники истории и искусства'],
+          ['ТЕАТР','Здание для постановки спектаклей'],['РАТУША','Здание городского управления в Европе'],
+          ['ВИТРИНА','Большое окно магазина с выставленным товаром'],['ФАСАД','Лицевая наружная сторона здания']
+        ]
+      },
+      45: {
+        name: 'Дом',
+        icon: '🛋️',
+        words: [
+          ['ДИВАН','Мягкая мебель для отдыха всей семьи'],['КРЕСЛО','Удобный мягкий стул с подлокотниками'],
+          ['ШКАФ','Корпусная мебель для хранения одежды'],['ПОЛКА','Настенная доска для книг и мелочей'],
+          ['КОМОД','Невысокий шкаф с выдвижными ящиками'],['КРОВАТЬ','Мебель для комфортного сна'],
+          ['ПОДУШКА','Мягкая подкладка под голову во время сна'],['ОДЕЯЛО','Тёплое покрывало для сна'],
+          ['ПЛЕД','Уютное вязаное или шерстяное покрывало'],['КОВЕР','Тканое напольное покрытие'],
+          ['ШТОРА','Тканевая занавеска на окне'],['ЛЮСТРА','Подвесной потолочный светильник'],
+          ['КАМИН','Домашний очаг с живым огнём'],['КУХНЯ','Помещение для приготовления пищи'],
+          ['БАЛКОН','Выступающая площадка с перилами на фасаде'],['ЧЕРДАК','Пространство под крышей дома'],
+          ['ЧАЙНИК','Посуда для кипячения воды'],['ЧАШКА','Небольшой сосуд с ручкой для горячих напитков']
+        ]
+      },
+      50: {
+        name: 'Техника',
+        icon: '⚙️',
+        words: [
+          ['РОБОТ','Автоматическая машина, выполняющая задачи человека'],['СЕРВЕР','Мощный компьютер, хранящий и отдающий данные'],
+          ['МОНИТОР','Экран для вывода изображения с компьютера'],['ПРОЦЕССОР','Главный вычислительный чип устройства'],
+          ['ПИКСЕЛЬ','Мельчайшая цветная точка на цифровом экране'],['АЛГОРИТМ','Точный порядок действий для решения задачи'],
+          ['МАТРИЦА','Светочувствительный элемент цифровой камеры'],['БАТАРЕЯ','Источник автономного электрического питания'],
+          ['ДАТЧИК','Устройство, измеряющее параметры среды'],['АНТЕННА','Устройство для приёма и передачи радиоволн'],
+          ['РАДАР','Система обнаружения объектов радиоволнами'],['ЛАЗЕР','Источник узкого мощного светового луча'],
+          ['ДРОН','Беспилотный летательный аппарат'],['ТУРБИНА','Двигатель с вращающимися лопастями'],
+          ['ДИЗЕЛЬ','Двигатель внутреннего сгорания на тяжёлом топливе'],['МОТОР','Устройство, преобразующее энергию в движение'],
+          ['ШЕСТЕРНЯ','Зубчатое колесо в механизме'],['МАГНИТ','Тело, способное притягивать железо']
+        ]
+      }
+    };
+
+    /* ==========================================================================
+       3. ДЕТЕРМИНИРОВАННЫЙ ГЕНЕРАТОР 50 УРОВНЕЙ (Mulberry32 + строгая валидация)
+       ========================================================================== */
+    const TOTAL_LEVELS = 50;
+    const STAGES = [
+      { id: 'warmup',    title: 'Разминка',       sub: '5×5 • 4–6 слов',  from: 1,  to: 5,  size: 5, minW: 4, maxW: 6 },
+      { id: 'engage',    title: 'Втягивание',     sub: '6×6 • 6–8 слов',  from: 6,  to: 15, size: 6, minW: 6, maxW: 8 },
+      { id: 'main',      title: 'Основной режим', sub: '7×7 • 7–10 слов', from: 16, to: 35, size: 7, minW: 7, maxW: 10 },
+      { id: 'challenge', title: 'Испытание',      sub: '8×8 • 9–12 слов', from: 36, to: 50, size: 8, minW: 9, maxW: 12 }
+    ];
+
+    const levelCache = new Map();
+
+    function getStageForLevel(levelNum) {
+      return STAGES.find((s) => levelNum >= s.from && levelNum <= s.to) || STAGES[0];
+    }
+
+    function getLevelMeta(levelNum) {
+      const stage = getStageForLevel(levelNum);
+      const themeInfo = THEMATIC_POOLS[levelNum] || null;
+      return {
+        id: levelNum,
+        size: stage.size,
+        stageTitle: stage.title,
+        thematic: Boolean(themeInfo),
+        themeName: themeInfo ? themeInfo.name : null,
+        themeIcon: themeInfo ? themeInfo.icon : null
+      };
+    }
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function shuffleWithRng(arr, rng) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        const tmp = copy[i];
+        copy[i] = copy[j];
+        copy[j] = tmp;
+      }
+      return copy;
+    }
+
+    function normalizeEntry(entry, isThematic = false) {
+      return {
+        word: entry[0].toUpperCase().replace(/Ё/g, 'Е'),
+        clue: entry[1],
+        isThematic
+      };
+    }
+
+    function buildWordPoolForLevel(levelNum, size) {
+      const seen = new Set();
+      const thematicList = [];
+      const generalList = [];
+
+      const addEntries = (arr, target, isThematic) => {
+        for (const item of arr) {
+          const norm = normalizeEntry(item, isThematic);
+          if (norm.word.length < 3 || norm.word.length > size) continue;
+          if (seen.has(norm.word)) continue;
+          seen.add(norm.word);
+          target.push(norm);
+        }
+      };
+
+      const themeInfo = THEMATIC_POOLS[levelNum];
+      if (themeInfo) {
+        addEntries(themeInfo.words, thematicList, true);
+      }
+
+      if (levelNum <= 5) {
+        addEntries(EASY_WORDS, generalList, false);
+        addEntries(MEDIUM_WORDS, generalList, false);
+      } else if (levelNum <= 15) {
+        addEntries(MEDIUM_WORDS, generalList, false);
+        addEntries(EASY_WORDS, generalList, false);
+      } else if (levelNum <= 35) {
+        addEntries(MEDIUM_WORDS, generalList, false);
+        addEntries(HARD_WORDS, generalList, false);
+        addEntries(EASY_WORDS, generalList, false);
+      } else {
+        addEntries(HARD_WORDS, generalList, false);
+        addEntries(MEDIUM_WORDS, generalList, false);
+        addEntries(EASY_WORDS, generalList, false);
+      }
+
+      return { thematicList, generalList };
+    }
+
+    /**
+     * Проверка строгих правил классического кроссворда для размещения слова:
+     * - не выходит за границы;
+     * - пересекается минимум с 1 буквой (для 2+ слова) на совпадающей букве;
+     * - перед началом и после конца слова пусто (или граница);
+     * - для каждой новой (не пересекающейся) клетки перпендикулярные соседи пусты.
+     */
+    function evaluatePlacement(grid, size, word, row, col, dir, requireCrossing) {
+      const dr = dir === 'down' ? 1 : 0;
+      const dc = dir === 'across' ? 1 : 0;
+      const len = word.length;
+
+      const endR = row + (len - 1) * dr;
+      const endC = col + (len - 1) * dc;
+      if (row < 0 || col < 0 || endR >= size || endC >= size) return null;
+
+      // Клетка перед началом слова
+      const beforeR = row - dr;
+      const beforeC = col - dc;
+      if (beforeR >= 0 && beforeC >= 0 && grid[beforeR][beforeC] !== null) return null;
+
+      // Клетка после конца слова
+      const afterR = endR + dr;
+      const afterC = endC + dc;
+      if (afterR < size && afterC < size && grid[afterR][afterC] !== null) return null;
+
+      let crossings = 0;
+      let newLetters = 0;
+
+      for (let i = 0; i < len; i++) {
+        const r = row + i * dr;
+        const c = col + i * dc;
+        const ch = word[i];
+        const existing = grid[r][c];
+
+        if (existing !== null) {
+          if (existing !== ch) return null;
+          crossings++;
+        } else {
+          newLetters++;
+          // Перпендикулярные соседи не должны быть заняты
+          const p1R = r - dc;
+          const p1C = c - dr;
+          const p2R = r + dc;
+          const p2C = c + dr;
+          if (p1R >= 0 && p1C >= 0 && p1R < size && p1C < size && grid[p1R][p1C] !== null) return null;
+          if (p2R >= 0 && p2C >= 0 && p2R < size && p2C < size && grid[p2R][p2C] !== null) return null;
+        }
+      }
+
+      if (newLetters === 0) return null;
+      if (requireCrossing && crossings === 0) return null;
+
+      return { crossings, newLetters };
+    }
+
+    function generateLevelData(levelNum) {
+      if (levelCache.has(levelNum)) return levelCache.get(levelNum);
+
+      const stage = getStageForLevel(levelNum);
+      const meta = getLevelMeta(levelNum);
+      const size = stage.size;
+      const { thematicList, generalList } = buildWordPoolForLevel(levelNum, size);
+
+      const ATTEMPTS = 24;
+      let bestResult = null;
+      let bestScore = -1;
+
+      for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+        const rng = mulberry32(levelNum * 7919 + attempt * 104729 + 1337);
+        const grid = Array.from({ length: size }, () => Array(size).fill(null));
+        const placed = [];
+        const usedWords = new Set();
+
+        const shuffledThematic = shuffleWithRng(thematicList, rng);
+        const shuffledGeneral = shuffleWithRng(generalList, rng);
+        const candidates = [...shuffledThematic, ...shuffledGeneral];
+
+        // Первое слово: ближе к центру, длина 4..size
+        const firstPool = candidates.filter((c) => c.word.length >= Math.min(4, size) && c.word.length <= size);
+        const firstEntry = firstPool[0] || candidates[0];
+        if (!firstEntry) continue;
+
+        const firstRow = Math.floor(size / 2) - (attempt % 2 === 0 ? 0 : 1);
+        const firstCol = Math.max(0, Math.floor((size - firstEntry.word.length) / 2));
+        const safeFirstRow = Math.max(0, Math.min(size - 1, firstRow));
+
+        for (let i = 0; i < firstEntry.word.length; i++) {
+          grid[safeFirstRow][firstCol + i] = firstEntry.word[i];
+        }
+        placed.push({
+          dir: 'across',
+          row: safeFirstRow,
+          col: firstCol,
+          answer: firstEntry.word,
+          clue: firstEntry.clue,
+          isThematic: firstEntry.isThematic
+        });
+        usedWords.add(firstEntry.word);
+
+        let totalCrossings = 0;
+
+        // До 3 проходов для плотного заполнения сетки
+        for (let pass = 0; pass < 3 && placed.length < stage.maxW; pass++) {
+          let placedInPass = false;
+
+          for (let ci = 0; ci < candidates.length && placed.length < stage.maxW; ci++) {
+            const entry = candidates[ci];
+            if (usedWords.has(entry.word)) continue;
+
+            let bestMove = null;
+            let bestMoveScore = -1;
+
+            for (let r = 0; r < size; r++) {
+              for (let c = 0; c < size; c++) {
+                for (const dir of ['across', 'down']) {
+                  const res = evaluatePlacement(grid, size, entry.word, r, c, dir, true);
+                  if (!res) continue;
+
+                  const centerDist = Math.abs(r - size / 2) + Math.abs(c - size / 2);
+                  const score =
+                    res.crossings * 30 +
+                    (entry.isThematic ? 22 : 0) +
+                    entry.word.length * 2 -
+                    centerDist +
+                    rng() * 0.5;
+
+                  if (score > bestMoveScore) {
+                    bestMoveScore = score;
+                    bestMove = { r, c, dir, crossings: res.crossings };
+                  }
+                }
+              }
+            }
+
+            if (bestMove) {
+              const dr = bestMove.dir === 'down' ? 1 : 0;
+              const dc = bestMove.dir === 'across' ? 1 : 0;
+              for (let i = 0; i < entry.word.length; i++) {
+                grid[bestMove.r + i * dr][bestMove.c + i * dc] = entry.word[i];
+              }
+              placed.push({
+                dir: bestMove.dir,
+                row: bestMove.r,
+                col: bestMove.c,
+                answer: entry.word,
+                clue: entry.clue,
+                isThematic: entry.isThematic
+              });
+              usedWords.add(entry.word);
+              totalCrossings += bestMove.crossings;
+              placedInPass = true;
+            }
+          }
+
+          if (!placedInPass) break;
+        }
+
+        const thematicCount = placed.filter((w) => w.isThematic).length;
+        let filledCells = 0;
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (grid[r][c] !== null) filledCells++;
+          }
+        }
+
+        const attemptScore =
+          placed.length * 100 +
+          thematicCount * 45 +
+          totalCrossings * 18 +
+          filledCells * 2;
+
+        if (attemptScore > bestScore) {
+          bestScore = attemptScore;
+          bestResult = {
+            ...meta,
+            words: placed
+          };
+        }
+      }
+
+      levelCache.set(levelNum, bestResult);
+      return bestResult;
+    }
+
+    /* ==========================================================================
+       4. ХРАНИЛИЩЕ ПРОГРЕССА (Telegram CloudStorage + localStorage фолбэк)
+       ========================================================================== */
+    const CLOUD_KEYS = {
+      done: 'mc_v2_done',
+      theme: 'mc_v2_theme',
+      state: 'mc_v2_state'
+    };
+
+    const syncDotEl = document.getElementById('syncDot');
+
+    let appData = {
+      theme: 'dark',
+      completed: {}, // { "1": true, "2": true }
+      activeLevelId: 1,
+      activeProgress: null // { id, values, hints, elapsed }
+    };
+
+    function setSyncIndicator(isSyncing) {
+      if (!syncDotEl) return;
+      syncDotEl.classList.toggle('syncing', isSyncing);
+    }
+
+    function readLocalFallback() {
+      try {
+        const doneRaw = localStorage.getItem(CLOUD_KEYS.done);
+        const themeRaw = localStorage.getItem(CLOUD_KEYS.theme);
+        const stateRaw = localStorage.getItem(CLOUD_KEYS.state);
+        applyLoadedRaw(doneRaw, themeRaw, stateRaw);
+      } catch (_) {}
+    }
+
+    function applyLoadedRaw(doneRaw, themeRaw, stateRaw) {
+      if (themeRaw === 'light' || themeRaw === 'dark') {
+        appData.theme = themeRaw;
+      }
+      if (doneRaw) {
+        try {
+          const arr = JSON.parse(doneRaw);
+          if (Array.isArray(arr)) {
+            appData.completed = {};
+            arr.forEach((id) => (appData.completed[id] = true));
+          }
+        } catch (_) {}
+      }
+      if (stateRaw) {
+        try {
+          const st = JSON.parse(stateRaw);
+          if (st && Number.isInteger(st.id)) {
+            appData.activeLevelId = Math.max(1, Math.min(TOTAL_LEVELS, st.id));
+            appData.activeProgress = st;
+          }
+        } catch (_) {}
+      }
+    }
+
+    function loadProgressAsync(onComplete) {
+      // Сначала мгновенно читаем localStorage, чтобы не было задержки UI
+      readLocalFallback();
+
+      if (!hasCloudStorage) {
+        onComplete();
+        return;
+      }
+
+      setSyncIndicator(true);
+      try {
+        tg.CloudStorage.getItems(
+          [CLOUD_KEYS.done, CLOUD_KEYS.theme, CLOUD_KEYS.state],
+          (err, values) => {
+            setSyncIndicator(false);
+            if (!err && values) {
+              if (values[CLOUD_KEYS.done] || values[CLOUD_KEYS.theme] || values[CLOUD_KEYS.state]) {
+                applyLoadedRaw(
+                  values[CLOUD_KEYS.done],
+                  values[CLOUD_KEYS.theme],
+                  values[CLOUD_KEYS.state]
+                );
+              }
+            }
+            onComplete();
+          }
+        );
+      } catch (_) {
+        setSyncIndicator(false);
+        onComplete();
+      }
+    }
+
+    let cloudSaveTimer = null;
+    function saveKeyToStorage(key, valueStr) {
+      try { localStorage.setItem(key, valueStr); } catch (_) {}
+      if (hasCloudStorage) {
+        try {
+          setSyncIndicator(true);
+          tg.CloudStorage.setItem(key, valueStr, () => {
+            setSyncIndicator(false);
+          });
+        } catch (_) {
+          setSyncIndicator(false);
+        }
+      }
+    }
+
+    function saveCompletedToStorage() {
+      const doneList = Object.keys(appData.completed).map(Number).filter(Boolean).sort((a, b) => a - b);
+      saveKeyToStorage(CLOUD_KEYS.done, JSON.stringify(doneList));
+    }
+
+    function saveThemeToStorage(theme) {
+      saveKeyToStorage(CLOUD_KEYS.theme, theme);
+    }
+
+    function saveActiveStateDebounced(immediate = false) {
+      if (!levelModel) return;
+      const values = {};
+      Object.values(levelModel.cells).forEach((cell) => {
+        if (cell.value) values[cell.key] = cell.value;
+      });
+      const payload = {
+        id: levelModel.level.id,
+        values,
+        hints: levelModel.hints,
+        elapsed: levelModel.elapsed
+      };
+      appData.activeLevelId = payload.id;
+      appData.activeProgress = payload;
+
+      const serialized = JSON.stringify(payload);
+      try { localStorage.setItem(CLOUD_KEYS.state, serialized); } catch (_) {}
+
+      if (hasCloudStorage) {
+        if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
+        if (immediate) {
+          saveKeyToStorage(CLOUD_KEYS.state, serialized);
+        } else {
+          cloudSaveTimer = setTimeout(() => {
+            saveKeyToStorage(CLOUD_KEYS.state, serialized);
+          }, 900);
+        }
+      }
+    }
+
+    /* ==========================================================================
+       5. СОСТОЯНИЕ ИГРЫ И НАВИГАЦИЯ МЕЖДУ ЭКРАНАМИ
+       ========================================================================== */
+    const mapScreen = document.getElementById('mapScreen');
+    const gameScreen = document.getElementById('gameScreen');
+    const stagesContainer = document.getElementById('stagesContainer');
+    const progressFill = document.getElementById('progressFill');
+    const progressCount = document.getElementById('progressCount');
+    const continueBtn = document.getElementById('continueBtn');
+    const continueLabel = document.getElementById('continueLabel');
+    const continueTitle = document.getElementById('continueTitle');
+    const continueSub = document.getElementById('continueSub');
+
+    const levelPill = document.getElementById('levelPill');
+    const gridEl = document.getElementById('grid');
+    const keyboardEl = document.getElementById('keyboard');
+    const keyPopupEl = document.getElementById('keyPopup');
+    const clueMetaEl = document.getElementById('clueMeta');
+    const clueTextEl = document.getElementById('clueText');
+    const clueContentEl = document.getElementById('clueContent');
+    const toastEl = document.getElementById('toast');
+    const winModal = document.getElementById('winModal');
+    const mapThemeBtn = document.getElementById('mapThemeBtn');
+    const gameThemeBtn = document.getElementById('gameThemeBtn');
+
+    let currentScreen = 'map';
+    let levelModel = null;
+    let activeWordId = 0;
+    let activeCellKey = null;
+    let errorCells = new Set();
+    let errorTimer = null;
+    let toastTimer = null;
+    let timerInterval = null;
+
+    function showMapScreen() {
+      currentScreen = 'map';
+      winModal.classList.remove('open');
+      saveActiveStateDebounced(true);
+      if (timerInterval) clearInterval(timerInterval);
+
+      gameScreen.classList.remove('active');
+      gameScreen.classList.add('hidden');
+      mapScreen.classList.remove('hidden');
+      mapScreen.classList.add('active');
+
+      if (tg?.BackButton) {
+        try { tg.BackButton.hide(); } catch (_) {}
+      }
+
+      renderLevelMap();
+    }
+
+    function openLevel(levelNum, resetProgress = false) {
+      currentScreen = 'game';
+      winModal.classList.remove('open');
+
+      mapScreen.classList.remove('active');
+      mapScreen.classList.add('hidden');
+      gameScreen.classList.remove('hidden');
+      gameScreen.classList.add('active');
+
+      if (tg?.BackButton) {
+        try { tg.BackButton.show(); } catch (_) {}
+      }
+
+      loadLevel(levelNum, resetProgress);
+    }
+
+    if (tg?.BackButton) {
+      try {
+        tg.BackButton.onClick(() => {
+          if (currentScreen === 'game') {
+            hapticImpact('light');
+            showMapScreen();
+          }
+        });
+      } catch (_) {}
+    }
+
+    function getNextPlayableLevelId() {
+      for (let i = 1; i <= TOTAL_LEVELS; i++) {
+        if (!appData.completed[i]) return i;
+      }
+      return TOTAL_LEVELS;
+    }
+
+    /* ==========================================================================
+       6. РЕНДЕРИНГ КАРТЫ УРОВНЕЙ
+       ========================================================================== */
+    function renderLevelMap() {
+      const doneCount = Object.keys(appData.completed).length;
+      const pct = Math.round((doneCount / TOTAL_LEVELS) * 100);
+      progressFill.style.width = `${pct}%`;
+      progressCount.textContent = `${doneCount} / ${TOTAL_LEVELS}`;
+
+      const nextId = getNextPlayableLevelId();
+      const continueId =
+        appData.activeProgress && !appData.completed[appData.activeProgress.id]
+          ? appData.activeProgress.id
+          : nextId;
+
+      const cMeta = getLevelMeta(continueId);
+      continueLabel.textContent = doneCount === TOTAL_LEVELS ? 'Все уровни пройдены!' : 'Продолжить игру';
+      continueTitle.textContent = cMeta.thematic
+        ? `Уровень ${cMeta.id} • ${cMeta.themeIcon} ${cMeta.themeName}`
+        : `Уровень ${cMeta.id} • ${cMeta.stageTitle}`;
+      continueSub.textContent = `Сетка ${cMeta.size}×${cMeta.size}`;
+      continueBtn.onclick = () => {
+        hapticImpact('light');
+        openLevel(continueId, false);
+      };
+
+      stagesContainer.innerHTML = '';
+
+      STAGES.forEach((stage) => {
+        const section = document.createElement('div');
+        section.className = 'stage-section';
+
+        let stageDone = 0;
+        const stageTotal = stage.to - stage.from + 1;
+        for (let i = stage.from; i <= stage.to; i++) {
+          if (appData.completed[i]) stageDone++;
+        }
+
+        section.innerHTML = `
+          <div class="stage-header">
+            <div class="stage-title">${stage.title} ${stage.size}×${stage.size}</div>
+            <div class="stage-meta">${stageDone} / ${stageTotal}</div>
+          </div>
+        `;
+
+        const grid = document.createElement('div');
+        grid.className = 'levels-grid';
+
+        for (let id = stage.from; id <= stage.to; id++) {
+          const meta = getLevelMeta(id);
+          const isDone = Boolean(appData.completed[id]);
+          const isCurrent = id === continueId;
+
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'lvl-card';
+          if (isDone) card.classList.add('completed');
+          if (isCurrent) card.classList.add('current');
+          if (meta.thematic) card.classList.add('thematic');
+
+          card.innerHTML = `
+            ${isDone ? `<span class="lvl-check"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>` : ''}
+            <span class="lvl-num">${id}</span>
+            ${meta.thematic ? `<span class="lvl-tag">${meta.themeIcon} ${meta.themeName}</span>` : ''}
+          `;
+
+          card.addEventListener('click', () => {
+            hapticImpact('light');
+            openLevel(id, isDone);
+          });
+
+          grid.appendChild(card);
+        }
+
+        section.appendChild(grid);
+        stagesContainer.appendChild(section);
+      });
+    }
+
+    /* ==========================================================================
+       7. МОДЕЛЬ УРОВНЯ И ИГРОВАЯ ЛОГИКА
+       ========================================================================== */
+    function buildLevelModel(levelData, resetProgress) {
+      const cells = {};
+      const words = levelData.words.map((w, idx) => ({
+        ...w,
+        id: idx,
+        number: 0,
+        cells: [],
+        solved: false
+      }));
+
+      words.forEach((word) => {
+        for (let i = 0; i < word.answer.length; i++) {
+          const r = word.dir === 'across' ? word.row : word.row + i;
+          const c = word.dir === 'across' ? word.col + i : word.col;
+          const key = `${r},${c}`;
+          if (!cells[key]) {
+            cells[key] = {
+              key,
+              row: r,
+              col: c,
+              solution: word.answer[i],
+              value: '',
+              number: null,
+              wordIds: [],
+              locked: false
+            };
+          }
+          cells[key].wordIds.push(word.id);
+          word.cells.push(key);
+        }
+      });
+
+      // Нумерация начальных клеток (слева направо, сверху вниз)
+      let num = 1;
+      for (let r = 0; r < levelData.size; r++) {
+        for (let c = 0; c < levelData.size; c++) {
+          const startingWords = words.filter((w) => w.row === r && w.col === c);
+          if (startingWords.length > 0) {
+            const key = `${r},${c}`;
+            cells[key].number = num;
+            startingWords.forEach((w) => (w.number = num));
+            num++;
+          }
+        }
+      }
+
+      // Сортировка: горизонтальные, затем вертикальные
+      words.sort((a, b) => {
+        if (a.dir !== b.dir) return a.dir === 'across' ? -1 : 1;
+        return a.number - b.number;
+      });
+
+      const oldToNew = new Map();
+      words.forEach((w, newIdx) => {
+        oldToNew.set(w.id, newIdx);
+        w.id = newIdx;
+      });
+      Object.values(cells).forEach((cell) => {
+        cell.wordIds = cell.wordIds.map((oldId) => oldToNew.get(oldId));
+      });
+
+      let hints = 0;
+      let elapsed = 0;
+
+      if (!resetProgress && appData.activeProgress && appData.activeProgress.id === levelData.id) {
+        const savedVals = appData.activeProgress.values || {};
+        Object.entries(savedVals).forEach(([k, v]) => {
+          if (cells[k]) cells[k].value = v;
+        });
+        hints = appData.activeProgress.hints || 0;
+        elapsed = appData.activeProgress.elapsed || 0;
+      }
+
+      const model = {
+        level: levelData,
+        cells,
+        words,
+        hints,
+        elapsed,
+        isCompleted: false
+      };
+
+      updateSolvedStates(model, false);
+      return model;
+    }
+
+    function loadLevel(levelNum, resetProgress = false) {
+      const clamped = Math.max(1, Math.min(TOTAL_LEVELS, levelNum));
+      const levelData = generateLevelData(clamped);
+
+      clearErrors();
+      levelModel = buildLevelModel(levelData, resetProgress);
+
+      const firstUnsolved = levelModel.words.find((w) => !w.solved) || levelModel.words[0];
+      activeWordId = firstUnsolved.id;
+      activeCellKey = findFirstEmptyCellInWord(firstUnsolved) || firstUnsolved.cells[0];
+
+      if (levelData.thematic) {
+        levelPill.innerHTML = `Уровень ${levelData.id} <span class="theme-badge">${levelData.themeIcon} ${levelData.themeName}</span>`;
+      } else {
+        levelPill.textContent = `Уровень ${levelData.id} • ${levelData.size}×${levelData.size}`;
+      }
+
+      renderGrid();
+      renderClue();
+      startTimer();
+      saveActiveStateDebounced(false);
+    }
+
+    function startTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (currentScreen !== 'game' || !levelModel || levelModel.isCompleted) return;
+        if (winModal.classList.contains('open')) return;
+        levelModel.elapsed += 1;
+      }, 1000);
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function renderGrid(poppedCells = new Set()) {
+      const size = levelModel.level.size;
+      gridEl.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+      gridEl.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+      gridEl.innerHTML = '';
+
+      const activeWord = levelModel.words[activeWordId];
+      const activeWordCells = new Set(activeWord ? activeWord.cells : []);
+
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const key = `${r},${c}`;
+          const cellData = levelModel.cells[key];
+          const div = document.createElement('div');
+
+          if (!cellData) {
+            div.className = 'cell empty';
+            gridEl.appendChild(div);
+            continue;
+          }
+
+          div.className = 'cell playable';
+          if (activeWordCells.has(key)) div.classList.add('in-word');
+          if (cellData.locked) div.classList.add('solved');
+          if (key === activeCellKey) div.classList.add('active');
+          if (errorCells.has(key)) div.classList.add('error');
+          if (poppedCells.has(key)) div.classList.add('pop');
+
+          if (cellData.number !== null) {
+            const numSpan = document.createElement('span');
+            numSpan.className = 'cell-number';
+            numSpan.textContent = cellData.number;
+            div.appendChild(numSpan);
+          }
+
+          const letterSpan = document.createElement('span');
+          letterSpan.className = 'cell-letter';
+          letterSpan.textContent = cellData.value;
+          div.appendChild(letterSpan);
+
+          div.addEventListener('click', () => handleCellClick(key));
+          gridEl.appendChild(div);
+        }
+      }
+    }
+
+    function renderClue() {
+      const word = levelModel.words[activeWordId];
+      if (!word) return;
+      const arrow = word.dir === 'across' ? '→' : '↓';
+      const dirLabel = word.dir === 'across' ? 'По горизонтали' : 'По вертикали';
+      clueMetaEl.textContent = `${arrow} ${word.number} • ${dirLabel}`;
+      clueTextEl.textContent = word.clue;
+    }
+
+    function handleCellClick(key) {
+      const cell = levelModel.cells[key];
+      if (!cell) return;
+      hapticSelect();
+      clearErrors();
+
+      if (key === activeCellKey) {
+        if (cell.wordIds.length > 1) {
+          const otherId = cell.wordIds.find((id) => id !== activeWordId);
+          if (otherId !== undefined) activeWordId = otherId;
+        }
+      } else {
+        activeCellKey = key;
+        if (!cell.wordIds.includes(activeWordId)) {
+          const preferred = cell.wordIds.find((id) => !levelModel.words[id].solved);
+          activeWordId = preferred !== undefined ? preferred : cell.wordIds[0];
+        }
+      }
+
+      renderGrid();
+      renderClue();
+    }
+
+    function toggleDirectionIfPossible() {
+      const cell = levelModel.cells[activeCellKey];
+      if (!cell || cell.wordIds.length < 2) return;
+      hapticSelect();
+      const otherId = cell.wordIds.find((id) => id !== activeWordId);
+      if (otherId !== undefined) {
+        activeWordId = otherId;
+        renderGrid();
+        renderClue();
+      }
+    }
+
+    function switchWord(delta) {
+      hapticSelect();
+      clearErrors();
+      const total = levelModel.words.length;
+      activeWordId = (activeWordId + delta + total) % total;
+      const word = levelModel.words[activeWordId];
+      activeCellKey = findFirstEmptyCellInWord(word) || word.cells[0];
+      renderGrid();
+      renderClue();
+    }
+
+    function findFirstEmptyCellInWord(word) {
+      return word.cells.find((k) => !levelModel.cells[k].value && !levelModel.cells[k].locked) || null;
+    }
+
+    function handleLetterInput(letter) {
+      if (!activeCellKey || !levelModel || levelModel.isCompleted) return;
+      clearErrors();
+
+      const cell = levelModel.cells[activeCellKey];
+      const word = levelModel.words[activeWordId];
+
+      let targetCell = cell;
+      if (targetCell.locked) {
+        const nextUnlocked = word.cells.find((k) => !levelModel.cells[k].locked);
+        if (!nextUnlocked) {
+          advanceToNextUnsolvedWord();
+          renderGrid();
+          renderClue();
+          return;
+        }
+        activeCellKey = nextUnlocked;
+        targetCell = levelModel.cells[nextUnlocked];
+      }
+
+      targetCell.value = letter.toUpperCase();
+
+      const newlySolvedCells = updateSolvedStates(levelModel, true);
+      saveActiveStateDebounced(false);
+
+      if (checkLevelWin()) {
+        renderGrid(newlySolvedCells);
+        return;
+      }
+
+      if (levelModel.words[activeWordId].solved) {
+        advanceToNextUnsolvedWord();
+        renderGrid(newlySolvedCells);
+        renderClue();
+        return;
+      }
+
+      advanceCursorInWord(word, activeCellKey);
+      renderGrid(newlySolvedCells);
+    }
+
+    function advanceCursorInWord(word, fromKey) {
+      const idx = word.cells.indexOf(fromKey);
+      for (let i = idx + 1; i < word.cells.length; i++) {
+        const c = levelModel.cells[word.cells[i]];
+        if (!c.value && !c.locked) { activeCellKey = c.key; return; }
+      }
+      for (let i = 0; i < idx; i++) {
+        const c = levelModel.cells[word.cells[i]];
+        if (!c.value && !c.locked) { activeCellKey = c.key; return; }
+      }
+      for (let i = idx + 1; i < word.cells.length; i++) {
+        const c = levelModel.cells[word.cells[i]];
+        if (!c.locked) { activeCellKey = c.key; return; }
+      }
+    }
+
+    function handleBackspace() {
+      if (!activeCellKey || !levelModel || levelModel.isCompleted) return;
+      clearErrors();
+
+      const cell = levelModel.cells[activeCellKey];
+      const word = levelModel.words[activeWordId];
+
+      if (cell.value && !cell.locked) {
+        cell.value = '';
+      } else {
+        const idx = word.cells.indexOf(activeCellKey);
+        for (let i = idx - 1; i >= 0; i--) {
+          const prevCell = levelModel.cells[word.cells[i]];
+          if (!prevCell.locked) {
+            activeCellKey = prevCell.key;
+            prevCell.value = '';
+            break;
+          }
+        }
+      }
+
+      saveActiveStateDebounced(false);
+      renderGrid();
+    }
+
+    function updateSolvedStates(model, notify) {
+      const newlySolvedCells = new Set();
+      let anyNewWord = false;
+
+      model.words.forEach((word) => {
+        if (word.solved) return;
+        const currentStr = word.cells.map((k) => model.cells[k].value || ' ').join('');
+        if (currentStr === word.answer) {
+          word.solved = true;
+          anyNewWord = true;
+          word.cells.forEach((k) => {
+            model.cells[k].locked = true;
+            newlySolvedCells.add(k);
+          });
+        }
+      });
+
+      if (anyNewWord && notify) {
+        hapticNotify('success');
+      }
+      return newlySolvedCells;
+    }
+
+    function advanceToNextUnsolvedWord() {
+      const total = levelModel.words.length;
+      for (let step = 1; step <= total; step++) {
+        const nextId = (activeWordId + step) % total;
+        const w = levelModel.words[nextId];
+        if (!w.solved) {
+          activeWordId = nextId;
+          activeCellKey =
+            findFirstEmptyCellInWord(w) ||
+            w.cells.find((k) => !levelModel.cells[k].locked) ||
+            w.cells[0];
+          return;
+        }
+      }
+    }
+
+    function checkLevelWin() {
+      const allSolved = levelModel.words.every((w) => w.solved);
+      if (allSolved && !levelModel.isCompleted) {
+        levelModel.isCompleted = true;
+        appData.completed[levelModel.level.id] = true;
+        saveCompletedToStorage();
+        saveActiveStateDebounced(true);
+        hapticNotify('success');
+        setTimeout(openWinModal, 360);
+        return true;
+      }
+      return false;
+    }
+
+    function useHint() {
+      if (!levelModel || levelModel.isCompleted) return;
+      clearErrors();
+
+      let targetKey = activeCellKey;
+      const word = levelModel.words[activeWordId];
+
+      if (!targetKey || levelModel.cells[targetKey].locked || levelModel.cells[targetKey].value === levelModel.cells[targetKey].solution) {
+        targetKey = word.cells.find((k) => !levelModel.cells[k].locked && levelModel.cells[k].value !== levelModel.cells[k].solution);
+      }
+      if (!targetKey) {
+        const anyCell = Object.values(levelModel.cells).find((c) => !c.locked && c.value !== c.solution);
+        if (anyCell) targetKey = anyCell.key;
+      }
+      if (!targetKey) return;
+
+      const cell = levelModel.cells[targetKey];
+      cell.value = cell.solution;
+      levelModel.hints += 1;
+      activeCellKey = targetKey;
+
+      hapticImpact('medium');
+      const newlySolvedCells = updateSolvedStates(levelModel, true);
+      newlySolvedCells.add(targetKey);
+      saveActiveStateDebounced(false);
+
+      if (checkLevelWin()) {
+        renderGrid(newlySolvedCells);
+        return;
+      }
+
+      if (levelModel.words[activeWordId].solved) {
+        advanceToNextUnsolvedWord();
+      } else {
+        advanceCursorInWord(levelModel.words[activeWordId], activeCellKey);
+      }
+
+      renderGrid(newlySolvedCells);
+      renderClue();
+      showToast('Буква открыта');
+    }
+
+    function checkErrors() {
+      if (!levelModel || levelModel.isCompleted) return;
+      clearErrors();
+
+      const wrong = new Set();
+      Object.values(levelModel.cells).forEach((cell) => {
+        if (cell.value && !cell.locked && cell.value !== cell.solution) {
+          wrong.add(cell.key);
+        }
+      });
+
+      if (wrong.size === 0) {
+        hapticNotify('success');
+        showToast('Ошибок нет — всё верно!');
+        return;
+      }
+
+      hapticNotify('error');
+      errorCells = wrong;
+      renderGrid();
+      showToast(`Найдено ошибок: ${wrong.size}`);
+
+      errorTimer = setTimeout(() => {
+        clearErrors();
+        renderGrid();
+      }, 2500);
+    }
+
+    function clearErrors() {
+      if (errorTimer) {
+        clearTimeout(errorTimer);
+        errorTimer = null;
+      }
+      errorCells.clear();
+    }
+
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove('show');
+      }, 1900);
+    }
+
+    function openWinModal() {
+      const lvl = levelModel.level;
+      document.getElementById('winTitle').textContent = `Уровень ${lvl.id} пройден!`;
+      document.getElementById('winSubtitle').textContent = lvl.thematic
+        ? `${lvl.themeIcon} ${lvl.themeName} (${lvl.size}×${lvl.size})`
+        : `${lvl.stageTitle} (${lvl.size}×${lvl.size})`;
+      document.getElementById('winTime').textContent = formatTime(levelModel.elapsed);
+      document.getElementById('winHints').textContent = String(levelModel.hints);
+
+      const nextBtn = document.getElementById('nextLevelBtn');
+      nextBtn.textContent = lvl.id < TOTAL_LEVELS ? `Уровень ${lvl.id + 1}` : 'К карте уровней';
+      winModal.classList.add('open');
+    }
+
+    /* ==========================================================================
+       8. КЛАВИАТУРА ЙЦУКЕН (Умное примагничивание + Key Popup + Ь->Ъ + удержание ⌫)
+       ========================================================================== */
+    const QWERTY_ROWS = [
+      ['Й','Ц','У','К','Е','Н','Г','Ш','Щ','З','Х'],
+      ['Ф','Ы','В','А','П','Р','О','Л','Д','Ж','Э'],
+      ['Я','Ч','С','М','И','Т','Ь','Б','Ю','BACKSPACE']
+    ];
+
+    let allKeyElements = [];
+    let activePointerId = null;
+    let currentKeyEl = null;
+    let longPressTimer = null;
+    let isHardSignActive = false;
+    let backspaceTimeout = null;
+    let backspaceInterval = null;
+    let backspaceRepeated = false;
+
+    function renderKeyboard() {
+      keyboardEl.innerHTML = '';
+      allKeyElements = [];
+
+      QWERTY_ROWS.forEach((row) => {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'kb-row';
+
+        row.forEach((key) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.key = key;
+
+          if (key === 'BACKSPACE') {
+            btn.className = 'kb-key backspace';
+            btn.setAttribute('aria-label', 'Удалить');
+            btn.innerHTML = `
+              <svg viewBox="0 0 24 24">
+                <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
+                <line x1="18" y1="9" x2="12" y2="15"></line>
+                <line x1="12" y1="9" x2="18" y2="15"></line>
+              </svg>`;
+          } else {
+            btn.className = 'kb-key letter';
+            btn.textContent = key;
+            if (key === 'Ь') {
+              const sub = document.createElement('span');
+              sub.className = 'sub-hint';
+              sub.textContent = 'Ъ';
+              btn.appendChild(sub);
+            }
+          }
+
+          allKeyElements.push(btn);
+          rowEl.appendChild(btn);
+        });
+
+        keyboardEl.appendChild(rowEl);
+      });
+    }
+
+    /** Умный поиск клавиши: прямое попадание или ближайшая кнопка, если палец попал в зазор */
+    function findNearestKeyAt(clientX, clientY) {
+      const direct = document.elementFromPoint(clientX, clientY)?.closest('.kb-key');
+      if (direct) return direct;
+
+      const kbRect = keyboardEl.getBoundingClientRect();
+      if (
+        clientX < kbRect.left - 12 ||
+        clientX > kbRect.right + 12 ||
+        clientY < kbRect.top - 12 ||
+        clientY > kbRect.bottom + 12
+      ) {
+        return null;
+      }
+
+      let nearest = null;
+      let minDistSq = Infinity;
+
+      for (const el of allKeyElements) {
+        const r = el.getBoundingClientRect();
+        const cx = Math.max(r.left, Math.min(clientX, r.right));
+        const cy = Math.max(r.top, Math.min(clientY, r.bottom));
+        const dx = clientX - cx;
+        const dy = clientY - cy;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < minDistSq) {
+          minDistSq = dSq;
+          nearest = el;
+        }
+      }
+      return nearest;
+    }
+
+    function showKeyPopup(keyEl, overrideChar = null) {
+      if (!keyEl || !keyEl.classList.contains('letter')) {
+        hideKeyPopup();
+        return;
+      }
+      const rect = keyEl.getBoundingClientRect();
+      const clampedX = Math.max(30, Math.min(window.innerWidth - 30, rect.left + rect.width / 2));
+      keyPopupEl.textContent = overrideChar || keyEl.dataset.key;
+      keyPopupEl.style.left = `${clampedX}px`;
+      keyPopupEl.style.top = `${rect.top - 10}px`;
+      keyPopupEl.classList.add('visible');
+    }
+
+    function hideKeyPopup() {
+      keyPopupEl.classList.remove('visible');
+    }
+
+    function clearKeyTimers() {
+      if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+      if (backspaceTimeout) { clearTimeout(backspaceTimeout); backspaceTimeout = null; }
+      if (backspaceInterval) { clearInterval(backspaceInterval); backspaceInterval = null; }
+      isHardSignActive = false;
+    }
+
+    function setActiveKey(keyEl) {
+      if (currentKeyEl === keyEl) return;
+
+      clearKeyTimers();
+      if (currentKeyEl) currentKeyEl.classList.remove('pressed');
+
+      currentKeyEl = keyEl;
+      if (!currentKeyEl) {
+        hideKeyPopup();
+        return;
+      }
+
+      currentKeyEl.classList.add('pressed');
+      const k = currentKeyEl.dataset.key;
+
+      if (k === 'BACKSPACE') {
+        hideKeyPopup();
+        backspaceRepeated = false;
+        backspaceTimeout = setTimeout(() => {
+          backspaceRepeated = true;
+          handleBackspace();
+          hapticSelect();
+          backspaceInterval = setInterval(() => {
+            handleBackspace();
+            hapticSelect();
+          }, 85);
+        }, 380);
+      } else {
+        showKeyPopup(currentKeyEl, k);
+        if (k === 'Ь') {
+          longPressTimer = setTimeout(() => {
+            isHardSignActive = true;
+            showKeyPopup(currentKeyEl, 'Ъ');
+            hapticImpact('medium');
+          }, 360);
+        }
+      }
+    }
+
+    keyboardEl.addEventListener('pointerdown', (e) => {
+      const keyEl = findNearestKeyAt(e.clientX, e.clientY);
+      if (!keyEl) return;
+      e.preventDefault();
+
+      activePointerId = e.pointerId;
+      try { keyboardEl.setPointerCapture(e.pointerId); } catch (_) {}
+
+      setActiveKey(keyEl);
+      hapticSelect();
+    });
+
+    keyboardEl.addEventListener('pointermove', (e) => {
+      if (activePointerId === null || e.pointerId !== activePointerId) return;
+      e.preventDefault();
+      const keyEl = findNearestKeyAt(e.clientX, e.clientY);
+      setActiveKey(keyEl);
+    });
+
+    function finishPointer(e, commit) {
+      if (activePointerId === null || e.pointerId !== activePointerId) return;
+      const targetEl = currentKeyEl;
+      const useHardSign = isHardSignActive;
+      const didRepeatBackspace = backspaceRepeated;
+
+      activePointerId = null;
+      setActiveKey(null);
+
+      if (commit && targetEl) {
+        const k = targetEl.dataset.key;
+        if (k === 'BACKSPACE') {
+          if (!didRepeatBackspace) handleBackspace();
+        } else if (k === 'Ь' && useHardSign) {
+          handleLetterInput('Ъ');
+        } else if (k) {
+          handleLetterInput(k);
+        }
+      }
+    }
+
+    keyboardEl.addEventListener('pointerup', (e) => finishPointer(e, true));
+    keyboardEl.addEventListener('pointercancel', (e) => finishPointer(e, false));
+
+    /* ==========================================================================
+       9. ТЕМА ОФОРМЛЕНИЯ И ФИЗИЧЕСКАЯ КЛАВИАТУРА
+       ========================================================================== */
+    function applyTheme(theme, persist = true) {
+      document.documentElement.setAttribute('data-theme', theme);
+      appData.theme = theme;
+      syncTelegramColors(theme);
+      if (persist) saveThemeToStorage(theme);
+
+      const iconSvg =
+        theme === 'dark'
+          ? `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="2" x2="12" y2="4"></line><line x1="12" y1="20" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="4" y2="12"></line><line x1="20" y1="12" x2="22" y2="12"></line><line x1="4.93" y1="19.07" x2="6.34" y2="17.66"></line><line x1="17.66" y1="6.34" x2="19.07" y2="4.93"></line></svg>`
+          : `<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`;
+
+      mapThemeBtn.innerHTML = iconSvg;
+      gameThemeBtn.innerHTML = iconSvg;
+    }
+
+    function toggleTheme() {
+      hapticImpact('light');
+      applyTheme(appData.theme === 'dark' ? 'light' : 'dark', true);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (currentScreen !== 'game') return;
+      if (winModal.classList.contains('open')) {
+        if (e.key === 'Escape') winModal.classList.remove('open');
+        return;
+      }
+
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleBackspace();
+        return;
+      }
+      if (e.key === 'Tab' || e.key === 'Enter') {
+        e.preventDefault();
+        switchWord(e.shiftKey ? -1 : 1);
+        return;
+      }
+      if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+        e.preventDefault();
+        moveByArrow(e.key);
+        return;
+      }
+
+      const upper = e.key.toUpperCase().replace('Ё', 'Е');
+      if (/^[А-Я]$/.test(upper)) {
+        e.preventDefault();
+        handleLetterInput(upper);
+      }
+    });
+
+    function moveByArrow(arrowKey) {
+      if (!activeCellKey || !levelModel) return;
+      const cell = levelModel.cells[activeCellKey];
+      const dr = arrowKey === 'ArrowDown' ? 1 : arrowKey === 'ArrowUp' ? -1 : 0;
+      const dc = arrowKey === 'ArrowRight' ? 1 : arrowKey === 'ArrowLeft' ? -1 : 0;
+      const size = levelModel.level.size;
+
+      let r = cell.row + dr;
+      let c = cell.col + dc;
+      while (r >= 0 && r < size && c >= 0 && c < size) {
+        const nextKey = `${r},${c}`;
+        if (levelModel.cells[nextKey]) {
+          handleCellClick(nextKey);
+          return;
+        }
+        r += dr;
+        c += dc;
+      }
+    }
+
+    /* ==========================================================================
+       10. ПРИВЯЗКА СОБЫТИЙ И СТАРТ
+       ========================================================================== */
+    mapThemeBtn.addEventListener('click', toggleTheme);
+    gameThemeBtn.addEventListener('click', toggleTheme);
+    document.getElementById('backToMapBtn').addEventListener('click', () => {
+      hapticImpact('light');
+      showMapScreen();
+    });
+    document.getElementById('hintBtn').addEventListener('click', useHint);
+    document.getElementById('checkBtn').addEventListener('click', checkErrors);
+    document.getElementById('prevClueBtn').addEventListener('click', () => switchWord(-1));
+    document.getElementById('nextClueBtn').addEventListener('click', () => switchWord(1));
+    clueContentEl.addEventListener('click', toggleDirectionIfPossible);
+
+    document.getElementById('nextLevelBtn').addEventListener('click', () => {
+      winModal.classList.remove('open');
+      if (levelModel && levelModel.level.id < TOTAL_LEVELS) {
+        openLevel(levelModel.level.id + 1, false);
+      } else {
+        showMapScreen();
+      }
+    });
+
+    document.getElementById('winToMapBtn').addEventListener('click', () => {
+      showMapScreen();
+    });
+
+    // Инициализация
+    renderKeyboard();
+    loadProgressAsync(() => {
+      applyTheme(appData.theme, false);
+      renderLevelMap();
+    });
+  </script>
+</body>
+</html>
