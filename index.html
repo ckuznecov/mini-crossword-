@@ -1,2368 +1,685 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="dark">
+<html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Мини-кроссворды</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>CROSSLY — Mini Crosswords</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    /* =========================================================================
-       ТЕМЫ ОФОРМЛЕНИЯ: «МАТОВЫЙ ГРАФИТ» И «ТЁПЛАЯ БУМАГА»
-       ========================================================================= */
     :root {
-      --bg: #141619;
-      --surface: #1B1E23;
-      --cell: #1E2126;
-      --cell-border: #2C313A;
-      --text: #E4E6EB;
-      --muted: #8E95A2;
-      --accent: #D99B52;
-      --accent-text: #141619;
-      --word-hl: #293342;
-      --solved-bg: #1F352A;
-      --solved-text: #8FD1A8;
-      --solved-border: #315944;
-      --error-bg: #422326;
-      --error-text: #F09595;
-      --key-bg: #32363D;
-      --key-back-bg: #22252B;
-      --key-text: #F0F2F5;
-      --key-active: #474C56;
-      --key-border: #3C414A;
-      --locked-card: #181B20;
-      --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-      --safe-top: env(safe-area-inset-top, 0px);
-      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --bg-color: #141619;
+      --card-bg: #1e2126;
+      --border-color: #2c313a;
+      --text-color: #e4e6eb;
+      --accent-color: #d99b52;
+      --accent-active: #f3ae61;
+      --correct-color: #3b5a42;
+      --correct-text: #82c993;
+      --safe-bottom: 0px;
+      --safe-top: 0px;
+      --cell-size: 44px;
     }
 
-    html[data-theme="light"] {
-      --bg: #F3EFE6;
-      --surface: #EAE3D5;
-      --cell: #FAF7F0;
-      --cell-border: #DDD5C7;
-      --text: #2B2A27;
-      --muted: #767063;
-      --accent: #D99B52;
-      --accent-text: #1B1916;
-      --word-hl: #E6DFD1;
-      --solved-bg: #DCECE2;
-      --solved-text: #265C3E;
-      --solved-border: #B2D4BF;
-      --error-bg: #F2D0D0;
-      --error-text: #9E2B2B;
-      --key-bg: #FDFBF7;
-      --key-back-bg: #E2DACB;
-      --key-text: #2B2A27;
-      --key-active: #E6DFD1;
-      --key-border: #D8D0C0;
-      --locked-card: #EBE5D9;
-      --shadow: 0 8px 24px rgba(43, 42, 39, 0.14);
+    body.light-theme {
+      --bg-color: #f3efe6;
+      --card-bg: #ffffff;
+      --border-color: #d1cbbe;
+      --text-color: #2b2a27;
+      --accent-color: #c4803b;
+      --accent-active: #d9934e;
+      --correct-color: #d5ebd7;
+      --correct-text: #2c5432;
     }
 
     * {
       box-sizing: border-box;
+      margin: 0;
+      padding: 0;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
       -webkit-user-select: none;
     }
 
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       overflow: hidden;
-      touch-action: manipulation;
-    }
-
-    .screen {
-      display: none;
-      width: 100%;
+      width: 100vw;
       height: 100dvh;
+      display: flex;
       flex-direction: column;
-      background: var(--bg);
       padding-top: var(--safe-top);
       padding-bottom: var(--safe-bottom);
-      overflow: hidden;
+      transition: background-color 0.3s, color 0.3s;
     }
 
-    .screen.active {
-      display: flex;
-    }
-
-    /* =========================================================================
-       КОМПАКТНАЯ КРАСНАЯ ПЛАШКА ОШИБОК (ВСЕГДА СВЕРХУ ПРИ СБОЕ)
-       ========================================================================= */
-    .error-banner {
-      position: fixed;
-      top: calc(var(--safe-top) + 6px);
-      left: 8px;
-      right: 8px;
-      display: none;
-      background: #4A1F24;
-      color: #FFD6DA;
-      border: 1px solid #F09595;
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 12px;
-      line-height: 1.35;
-      z-index: 9999;
-      box-shadow: var(--shadow);
-      word-break: break-word;
-    }
-
-    .error-banner.show {
-      display: block;
-    }
-
-    /* =========================================================================
-       ШАПКА И КНОПКИ
-       ========================================================================= */
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 10px 14px;
-      flex-shrink: 0;
-    }
-
-    .title-group {
+    /* Экран: Карта уровней */
+    #screen-map {
       display: flex;
       flex-direction: column;
-      min-width: 0;
+      width: 100%;
+      height: 100%;
     }
 
-    .app-title {
-      font-size: 19px;
-      font-weight: 700;
-      letter-spacing: -0.2px;
-      line-height: 1.2;
-    }
-
-    .progress-sub {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
-    .topbar-actions {
+    .map-header {
+      padding: 16px 20px;
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .map-title-box h1 {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: var(--accent-color);
+    }
+
+    .map-title-box p {
+      font-size: 13px;
+      opacity: 0.6;
+      margin-top: 2px;
     }
 
     .icon-btn {
       width: 40px;
       height: 40px;
       border-radius: 12px;
-      border: 1px solid var(--cell-border);
-      background: var(--surface);
-      color: var(--text);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      font-size: 18px;
-      flex-shrink: 0;
-      padding: 0;
-      transition: transform 0.1s ease, background 0.15s ease;
-    }
-
-    .icon-btn:active {
-      transform: scale(0.93);
-      background: var(--word-hl);
-    }
-
-    /* =========================================================================
-       ЭКРАН КАРТЫ УРОВНЕЙ (5 ПЛИТОК В РЯДУ)
-       ========================================================================= */
-    .continue-wrap {
-      padding: 0 14px 10px;
-      flex-shrink: 0;
-    }
-
-    .continue-btn {
-      width: 100%;
-      padding: 13px 16px;
-      border-radius: 14px;
-      border: none;
-      background: var(--accent);
-      color: var(--accent-text);
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-color);
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: transform 0.1s ease, opacity 0.15s ease;
-    }
-
-    .continue-btn:active {
-      transform: scale(0.98);
-      opacity: 0.92;
+      cursor: pointer;
+      font-size: 20px;
     }
 
     .map-scroll {
       flex: 1;
-      min-height: 0;
       overflow-y: auto;
-      padding: 4px 14px 28px;
+      padding: 20px;
       -webkit-overflow-scrolling: touch;
     }
 
-    .stage-block {
-      margin-bottom: 18px;
-    }
-
-    .stage-header {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      margin-bottom: 8px;
-    }
-
-    .stage-name {
-      font-size: 14px;
+    .continue-btn {
+      width: 100%;
+      background: var(--accent-color);
+      color: #141619;
+      border: none;
+      padding: 16px;
+      border-radius: 14px;
+      font-size: 16px;
       font-weight: 700;
-      color: var(--text);
-    }
-
-    .stage-meta {
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .level-grid {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      margin-bottom: 24px;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
       gap: 8px;
     }
 
+    .continue-btn:active {
+      background: var(--accent-active);
+    }
+
+    .stage-section {
+      margin-bottom: 28px;
+    }
+
+    .stage-title {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      opacity: 0.5;
+      margin-bottom: 12px;
+    }
+
+    .levels-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+
     .level-card {
-      position: relative;
-      aspect-ratio: 1 / 1;
+      aspect-ratio: 1;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
       border-radius: 12px;
-      border: 1px solid var(--cell-border);
-      background: var(--cell);
-      color: var(--text);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      position: relative;
       cursor: pointer;
-      padding: 4px;
-      transition: transform 0.1s ease, border-color 0.15s ease;
+      transition: transform 0.1s, border-color 0.2s;
     }
 
     .level-card:active {
-      transform: scale(0.94);
-    }
-
-    .level-card.current {
-      border-color: var(--accent);
-      box-shadow: inset 0 0 0 1px var(--accent);
-    }
-
-    .level-card.done {
-      background: var(--solved-bg);
-      border-color: var(--solved-border);
-      color: var(--solved-text);
+      transform: scale(0.95);
     }
 
     .level-card.locked {
-      background: var(--locked-card);
-      color: var(--muted);
-      opacity: 0.52;
+      opacity: 0.35;
     }
 
-    .lvl-num {
-      font-size: 16px;
+    .level-card.completed {
+      border-color: var(--correct-text);
+      background: var(--correct-color);
+      color: var(--correct-text);
+    }
+
+    .level-card.active-now {
+      border-color: var(--accent-color);
+      box-shadow: 0 0 8px rgba(217, 155, 82, 0.2);
+    }
+
+    .level-num {
+      font-size: 15px;
       font-weight: 700;
-      line-height: 1;
     }
 
-    .lvl-badge {
-      font-size: 9px;
-      font-weight: 600;
-      margin-top: 4px;
-      color: var(--accent);
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .level-card.done .lvl-badge {
-      color: var(--solved-text);
-    }
-
-    .level-card.locked .lvl-badge {
-      color: var(--muted);
-    }
-
-    .lvl-corner {
-      position: absolute;
-      top: 4px;
-      right: 5px;
+    .level-icon {
       font-size: 10px;
-      line-height: 1;
+      margin-top: 3px;
     }
 
-    /* =========================================================================
-       ИГРОВОЙ ЭКРАН И ЖЁСТКАЯ ПИКСЕЛЬНАЯ СЕТКА (БЕЗ СКАЧКОВ РАЗМЕРА)
-       ========================================================================= */
-    .level-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border-radius: 12px;
-      background: var(--surface);
-      border: 1px solid var(--cell-border);
-      font-size: 13px;
-      font-weight: 700;
-      min-width: 0;
-      overflow: hidden;
-    }
-
-    .level-pill-theme {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--accent);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .grid-wrap {
-      flex: 1;
-      min-height: 0;
+    /* Экран: Игра */
+    #screen-game {
+      display: none;
+      flex-direction: column;
       width: 100%;
+      height: 100%;
+    }
+
+    .game-header {
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .game-header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .level-badge {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .level-badge.theme-badge {
+      color: var(--accent-color);
+      border-color: var(--accent-color);
+    }
+
+    .game-header-right {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Сетка Кроссворда */
+    .grid-outer {
+      flex: 1;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 8px 12px;
-      overflow: hidden;
+      padding: 16px;
+      position: relative;
+    }
+
+    .grid-wrap {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     #grid {
-      --cell-size: 46px;
       display: grid;
-      flex-shrink: 0;
-      align-content: start;
-      justify-content: start;
-    }
-
-    .cell,
-    .cell-void {
-      width: var(--cell-size);
-      height: var(--cell-size);
-      min-width: var(--cell-size);
-      max-width: var(--cell-size);
-      min-height: var(--cell-size);
-      max-height: var(--cell-size);
-      box-sizing: border-box;
       position: relative;
-      overflow: hidden;
-      border-radius: 7px;
-      flex-shrink: 0;
-    }
-
-    .cell-void {
-      background: transparent;
-      border: 1.5px solid transparent;
-      pointer-events: none;
     }
 
     .cell {
-      background: var(--cell);
-      border: 1.5px solid var(--cell-border);
-      color: var(--text);
+      position: relative;
+      background: var(--card-bg);
+      border: 1.5px solid var(--border-color);
+      border-radius: 8px;
       cursor: pointer;
-      transition: background 0.12s ease, border-color 0.12s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
     }
 
-    .cell.in-word {
-      background: var(--word-hl);
-      border: 1.5px solid var(--cell-border);
+    .cell-void {
+      visibility: hidden;
+      background: transparent !important;
+      border: none !important;
     }
 
-    .cell.locked {
-      background: var(--solved-bg);
-      border: 1.5px solid var(--solved-border);
-      color: var(--solved-text);
+    .cell.selected {
+      border-color: var(--accent-color) !important;
+      background: rgba(217, 155, 82, 0.1) !important;
     }
 
-    .cell.locked.in-word {
-      border: 1.5px solid var(--accent);
+    .cell.active-word {
+      background: rgba(217, 155, 82, 0.05);
+      border-color: rgba(217, 155, 82, 0.5);
     }
 
-    .cell.active {
-      background: var(--accent) !important;
-      border: 1.5px solid var(--accent) !important;
-      color: var(--accent-text) !important;
-      z-index: 2;
+    .cell.correct {
+      background: var(--correct-color) !important;
+      border-color: var(--correct-text) !important;
+      color: var(--correct-text) !important;
     }
 
-    .cell.error {
-      background: var(--error-bg) !important;
-      color: var(--error-text) !important;
-      border: 1.5px solid var(--error-text) !important;
+    .cell.error-letter {
+      border-color: #cf6679 !important;
+      color: #cf6679 !important;
+    }
+
+    .cell-letter {
+      position: absolute;
+      font-size: 20px;
+      font-weight: 800;
+      text-transform: uppercase;
+      text-align: center;
+      line-height: 1;
+      pointer-events: none;
     }
 
     .cell-num {
       position: absolute;
       top: 2px;
       left: 3px;
-      font-size: clamp(9px, calc(var(--cell-size) * 0.22), 11px);
-      font-weight: 600;
-      color: var(--muted);
-      line-height: 1;
-      pointer-events: none;
-    }
-
-    .cell.active .cell-num {
-      color: var(--accent-text);
-      opacity: 0.78;
-    }
-
-    .cell.locked .cell-num {
-      color: var(--solved-text);
-      opacity: 0.78;
-    }
-
-    .cell-letter {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      line-height: 1;
-      font-size: calc(var(--cell-size) * 0.52);
-      font-weight: 600;
-      pointer-events: none;
-    }
-
-    @keyframes pulseSkip {
-      0% { transform: scale(1); }
-      45% { transform: scale(1.12); }
-      100% { transform: scale(1); }
-    }
-
-    .cell.skip-pulse {
-      animation: pulseSkip 0.3s ease-out;
-      z-index: 3;
-    }
-
-    /* =========================================================================
-       ПАНЕЛЬ ВОПРОСА (ФИКСИРОВАННАЯ ВЫСОТА 62PX)
-       ========================================================================= */
-    .clue-bar {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin: 0 8px 4px;
-      padding: 4px 8px;
-      border-radius: 12px;
-      background: var(--surface);
-      border: 1px solid var(--cell-border);
-      height: 62px;
-      min-height: 62px;
-      max-height: 62px;
-      flex-shrink: 0;
-      overflow: hidden;
-    }
-
-    .clue-nav {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      border: none;
-      background: transparent;
-      color: var(--text);
-      font-size: 20px;
+      font-size: 9px;
       font-weight: 700;
-      cursor: pointer;
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    /* Подсказка */
+    .clue-bar {
+      height: 62px;
+      padding: 0 16px;
       display: flex;
       align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
+      justify-content: space-between;
+      background: var(--card-bg);
+      border-top: 1px solid var(--border-color);
+      border-bottom: 1px solid var(--border-color);
     }
 
-    .clue-nav:active {
-      background: var(--word-hl);
-    }
-
-    .clue-body {
-      flex: 1;
-      min-width: 0;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      text-align: center;
+    .clue-arrow {
+      background: transparent;
+      border: none;
+      color: var(--accent-color);
+      font-size: 20px;
+      padding: 10px;
       cursor: pointer;
-      padding: 0 4px;
-      overflow: hidden;
+    }
+
+    .clue-arrow:active {
+      opacity: 0.5;
+    }
+
+    .clue-content {
+      flex: 1;
+      text-align: center;
+      padding: 0 8px;
     }
 
     .clue-meta {
-      font-size: 11px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--accent-color);
       font-weight: 700;
-      color: var(--accent);
-      line-height: 1.15;
       margin-bottom: 2px;
-      flex-shrink: 0;
     }
 
     .clue-text {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text);
-      line-height: 1.22;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.2;
+      overflow: hidden;
       display: -webkit-box;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
-      overflow: hidden;
     }
 
-    /* =========================================================================
-       КЛАВИАТУРА ЙЦУКЕН 11 × 3 (КАК НА ANDROID, ПУСТОЕ МЕСТО ВМЕСТО SHIFT)
-       ========================================================================= */
+    /* Клавиатура 11x3 */
     .keyboard {
-      width: 100%;
-      padding: 6px 4px 8px;
+      background: #0d0e11;
+      padding: 8px 6px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
-      flex-shrink: 0;
-      touch-action: none;
-      position: relative;
+      gap: 6px;
+    }
+
+    body.light-theme .keyboard {
+      background: #e5dfd3;
     }
 
     .kb-row {
       display: grid;
       grid-template-columns: repeat(11, 1fr);
-      width: 100%;
       gap: 4px;
     }
 
-    .key-spacer {
-      visibility: hidden;
-      pointer-events: none;
-    }
-
-    .key {
-      position: relative;
-      height: clamp(42px, 6.2dvh, 52px);
-      border-radius: 7px;
-      border: 1px solid var(--key-border);
-      background: var(--key-bg);
-      color: var(--key-text);
-      font-size: 18px;
-      font-weight: 500;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      pointer-events: none;
-      transition: background 0.06s ease, border-color 0.06s ease;
-    }
-
-    .key.back-key {
-      background: var(--key-back-bg);
-    }
-
-    .key.back-key svg {
-      width: 21px;
-      height: 21px;
-      stroke: currentColor;
-      fill: none;
-      stroke-width: 1.9;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    .key.pressed {
-      background: var(--key-active);
-      border-color: var(--accent);
-    }
-
-    .key-alt {
-      position: absolute;
-      top: 2px;
-      right: 3px;
-      font-size: 10px;
-      font-weight: 600;
-      color: var(--muted);
-      opacity: 0.85;
-      line-height: 1;
-    }
-
-    .key-popup {
-      position: fixed;
-      display: none;
-      width: 50px;
-      height: 56px;
-      border-radius: 11px;
-      background: var(--accent);
-      color: var(--accent-text);
-      font-size: 25px;
-      font-weight: 800;
-      align-items: center;
-      justify-content: center;
-      box-shadow: var(--shadow);
-      pointer-events: none;
-      z-index: 200;
-      transform: translate(-50%, -100%);
-    }
-
-    .key-popup.show {
-      display: flex;
-    }
-
-    /* =========================================================================
-       ТОСТ И МОДАЛЬНОЕ ОКНО ПОБЕДЫ
-       ========================================================================= */
-    .toast {
-      position: fixed;
-      top: calc(var(--safe-top) + 56px);
-      left: 50%;
-      transform: translateX(-50%) translateY(-10px);
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--accent);
-      padding: 10px 16px;
-      border-radius: 12px;
-      font-size: 13px;
-      font-weight: 600;
-      box-shadow: var(--shadow);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
-      z-index: 300;
-      white-space: nowrap;
-    }
-
-    .toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.62);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      z-index: 400;
-    }
-
-    .modal-backdrop.show {
-      display: flex;
-    }
-
-    .modal-card {
-      width: 100%;
-      max-width: 316px;
-      background: var(--surface);
-      border: 1px solid var(--cell-border);
-      border-radius: 18px;
-      padding: 22px 18px;
-      text-align: center;
-      box-shadow: var(--shadow);
-    }
-
-    .modal-emoji {
-      font-size: 36px;
-      margin-bottom: 8px;
-    }
-
-    .modal-title {
-      font-size: 20px;
-      font-weight: 800;
-      margin-bottom: 6px;
-    }
-
-    .modal-sub {
-      font-size: 14px;
-      color: var(--muted);
-      margin-bottom: 18px;
-    }
-
-    .modal-actions {
+    .kb-key {
+      height: 48px;
+      background: #202227;
+      color: #e4e6eb;
+      border-radius: 6px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-    }
-
-    .btn-primary {
-      width: 100%;
-      padding: 13px;
-      border-radius: 12px;
-      border: none;
-      background: var(--accent);
-      color: var(--accent-text);
-      font-size: 15px;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
       font-weight: 700;
       cursor: pointer;
+      position: relative;
+      touch-action: pointer-events;
     }
 
-    .btn-secondary {
+    body.light-theme .kb-key {
+      background: #fbf9f5;
+      color: #2b2a27;
+      border: 1px solid #d1cbbe;
+    }
+
+    .kb-key:active, .kb-key.pressed {
+      background: var(--accent-color) !important;
+      color: #141619 !important;
+    }
+
+    .kb-key.spacer {
+      background: transparent !important;
+      border: none !important;
+      pointer-events: none;
+    }
+
+    .kb-key.backspace {
+      background: #141619;
+    }
+
+    body.light-theme .kb-key.backspace {
+      background: #e2dac9;
+    }
+
+    .kb-key-sub {
+      font-size: 7px;
+      opacity: 0.4;
+      position: absolute;
+      top: 3px;
+      right: 3px;
+    }
+
+    /* Всплывающий пузырек клавиш */
+    .kb-popup {
+      position: absolute;
+      background: var(--accent-color);
+      color: #141619;
+      width: 44px;
+      height: 56px;
+      border-radius: 8px 8px 0 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 800;
+      pointer-events: none;
+      transform: translate(-50%, -100%);
+      margin-top: -8px;
+      z-index: 1000;
+      box-shadow: 0 -4px 12px rgba(0,0,0,0.3);
+    }
+
+    /* Модальное окно победы */
+    .overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.85);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .win-modal {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      padding: 28px;
       width: 100%;
-      padding: 12px;
-      border-radius: 12px;
-      border: 1px solid var(--cell-border);
-      background: var(--cell);
-      color: var(--text);
+      max-width: 320px;
+      text-align: center;
+      animation: zoomIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    @keyframes zoomIn {
+      from { transform: scale(0.8); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .win-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--accent-color);
+      margin: 12px 0 4px;
+    }
+
+    .win-subtitle {
       font-size: 14px;
+      opacity: 0.7;
+      margin-bottom: 24px;
+    }
+
+    .win-btn {
+      width: 100%;
+      background: var(--accent-color);
+      color: #141619;
+      border: none;
+      padding: 14px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+
+    .win-btn-sec {
+      width: 100%;
+      background: transparent;
+      color: var(--text-color);
+      border: 1px solid var(--border-color);
+      padding: 14px;
+      border-radius: 12px;
       font-weight: 600;
+      font-size: 15px;
       cursor: pointer;
     }
+
+    /* Тряска и пульсация */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-4px); }
+      40%, 80% { transform: translateX(4px); }
+    }
+    .shake { animation: shake 0.3s ease; }
+
+    @keyframes pulseSkip {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.15); color: var(--accent-color); }
+      100% { transform: scale(1); }
+    }
+    .pulse-skip { animation: pulseSkip 0.3s ease; }
   </style>
 </head>
 <body>
 
-  <!-- Компактная плашка диагностики ошибок -->
-  <div id="error-banner" class="error-banner" role="alert"></div>
-
-  <!-- ===== ЭКРАН КАРТЫ УРОВНЕЙ (ВИДИМ ПО УМОЛЧАНИЮ) ===== -->
-  <div id="screen-map" class="screen active">
-    <div class="topbar">
-      <div class="title-group">
-        <div class="app-title">Мини-кроссворды</div>
-        <div class="progress-sub" id="map-progress">Пройдено: 0 / 50</div>
+  <!-- Экран: Карта уровней -->
+  <div id="screen-map">
+    <div class="map-header">
+      <div class="map-title-box">
+        <h1>CROSSLY</h1>
+        <p id="map-progress">Пройдено: 0 / 50</p>
       </div>
-      <div class="topbar-actions">
-        <button type="button" class="icon-btn" id="theme-btn-map" aria-label="Сменить тему">☀</button>
-      </div>
+      <button class="icon-btn" id="theme-btn">☀</button>
     </div>
-
-    <div class="continue-wrap">
-      <button type="button" class="continue-btn" id="continue-btn">Продолжить: Уровень 1</button>
+    <div class="map-scroll">
+      <button class="continue-btn" id="continue-game-btn">
+        <span>Продолжить: Уровень 1</span>
+      </button>
+      <div id="stages-container"></div>
     </div>
-
-    <div class="map-scroll" id="map-container"></div>
   </div>
 
-  <!-- ===== ИГРОВОЙ ЭКРАН ===== -->
-  <div id="screen-game" class="screen">
-    <div class="topbar">
-      <button type="button" class="icon-btn" id="back-btn" aria-label="Назад к карте уровней">‹</button>
-      <div class="level-pill">
-        <span id="game-lvl-label">Уровень 1</span>
-        <span class="level-pill-theme" id="game-theme-label"></span>
+  <!-- Экран: Игра -->
+  <div id="screen-game">
+    <div class="game-header">
+      <div class="game-header-left">
+        <button class="icon-btn" id="back-btn">‹</button>
+        <span class="level-badge" id="level-title">Уровень 1</span>
       </div>
-      <div class="topbar-actions">
-        <button type="button" class="icon-btn" id="hint-btn" aria-label="Открыть букву">💡</button>
-        <button type="button" class="icon-btn" id="check-btn" aria-label="Проверить ошибки">✓</button>
-        <button type="button" class="icon-btn" id="theme-btn-game" aria-label="Сменить тему">☀</button>
+      <div class="game-header-right">
+        <button class="icon-btn" id="hint-btn">💡</button>
+        <button class="icon-btn" id="check-btn">✔</button>
       </div>
     </div>
-
-    <div class="grid-wrap" id="grid-wrap">
-      <div id="grid"></div>
+    <div class="grid-outer">
+      <div class="grid-wrap">
+        <div id="grid"></div>
+      </div>
     </div>
-
     <div class="clue-bar">
-      <button type="button" class="clue-nav" id="prev-clue-btn" aria-label="Предыдущий вопрос">‹</button>
-      <div class="clue-body" id="clue-body">
-        <div class="clue-meta" id="clue-meta">1 • По горизонтали</div>
-        <div class="clue-text" id="clue-text">Выберите клетку</div>
+      <button class="clue-arrow" id="prev-clue">‹</button>
+      <div class="clue-content">
+        <div class="clue-meta" id="clue-meta">Горизонталь</div>
+        <div class="clue-text" id="clue-text">...</div>
       </div>
-      <button type="button" class="clue-nav" id="next-clue-btn" aria-label="Следующий вопрос">›</button>
+      <button class="clue-arrow" id="next-clue">›</button>
     </div>
-
     <div class="keyboard" id="keyboard"></div>
   </div>
 
-  <!-- Пузырёк предпросмотра клавиши -->
-  <div class="key-popup" id="key-popup"></div>
+  <!-- Пузырек ввода клавиатуры -->
+  <div class="kb-popup" id="kb-popup"></div>
 
-  <!-- Тост-уведомление -->
-  <div class="toast" id="toast"></div>
-
-  <!-- Модальное окно победы -->
-  <div class="modal-backdrop" id="win-modal">
-    <div class="modal-card">
-      <div class="modal-emoji">🎉</div>
-      <div class="modal-title" id="win-title">Уровень пройден!</div>
-      <div class="modal-sub" id="win-sub">Открыт следующий уровень</div>
-      <div class="modal-actions">
-        <button type="button" class="btn-primary" id="next-lvl-btn">Уровень 2</button>
-        <button type="button" class="btn-secondary" id="to-map-btn">К карте уровней</button>
-      </div>
+  <!-- Окно победы -->
+  <div class="overlay" id="win-overlay">
+    <div class="win-modal">
+      <div style="font-size:48px;">🎉</div>
+      <div class="win-title" id="win-title">Уровень пройден!</div>
+      <div class="win-subtitle">Великолепно разгадано!</div>
+      <button class="win-btn" id="win-next-btn">Следующий уровень</button>
+      <button class="win-btn-sec" id="win-map-btn">К карте уровней</button>
     </div>
   </div>
 
   <script>
-  (function () {
-    'use strict';
+    // 1. Инициализация Telegram SDK
+    let tg = null;
+    try {
+      tg = window.Telegram?.WebApp;
+      if (tg) {
+        tg.ready();
+        tg.expand();
+        if (tg.setHeaderColor) tg.setHeaderColor('secondary_bg_color');
+        
+        // Включаем safe-area отступы
+        if (tg.viewportHeight) {
+          const root = document.documentElement;
+          root.style.setProperty('--safe-top', `${tg.safeAreaInsetTop || 0}px`);
+          root.style.setProperty('--safe-bottom', `${tg.safeAreaInsetBottom || 0}px`);
+        }
+      }
+    } catch(e) { console.error(e); }
 
-    /* =========================================================================
-       0. ЗАЩИТА ОТ ПУСТОГО ЭКРАНА И ГЛОБАЛЬНЫЙ ПЕРЕХВАТ ОШИБОК
-       ========================================================================= */
-    function showError(err) {
-      var banner = document.getElementById('error-banner');
-      if (!banner) return;
-      var msg = (err && err.message) ? err.message : String(err || 'Неизвестная ошибка');
-      banner.textContent = 'Ошибка: ' + msg;
-      banner.classList.add('show');
+    function triggerHaptic(type = 'light') {
+      try {
+        if (tg?.HapticFeedback) {
+          if (type === 'success') tg.HapticFeedback.notificationOccurred('success');
+          else if (type === 'error') tg.HapticFeedback.notificationOccurred('error');
+          else tg.HapticFeedback.impactOccurred('light');
+        }
+      } catch(e){}
     }
 
-    window.onerror = function (message, source, lineno) {
-      showError(String(message) + (lineno ? ' (стр. ' + lineno + ')' : ''));
-      return false;
+    // 2. Словарь данных
+    const STAGE_NAMES = ["Разминка", "Втягивание", "Основной режим", "Испытание"];
+    const THEMES = {
+      5: { name: "Еда", words: ["ТОРТ", "ПИЦЦА", "САЛАТ", "КОФЕ", "БОРЩ"], clues: ["Сладкое кондитерское изделие", "Итальянское блюдо-круг", "Смесь порезанных овощей", "Бодрящий горячий напиток", "Традиционный свекольный суп"] },
+      10: { name: "Природа", words: ["ОЗЕРО", "ТАЙГА", "ЛИВЕНЬ", "ГРОЗА", "ВУЛКАН"], clues: ["Природный водоем в берегах", "Дикий хвойный лес", "Очень сильный проливной дождь", "Бурная непогода с молнией", "Огнедышащая гора"] },
+      15: { name: "Космос", words: ["ОРБИТА", "КОМЕТА", "КРАТЕР", "СПУТНИК", "ЗВЕЗДА"], clues: ["Путь планеты в космосе", "Космическое тело с хвостом", "Яма от падения метеорита", "Луна по отношению к Земле", "Огненный шар в ночном небе"] },
+      20: { name: "Кино", words: ["ФИЛЬМ", "ОСКАР", "КАМЕРА", "АКТЕР", "ЭКРАН"], clues: ["Кинематографическое произведение", "Престижная кинопремия США", "Аппарат оператора", "Исполнитель роли на сцене", "Полотно в кинозале"] },
+      25: { name: "География", words: ["ГОРОД", "ОСТРОВ", "ПУСТЫНЯ", "ЭКВАТОР", "РЕКА"], clues: ["Крупный населенный пункт", "Суша, окруженная водой со всех сторон", "Песчаное засушливое пространство", "Земная невидимая середина", "Природный водный поток"] },
+      30: { name: "Спорт", words: ["МАТЧ", "РЕКОРД", "СТАРТ", "ТРЕНЕР", "ВОРОТА"], clues: ["Игровое состязание команд", "Высшее достижение в спорте", "Начало спортивного забега", "Спортивный наставник", "Цель для мяча в футболе"] },
+      35: { name: "Музыка", words: ["ПЕСНЯ", "АККОРД", "ГИТАРА", "НОТА", "ГОЛОС"], clues: ["Словесно-музыкальное произведение", "Созвучие нескольких звуков", "Струнный щипковый инструмент", "Графический знак звука", "Природный инструмент певца"] },
+      40: { name: "Город", words: ["УЛИЦА", "ПАРК", "МЕТРО", "МОСТ", "ЗДАНИЕ"], clues: ["Дорога между домами", "Место для прогулок среди деревьев", "Подземная железная дорога", "Сооружение над рекой", "Постройка, жилой дом"] },
+      45: { name: "Дом", words: ["ДВЕРЬ", "ОКНО", "КУХНЯ", "ДИВАН", "ЗАМОК"], clues: ["Подвижная створка входа", "Застекленный проем в стене", "Место приготовления еды", "Мягкая мебель для отдыха", "Устройство для запирания двери"] },
+      50: { name: "Техника", words: ["ЭКРАН", "МОДЕМ", "КАБЕЛЬ", "ДАТЧИК", "РОБОТ"], clues: ["Поверхность для вывода изображения", "Прибор для связи с интернетом", "Провод в защитной оболочке", "Чувствительный элемент автоматики", "Автоматическое устройство вместо человека"] }
     };
 
-    window.addEventListener('unhandledrejection', function (evt) {
-      showError(evt && evt.reason ? evt.reason : 'Ошибка выполнения');
-    });
-
-    document.addEventListener('DOMContentLoaded', function () {
-      try {
-        initApp();
-      } catch (e) {
-        showError(e);
-      }
-    });
-
-    function initApp() {
-      /* =======================================================================
-         1. БЕЗОПАСНАЯ ИНТЕГРАЦИЯ TELEGRAM WEBAPP SDK
-         ======================================================================= */
-      var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
-
-      function safeTg(fn) {
-        if (!tg) return;
-        try { fn(tg); } catch (_) {}
-      }
-
-      safeTg(function (w) {
-        if (typeof w.ready === 'function') w.ready();
-        if (typeof w.expand === 'function') w.expand();
-      });
-
-      function haptic(type) {
-        safeTg(function (w) {
-          if (!w.HapticFeedback) return;
-          if (type === 'light') w.HapticFeedback.impactOccurred('light');
-          else if (type === 'medium') w.HapticFeedback.impactOccurred('medium');
-          else if (type === 'success') w.HapticFeedback.notificationOccurred('success');
-          else if (type === 'error') w.HapticFeedback.notificationOccurred('error');
-          else if (type === 'select') w.HapticFeedback.selectionChanged();
-        });
-      }
-
-      function syncTgColors(theme) {
-        safeTg(function (w) {
-          var bg = theme === 'light' ? '#F3EFE6' : '#141619';
-          if (typeof w.setHeaderColor === 'function') w.setHeaderColor(bg);
-          if (typeof w.setBackgroundColor === 'function') w.setBackgroundColor(bg);
-        });
-      }
-
-      /* =======================================================================
-         2. МЕТАДАННЫЕ 50 УРОВНЕЙ (ДЛЯ МГНОВЕННОЙ ОТРИСОВКИ КАРТЫ)
-         ======================================================================= */
-      var TOTAL_LEVELS = 50;
-
-      var STAGES = [
-        { id: 1, name: 'Разминка',       from: 1,  to: 5,  size: 5, minW: 4, maxW: 5 },
-        { id: 2, name: 'Втягивание',     from: 6,  to: 15, size: 6, minW: 5, maxW: 6 },
-        { id: 3, name: 'Основной режим', from: 16, to: 35, size: 7, minW: 6, maxW: 7 },
-        { id: 4, name: 'Испытание',      from: 36, to: 50, size: 8, minW: 7, maxW: 9 }
-      ];
-
-      // 10 зарезервированных тематических пулов (каждый 5-й уровень, слова 3–7 букв)
-      var THEMES = {
-        5:  { name: 'Еда',       icon: '🍽', raw: 'СУП:Жидкое первое блюдо|СЫР:Молочный продукт с дырками|ХЛЕБ:Выпечка к каждому обеду|КАША:Крупа на молоке или воде|ТОРТ:Сладкий праздничный десерт|ПИЦЦА:Итальянская лепешка с начинкой|ПЛОВ:Рис с мясом и морковью|БЛИН:Тонкая жареная лепешка|ОМЛЕТ:Блюдо из взбитых яиц|САЛАТ:Смесь нарезанных овощей|КЕФИР:Кисломолочный напиток|БОРЩ:Красный свекольный суп' },
-        10: { name: 'Природа',   icon: '🌿', raw: 'ЛЕС:Множество деревьев рядом|РЕКА:Большой поток пресной воды|ГОРА:Высокая вершина суши|ОЗЕРО:Замкнутый природный водоем|ТУМАН:Облако у самой земли|ГРОЗА:Дождь с громом и молнией|РОСА:Капли влаги на утренней траве|ВЕТЕР:Движение воздушных масс|РУЧЕЙ:Маленький быстрый поток|БОЛОТО:Топкий сырой участок суши|ПОЛЯНА:Открытое место среди деревьев|ОПУШКА:Край лесного массива' },
-        15: { name: 'Космос',    icon: '🪐', raw: 'ЛУНА:Естественный спутник Земли|МАРС:Красная планета системы|ЗВЕЗДА:Светящийся газовый шар|КОМЕТА:Небесное тело с хвостом|ОРБИТА:Путь движения планеты|РАКЕТА:Аппарат для полета в небо|САТУРН:Планета с яркими кольцами|ВЕНЕРА:Самая горячая планета|КОСМОС:Бескрайнее пространство|МЕТЕОР:Сгорающий в атмосфере камень|СОЛНЦЕ:Центральное светило системы|НЕПТУН:Далекий синий ледяной гигант' },
-        20: { name: 'Кино',      icon: '🎬', raw: 'КАДР:Один снимок на кинопленке|РОЛЬ:Образ, играемый артистом|АКТЕР:Исполнитель ролей на экране|ЭКРАН:Поверхность для показа фильма|СЦЕНА:Эпизод фильма или спектакля|ТИТРЫ:Надписи в конце кинокартины|СЮЖЕТ:Основа событий в истории|ЖАНР:Категория фильма по стилю|КАМЕРА:Прибор для съемки видео|МОНТАЖ:Склейка отснятых эпизодов|ДУБЛЬ:Повторная съемка одного кадра|ФИЛЬМ:Художественная кинокартина' },
-        25: { name: 'География', icon: '🧭', raw: 'КАРТА:Чертеж земной поверхности|МОРЕ:Часть мирового океана|ОСТРОВ:Суша, окруженная водой|ПОЛЮС:Крайняя точка оси планеты|ПУСТЫНЯ:Засушливая область с песком|КОМПАС:Прибор для поиска севера|ГЛОБУС:Объемная модель Земли|СТЕПЬ:Широкая равнина без лесов|ЗАЛИВ:Часть моря, вдающаяся в сушу|ПРОЛИВ:Узкая вода между берегами|МАТЕРИК:Огромный массив суши|ЭКВАТОР:Линия, делящая Землю пополам' },
-        30: { name: 'Спорт',     icon: '⚽', raw: 'МЯЧ:Снаряд для футбола и тенниса|ГОЛ:Забитый в ворота снаряд|БЕГ:Скоростное движение ногами|БОКС:Поединок на ринге в перчатках|ШАЙБА:Резиновый диск для хоккея|РАКЕТКА:Снаряд для игры в теннис|ФИНИШ:Конечная линия дистанции|СТАРТ:Начало спортивного забега|ТЕННИС:Игра через сетку на корте|ФУТБОЛ:Командная игра ногами|МЕДАЛЬ:Награда за призовое место|ТРЕНЕР:Наставник спортивной команды' },
-        35: { name: 'Музыка',    icon: '🎵', raw: 'НОТА:Знак музыкального звука|РИТМ:Чередование длительностей|АККОРД:Созвучие нескольких нот|ГИТАРА:Шестиструнный инструмент|РОЯЛЬ:Большой концертный инструмент|ХОР:Коллектив поющих людей|ОПЕРА:Музыкальный спектакль|ВАЛЬС:Плавный танец в три четверти|ФЛЕЙТА:Духовой инструмент|БАРАБАН:Ударный инструмент с мембраной|МЕЛОДИЯ:Главный напев произведения|СКРИПКА:Смычковый инструмент' },
-        40: { name: 'Город',     icon: '🏙', raw: 'УЛИЦА:Дорога между рядами домов|МОСТ:Переправа через реку|ПАРК:Зеленая зона для прогулок|МЕТРО:Подземная железная дорога|ВОКЗАЛ:Станция отправления поездов|СКВЕР:Небольшой городской сад|ПЛОЩАДЬ:Открытое место в центре|ТРАМВАЙ:Рельсовый городской транспорт|АВТОБУС:Пассажирский дорожный транспорт|ТРОТУАР:Дорожка для пешеходов|ФОНАРЬ:Уличный источник света|АПТЕКА:Место продажи лекарств' },
-        45: { name: 'Дом',       icon: '🏠', raw: 'ОКНО:Проем в стене для света|ДВЕРЬ:Вход в комнату или жилище|СТОЛ:Мебель для еды и работы|СТУЛ:Мебель для сидения со спинкой|ДИВАН:Мягкая мебель для отдыха|ШКАФ:Мебель для хранения одежды|КОВЕР:Тканое покрытие для пола|ЛАМПА:Домашний светильник|КУХНЯ:Комната для готовки еды|БАЛКОН:Площадка на фасаде здания|КРОВАТЬ:Мебель для ночного сна|ЗЕРКАЛО:Стекло с отражением' },
-        50: { name: 'Техника',   icon: '💻', raw: 'ДИСПЛЕЙ:Экран электронного прибора|КАБЕЛЬ:Провод в защитной оболочке|РОБОТ:Автоматическая умная машина|ДАТЧИК:Прибор измерения сигналов|МОТОР:Двигатель механизма|СЕРВЕР:Мощный сетевой компьютер|МОДЕМ:Устройство связи с сетью|ПЛАТА:Основа с микросхемами|КНОПКА:Элемент нажатия на панели|ДИНАМИК:Излучатель звука в приборе|БАТАРЕЯ:Источник питания гаджета|МОНИТОР:Устройство вывода изображения ПК' }
-      };
-
-      function getStage(levelNum) {
-        for (var i = 0; i < STAGES.length; i++) {
-          if (levelNum >= STAGES[i].from && levelNum <= STAGES[i].to) return STAGES[i];
-        }
-        return STAGES[STAGES.length - 1];
-      }
-
-      /* =======================================================================
-         3. КОМПАКТНЫЙ СЛОВАРЬ (360+ ОБЩИХ УНИКАЛЬНЫХ СУЩЕСТВИТЕЛЬНЫХ, 3–7 БУКВ)
-         ======================================================================= */
-      var GENERAL_RAW = [
-        // Животные, птицы, рыбы, растения
-        'КОТ:Домашний усатый хищник|ПЕС:Верный четвероногий сторож|РАК:Речной обитатель с клешнями|КИТ:Крупнейшее морское животное|ЖУК:Насекомое с твердыми крыльями|ОСА:Полосатое жалящее насекомое|ЛЕВ:Царь зверей с пышной гривой|ВОЛК:Серый лесной хищник|ЛИСА:Рыжая хитрая зверушка|СЛОН:Крупный зверь с хоботом|ТИГР:Полосатая большая кошка|КРОТ:Подземный слепой зверек|ЕНОТ:Полоскун с маской на морде|БЫК:Крупный рогатый самец|КОЗА:Домашнее рогатое животное|ОВЦА:Шерстяное стадное животное|КОНЬ:Верховое благородное животное|ГУСЬ:Крупная водоплавающая птица|УТКА:Птица тихих прудов|СОВА:Ночная хищная птица|ГРАЧ:Весенняя черная птица|ЧИЖ:Маленькая певчая птичка|ЛОСЬ:Крупный лесной зверь с рогами|ОЛЕНЬ:Зверь с ветвистыми рогами|ЗАЯЦ:Длинноухий пугливый бегун|БЕЛКА:Пушистый зверек с орешками|МЫШЬ:Мелкий серый грызун|КРЫСА:Умный хвостатый грызун|БОБР:Строитель речных плотин|ВЫДРА:Ловкий речной хищник|БАРС:Снежный горный хищник|РЫСЬ:Кошка с кисточками на ушах|ПУМА:Быстрая американская кошка|МОРЖ:Северный зверь с клыками|ТЮЛЕНЬ:Ластоногий житель холодных морей|КРАБ:Морской житель, ходящий боком|СКАТ:Плоская хрящевая рыба|СОМ:Крупная усатая речная рыба|ЩУКА:Зубастая хищная речная рыба|КАРП:Крупная прудовая рыба|ОКУНЬ:Полосатая речная рыба|КАРАСЬ:Золотистая озерная рыба|ФОРЕЛЬ:Пятнистая рыба чистых рек|ТУНЕЦ:Быстрая океаническая рыба|ЛОСОСЬ:Ценная красная рыба|ДУБ:Могучее лиственное дерево|ИВА:Плакучее дерево у воды|ЕЛЬ:Хвойное новогоднее дерево|КЛЕН:Дерево с резным осенним листом|ЛИПА:Ароматное медоносное дерево|ТОПОЛЬ:Дерево с белым летним пухом|ОСИНА:Дерево с дрожащими листьями|СОСНА:Стройное хвойное дерево|КЕДР:Сибирское дерево с орешками|БЕРЕЗА:Белоствольное русское дерево|РЯБИНА:Дерево с красными гроздьями|ЯСЕНЬ:Высокое дерево с перистыми листьями|ОЛЬХА:Дерево, любящее сырые берега|ПАЛЬМА:Южное дерево с веерной кроной|РОЗА:Цветок с шипами на стебле|ИРИС:Садовый цветок и тягучая конфета|ПИОН:Пышный весенний садовый цветок|ЛИЛИЯ:Благоухающий белый цветок|АСТРА:Осенний лучистый цветок|МАК:Ярко-красный полевой цветок|ЛОТОС:Священный цветок на воде|ТЮЛЬПАН:Весенний цветок в форме бокала|ФИАЛКА:Нежный фиолетовый цветок|СИРЕНЬ:Ароматный майский кустарник|МОХ:Мягкий зеленый ковер в лесу|ГРИБ:Лесной плод со шляпкой|ОРЕХ:Плод в твердой скорлупе|ЛУК:Острый овощ для готовки|СЛИВА:Синий косточковый фрукт|ГРУША:Сладкий плод в форме лампочки|ДЫНЯ:Ароматная желтая бахчевая|АРБУЗ:Большая полосатая ягода|ЛИМОН:Кислый желтый цитрус|ЛАЙМ:Зеленый кислый цитрус|КИВИ:Мохнатый зеленый фрукт|МАНГО:Сладкий тропический плод|ФИНИК:Сладкий плод южной пальмы|ИЗЮМ:Высушенный сладкий виноград|ЯБЛОКО:Популярный садовый фрукт|ВИШНЯ:Кисло-сладкая красная ягода|МАЛИНА:Душистая садовая ягода|КЛЮКВА:Кислая красная болотная ягода|ЧЕРНИКА:Темная лесная ягода для зрения|ТЫКВА:Крупный оранжевый осенний плод|РЕДИС:Хрустящий ранний корнеплод|СВЕКЛА:Бордовый сладкий корнеплод|МОРКОВЬ:Оранжевый хрустящий овощ|КАПУСТА:Овощ из множества листьев|ОГУРЕЦ:Зеленый хрустящий овощ|ТОМАТ:Сочный красный плод для салата|ЧЕСНОК:Острый ароматный овощ дольками|УКРОП:Ароматная пряная зелень',
-        // Продукты, стихии, время, явления
-        'СОК:Жидкость из свежих фруктов|ЧАЙ:Ароматный горячий напиток|МЕД:Сладкий продукт пчел|КОФЕ:Бодрящий темный напиток|КАКАО:Шоколадный теплый напиток|КВАС:Хлебный прохладный напиток|МОРС:Ягодный освежающий напиток|СОЛЬ:Белая пищевая приправа|САХАР:Сладкий кристаллический песок|ПЕРЕЦ:Жгучая столовая пряность|УКСУС:Кислая жидкость для маринада|МАСЛО:Жирный продукт из сливок|МУКА:Перемолотое зерно для теста|ТЕСТО:Основа для пирогов и булочек|ЯЙЦО:Продукт курицы в скорлупе|МЯСО:Белковая пища для сытного ужина|РЫБА:Водный обитатель с чешуей|ИКРА:Деликатес из мелких зерен|ТВОРОГ:Нежный кисломолочный продукт|СМЕТАНА:Густой молочный продукт к супу|ВАРЕНЬЕ:Сладкий десерт из ягод и сахара|ПЕЧЕНЬЕ:Хрустящее сладкое к чаю|ПРЯНИК:Сладкая медовая выпечка|БУЛКА:Пышная пшеничная выпечка|ПИРОГ:Большая выпечка с начинкой|ЛЕД:Замерзшая твердая вода|ПАР:Газообразное состояние воды|ДЫМ:Облако от горящего костра|ЖАР:Сильное тепло от горячих углей|СНЕГ:Зимние белые осадки|ГРАД:Ледяные шарики с неба|ИНЕЙ:Белый налет в сильный мороз|ЛУЖА:Скопление воды после дождя|НЕБО:Пространство над землей|ТУЧА:Темное дождевое облако|ЗАРЯ:Яркое свечение на горизонте|ЗАКАТ:Уход светила за горизонт|РАССВЕТ:Появление первых лучей утром|НОЧЬ:Темное время суток|ДЕНЬ:Светлое время суток|УТРО:Начало нового дня|ВЕЧЕР:Время перед наступлением ночи|ЗИМА:Холодное снежное время года|ЛЕТО:Теплое солнечное время года|ВЕСНА:Пора пробуждения природы|ОСЕНЬ:Время золотого листопада|МАРТ:Первый весенний месяц|АПРЕЛЬ:Второй месяц весны|ИЮНЬ:Начало летнего сезона|ИЮЛЬ:Середина жаркого лета|АВГУСТ:Последний месяц лета|ЯНВАРЬ:Первый месяц календаря|ФЕВРАЛЬ:Самый короткий месяц года|ОКТЯБРЬ:Золотой осенний месяц|НОЯБРЬ:Последний месяц осени|ДЕКАБРЬ:Последний месяц календаря|ГОД:Двенадцать месяцев вместе|ВЕК:Сто лет истории|МИГ:Кратчайший отрезок времени|ЧАС:Шестьдесят минут времени|СРОК:Установленный предел времени|ШУМ:Беспорядочные громкие звуки|ЗВУК:То, что воспринимает слух|ЭХО:Отраженный от скал голос|СВЕТ:Сияние, рассеивающее тьму|ТЕНЬ:Темный силуэт на земле|ТЬМА:Полное отсутствие освещения|ЛУЧ:Тонкая полоска сияния|ЦВЕТ:Оттенок видимого предмета|ТОН:Оттенок голоса или краски|ШТИЛЬ:Полное безветрие на море|ШТОРМ:Сильная буря на воде|УРАГАН:Разрушительный порывистый ветер|МЕТЕЛЬ:Снежная зимняя буря|ЛИВЕНЬ:Очень сильный проливной дождь|РАДУГА:Разноцветная дуга после дождя|МОРОЗ:Сильный зимний холод|ЗНОЙ:Тяжелая летняя жара|ПОЖАР:Неконтролируемое пламя|ИСКРА:Крошечная горящая частица|ПЛАМЯ:Яркий язык горящего огня|ПЕПЕЛ:Серый остаток после сгорания',
-        // Человек, семья, геометрия, материалы
-        'СОН:Ночной отдых организма|НОС:Орган обоняния человека|РОТ:Орган речи и приема пищи|УХО:Орган слуха человека|ГЛАЗ:Орган зрения человека|ЗУБ:Костное образование во рту|ЛИЦО:Передняя часть головы|РУКА:Верхняя конечность человека|НОГА:Нижняя конечность для ходьбы|ЛАДОНЬ:Внутренняя сторона кисти|ПАЛЕЦ:Подвижная часть кисти|ПЛЕЧО:Часть тела между шеей и рукой|СПИНА:Задняя часть туловища|ШЕЯ:Соединяет голову и плечи|ЩЕКА:Боковая часть лица|БРОВЬ:Дугообразная полоска над глазом|ЛОБ:Верхняя часть лица|КОЖА:Внешний покров тела|КРОВЬ:Красная жидкость в сосудах|КОСТЬ:Твердая опора скелета|ПУЛЬС:Биение сердца в сосудах|СЕРДЦЕ:Главный мотор организма|МОЗГ:Центр мышления в голове|ГОЛОС:Звучание человеческой речи|УЛЫБКА:Доброжелательное выражение лица|СЛЕЗА:Капля влаги из глаз|БРАТ:Сын тех же родителей|СЕСТРА:Дочь тех же родителей|ОТЕЦ:Родитель мужского пола|МАТЬ:Родитель женского пола|СЫН:Мальчик по отношению к родителям|ДОЧЬ:Девочка по отношению к родителям|ВНУК:Сын дочери или сына|ДЕД:Отец отца или матери|СЕМЬЯ:Близкие родные люди|РОД:Поколения одной фамилии|ИМЯ:Личное название человека|ДРУГ:Близкий верный товарищ|ГОСТЬ:Приглашенный в дом человек|СОСЕД:Житель рядом с вами|ВРАГ:Противник в сражении|МИР:Согласие без войн|ПИР:Большое праздничное застолье|ТИР:Место для стрельбы по мишеням|ДАР:Бескорыстный подарок|ЛАК:Покрытие для блеска дерева|КРУГ:Геометрическая фигура без углов|ОВАЛ:Вытянутая округлая форма|КУБ:Объемная фигура с шестью гранями|ШАР:Объемная круглая форма|КОНУС:Фигура в форме колпака|РОМБ:Четырехугольник с равными сторонами|УГОЛ:Точка схождения двух линий|КРАЙ:Предельная граница предмета|ЦЕНТР:Середина любой фигуры|ЛИНИЯ:Непрерывный след на бумаге|ТОЧКА:Знак в конце предложения|ЗНАК:Условное обозначение|ФЛАГ:Полотнище государства|ГЕРБ:Официальная эмблема страны|ГИМН:Торжественная песня страны|ТРОН:Кресло монарха|МЕЧ:Старинное рубящее оружие|ЩИТ:Защита воина в бою|ШЛЕМ:Защитный головной убор|КОПЬЕ:Длинное древковое оружие|ПОЛК:Крупное воинское подразделение|БОЙ:Столкновение противников|СИЛА:Физическая мощь|ВОЛЯ:Способность добиваться цели|ИДЕЯ:Новая творческая мысль|МЕЧТА:Заветное желание души|ПЛАН:Намеченный порядок действий|ЦЕЛЬ:То, к чему стремятся|ПУТЬ:Направление движения|ШАГ:Одно движение ногой вперед|СЛЕД:Отпечаток на земле или снегу|ГРУЗ:Тяжесть для перевозки|ВЕС:Мера тяжести предмета|МЕРА:Единица измерения|ЦЕНА:Стоимость товара в деньгах|ЧЕК:Документ об оплате покупки|СЧЕТ:Расчет суммы к оплате|ДОЛГ:Взятое взаймы|КЛАД:Спрятанные в земле сокровища|ЗОЛОТО:Драгоценный желтый металл|СЕРЕБРО:Благородный белый металл|БРОНЗА:Прочный сплав меди и олова|МЕДЬ:Красноватый проводниковый металл|СТАЛЬ:Прочный сплав железа|ОЛОВО:Мягкий металл для пайки|ЦИНК:Металл для защиты от ржавчины|УГОЛЬ:Черное ископаемое топливо|ТОРФ:Болотное горючее ископаемое|НЕФТЬ:Черное жидкое ископаемое|ГАЗ:Летучее природное топливо|ГЛИНА:Пластичная порода для лепки|ПЕСОК:Сыпучая порода на пляже|МЕЛ:Белый камень для школьной доски|КАМЕНЬ:Твердая горная порода|СКАЛА:Отвесный каменный утес|КВАРЦ:Твердый прозрачный минерал|АЛМАЗ:Самый твердый драгоценный камень|РУБИН:Красный драгоценный камень|ТОПАЗ:Прозрачный желтый самоцвет|ЯНТАРЬ:Окаменелая смола древних деревьев|ГРАНИТ:Прочный зернистый камень|МРАМОР:Благородный камень для скульптур',
-        // Книги, учеба, быт, одежда, инструменты, транспорт, фауна (3–7 букв)
-        'КНИГА:Печатное издание с обложкой|ЛИСТ:Тонкая страница или часть ветки|ТЕКСТ:Написанные связные слова|СЛОВО:Единица человеческой речи|БУКВА:Письменный знак алфавита|ФРАЗА:Законченное короткое высказывание|ТОМ:Отдельная книга многотомника|ГЛАВА:Крупный раздел в книге|СТИХ:Рифмованное произведение|ПРОЗА:Обычная нерифмованная речь|СКАЗКА:Волшебная выдуманная история|БАСНЯ:Поучительный рассказ о зверях|МИФ:Древнее предание о богах|РОМАН:Крупное литературное произведение|ОЧЕРК:Короткий документальный рассказ|ПЬЕСА:Текст для театральной постановки|АВТОР:Создатель текста или картины|ПОЭТ:Мастер стихотворного слова|ГАЗЕТА:Периодическое новостное издание|ЖУРНАЛ:Иллюстрированное издание|ПИСЬМО:Послание в конверте|МАРКА:Знак почтовой оплаты|КОНВЕРТ:Бумажный пакет для письма|ПОЧТА:Служба доставки посылок|ШКОЛА:Учебное заведение для детей|КЛАСС:Учебная комната или группа|УРОК:Школьное занятие по предмету|ПАРТА:Школьный стол для ученика|ДОСКА:Поверхность для письма мелом|РУЧКА:Прибор для письма чернилами|ПЕНАЛ:Футляр для школьных мелочей|ЛАСТИК:Резинка для стирания карандаша|ПАПКА:Обложка для хранения бумаг|АЛЬБОМ:Тетрадь для рисунков или фото|КРАСКА:Пигмент для рисования|КИСТЬ:Инструмент художника|ХОЛСТ:Ткань для написания картин|ЭТЮД:Небольшой набросок с натуры|ЭСКИЗ:Предварительный рисунок|УЗОР:Повторяющийся орнамент|РАМКА:Обрамление для фотографии|МУЗЕЙ:Собрание исторических экспонатов|ТЕАТР:Здание для спектаклей|ЦИРК:Арена с клоунами и акробатами|КЛОУН:Веселый цирковой артист|ФОКУС:Ловкий иллюзионный трюк|МАСКА:Накладка, скрывающая лицо|КУКЛА:Игрушка в виде человечка|ЮЛА:Вращающаяся детская игрушка|КУБИК:Игрушка для постройки башен|ПАЗЛ:Картинка из множества кусочков|ШАХМАТЫ:Интеллектуальная игра на доске|ШАШКИ:Игра с фишками на клетках|ДОМИНО:Игра с костяшками и точками|ЛОТО:Игра с бочонками и карточками|КАРТЫ:Колода для настольных игр|ФИШКА:Значок игрока на поле|ПРИЗ:Награда победителю конкурса|КУБОК:Чаша для чемпиона|ТИТУЛ:Почетное звание победителя|РЕКОРД:Высшее достижение в деле|ЗАДАЧА:Вопрос, требующий решения|ОТВЕТ:Найденное решение вопроса|ТАЙНА:То, что скрыто от всех|ЗАГАДКА:Зашифрованный хитрый вопрос|СЕКРЕТ:Личная скрытая информация|ФАКТ:Подтвержденное реальное событие|ОПЫТ:Знания, полученные на практике|НАУКА:Система знаний о мире|ЗАКОН:Обязательное правило общества|ПРАВО:Законная возможность действовать|СУД:Орган разрешения споров|СПОР:Столкновение разных мнений|СОЮЗ:Объединение ради общей цели|СОВЕТ:Полезная рекомендация|ПОМОЩЬ:Поддержка в трудную минуту|ТРУД:Полезная работа человека|ДЕЛО:Конкретное занятие|РАБОТА:Профессиональная деятельность|ЗАВОД:Крупное промышленное предприятие|ЦЕХ:Производственный отдел завода|СКЛАД:Помещение для хранения товаров|РЫНОК:Место торговли товарами|ЛАВКА:Небольшой торговый магазинчик|КИОСК:Уличная точка мелкой торговли|КАССА:Место приема оплаты|ТОВАР:Предмет для продажи|ЗАКАЗ:Заявка на покупку или услугу|УСЛУГА:Полезное действие за плату|БИЛЕТ:Пропуск на транспорт или в зал|ПАСПОРТ:Главный документ личности|ВИЗА:Разрешение на въезд в страну|ТАМОЖНЯ:Контроль грузов на границе|ГРАНИЦА:Рубеж между государствами|ПОРТ:Гавань для морских судов|ПРИЧАЛ:Место швартовки кораблей|МАЯК:Башня со светом для судов|ЯКОРЬ:Тяжелый крюк для стоянки судна|ПАРУС:Ткань, ловящая морской ветер|МАЧТА:Высокий столб на палубе|ПАЛУБА:Пол на корабле|КАЮТА:Комната на борту судна|ТРАП:Лестница для подъема на борт|ЛОДКА:Небольшое гребное судно|КАТЕР:Быстрое моторное судно|ЯХТА:Прогулочное парусное судно|БАРЖА:Грузовое речное судно|ПЛОТ:Связанные бревна для сплава|ВЕСЛО:Лопасть для гребли на воде|РУЛЬ:Устройство управления курсом|КОЛЕСО:Круглая деталь для качения|ШИНА:Резиновая оболочка колеса|ТОРМОЗ:Механизм остановки машины|ФАРА:Передний фонарь автомобиля|КАПОТ:Крышка над двигателем авто|КУЗОВ:Основная часть автомобиля|САЛОН:Внутреннее пространство машины|ПОЕЗД:Состав из вагонов на рельсах|ВАГОН:Секция железнодорожного состава|САМОЛЕТ:Воздушное судно с крыльями|БАГАЖ:Вещи путешественника|СУМКА:Емкость с ручками для вещей|РЮКЗАК:Заплечная дорожная сумка|ЧЕМОДАН:Твердый дорожный ящик для вещей|КОШЕЛЕК:Футляр для денег и карт|КЛЮЧ:Инструмент для открывания замка|ЗАМОК:Механизм для запирания двери|ЦЕПЬ:Ряд соединенных звеньев|ТРОС:Прочный стальной канат|КАНАТ:Толстая плетеная веревка|НИТЬ:Тонкое волокно для шитья|ИГЛА:Острый инструмент для шитья',
-        'ТКАНЬ:Материал для пошива одежды|ШЕЛК:Гладкая блестящая ткань|ХЛОПОК:Натуральное мягкое волокно|ШЕРСТЬ:Теплое волокно из руна|ЛЕН:Прочная натуральная ткань|КОФТА:Вязаная верхняя одежда|СВИТЕР:Теплая одежда с высоким горлом|КУРТКА:Верхняя одежда на молнии|ПАЛЬТО:Длинная верхняя одежда|ПЛАЩ:Легкая защита от дождя|ШУБА:Зимняя меховая одежда|ШАПКА:Теплый головной убор|ШЛЯПА:Головной убор с полями|КЕПКА:Головной убор с козырьком|ШАРФ:Длинная полоса ткани на шею|ПЛАТОК:Квадратный кусок ткани|ПОЯС:Ремень на талии|БРЮКИ:Одежда для нижней части тела|ЮБКА:Женская одежда от талии|ПЛАТЬЕ:Цельная женская одежда|РУБАШКА:Одежда с воротником и пуговицами|МАЙКА:Легкая одежда без рукавов|НОСКИ:Одежда для ступней|ТАПКИ:Мягкая домашняя обувь|ТУФЛИ:Классическая закрытая обувь|САПОГИ:Высокая обувь для непогоды|КЕДЫ:Спортивная обувь на плоской подошве|ЗОНТ:Складная защита от дождя|ОЧКИ:Прибор для коррекции зрения|ЧАСЫ:Прибор для отсчета времени|БРАСЛЕТ:Украшение на запястье|КОЛЬЦО:Украшение на палец|СЕРЬГИ:Украшения для ушей|БУСЫ:Нанизанные на нить шарики|БРОШЬ:Украшение на булавке|ГРЕБЕНЬ:Приспособление для расчесывания|МЫЛО:Средство для мытья рук|ГУБКА:Пористый предмет для мытья|ЩЕТКА:Инструмент со щетиной|КРЕМ:Средство для ухода за кожей|ДУХИ:Ароматная парфюмерная жидкость|ПУДРА:Косметический порошок для лица|ПОМАДА:Краска для губ|ПОДУШКА:Мягкая опора под голову|ОДЕЯЛО:Теплое покрывало для сна|МАТРАС:Мягкая основа кровати|ШТОРА:Тканевая занавесь на окне|КАРНИЗ:Перекладина для штор|ПОЛКА:Доска для книг на стене|ТУМБА:Небольшой низкий шкафчик|ТАБУРЕТ:Сиденье без спинки|КРЕСЛО:Мягкое сиденье с подлокотниками|КАМИН:Домашний очаг с дымоходом|ПЕЧКА:Отопительное устройство в доме|ТРУБА:Канал для дыма или воды|КРЫША:Верхнее покрытие здания|ЧЕРДАК:Пространство под самой крышей|ПОДВАЛ:Помещение ниже уровня земли|КРЫЛЬЦО:Ступени перед входом в дом|ЗАБОР:Ограждение вокруг участка|КАЛИТКА:Маленькая дверь в ограде|ВОРОТА:Большой въезд во двор|САРАЙ:Хозяйственная постройка|ГАРАЖ:Помещение для автомобиля|ТЕПЛИЦА:Парник для ранних овощей|ГРЯДКА:Вскопанная полоса в огороде|КЛУМБА:Участок с садовыми цветами|ГАЗОН:Подстриженная зеленая трава|ЛОПАТА:Инструмент для копания земли|ГРАБЛИ:Инструмент для сбора листьев|ЛЕЙКА:Сосуд с носиком для полива|ВЕДРО:Емкость с дужкой для воды|ТАЧКА:Ручная тележка на одном колесе|ПИЛА:Зубчатый инструмент по дереву|ТОПОР:Инструмент для рубки дров|МОЛОТОК:Инструмент для забивания гвоздей|ГВОЗДЬ:Острый металлический крепеж|ШУРУП:Крепеж с винтовой резьбой|ГАЙКА:Деталь с внутренней резьбой|БОЛТ:Стержень с резьбой и головкой|КЛЕЩИ:Инструмент для вытаскивания гвоздей|ТИСКИ:Зажим для фиксации деталей|ДРЕЛЬ:Инструмент для сверления|СВЕРЛО:Насадка для создания отверстий|УРОВЕНЬ:Прибор проверки горизонтали|РУЛЕТКА:Измерительная лента в корпусе|ЛИНЕЙКА:Планка для черчения и замеров|ЦИРКУЛЬ:Прибор для черчения кругов|НОЖНИЦЫ:Инструмент для резки бумаги|НОЖ:Режущий инструмент с лезвием|ВИЛКА:Столовый прибор с зубцами|ЛОЖКА:Столовый прибор для супа|ЧАШКА:Посуда с ручкой для чая|КРУЖКА:Большой сосуд для напитков|СТАКАН:Стеклянный сосуд без ручки|БОКАЛ:Сосуд на тонкой ножке|ТАРЕЛКА:Посуда для подачи еды|МИСКА:Глубокая круглая посуда|ЧАЙНИК:Сосуд для кипячения воды|ДУРШЛАГ:Посуда с дырочками для слива|ТЕРКА:Прибор для измельчения овощей|ПОДНОС:Плоская доска для переноса посуды|ТЕРМОС:Сосуд, сохраняющий тепло|ФЛЯГА:Походная емкость для воды|КОТЕЛОК:Походная посуда для костра|ПАЛАТКА:Переносной домик туриста|КОСТЕР:Огонь на открытом воздухе|СПИЧКИ:Палочки для розжига огня|ФОНАРИК:Переносной источник света|БИНОКЛЬ:Прибор для наблюдения вдаль|КАРМАН:Отделение в одежде для мелочей|МОЛНИЯ:Быстрая зубчатая застежка|КРЮЧОК:Изогнутая деталь для подвеса|ВЕШАЛКА:Плечики для хранения одежды|КОРЗИНА:Плетеная емкость с ручкой|КОРОБКА:Картонный ящик для вещей|БУТЫЛКА:Сосуд с узким горлышком|БАНКА:Стеклянная тара с крышкой|КРЫШКА:Верхняя деталь для закрытия|ПРОБКА:Затычка для горлышка|ПАКЕТ:Легкая упаковка для покупок|МЕШОК:Большая мягкая тара для зерна|ВЕРБЛЮД:Корабль пустыни с горбами|ЖИРАФ:Самое высокое животное|ЗЕБРА:Полосатая африканская лошадь|НОСОРОГ:Крупный зверь с рогом на носу|БЕГЕМОТ:Массивный житель африканских рек|ПАНДА:Бамбуковый черно-белый медведь|КОАЛА:Сумчатый любитель эвкалипта|КЕНГУРУ:Прыгающий зверь с сумкой|ПИНГВИН:Нелетающая птица Антарктиды|ДЕЛЬФИН:Умное морское млекопитающее|АКУЛА:Грозная хищная рыба океана|МЕДУЗА:Прозрачный обитатель моря|ЛЯГУШКА:Зеленая земноводная прыгунья|БАБОЧКА:Насекомое с яркими крыльями|ПЧЕЛА:Трудолюбивый сборщик нектара|МУРАВЕЙ:Сильное лесное насекомое|ПАУК:Мастер плетения тонких сетей|УЛИТКА:Медлительный моллюск с домиком|ОРЕЛ:Гордая крупная хищная птица|СОКОЛ:Стремительная ловчая птица|ЯСТРЕБ:Лесная хищная птица|ВОРОНА:Умная серо-черная птица|СОРОКА:Белобокая любительница блестящего|ВОРОБЕЙ:Маленькая городская птичка|СИНИЦА:Птичка с желтой грудкой|СНЕГИРЬ:Зимняя птица с красной грудкой|ДЯТЕЛ:Лесной доктор деревьев|КУКУШКА:Птица, подбрасывающая яйца|АИСТ:Длинноногая птица на крыше|ЖУРАВЛЬ:Грациозная болотная птица|ЛЕБЕДЬ:Белоснежная птица с длинной шеей|ЧАЙКА:Крик этой птицы слышен у моря|ПЕЛИКАН:Птица с мешком под клювом|ПОПУГАЙ:Яркая птица, умеющая говорить|ПАВЛИН:Птица с роскошным хвостом|СТРАУС:Крупная нелетающая птица'
-      ].join('|');
-
-      var dictionaryReady = false;
-      var THEMATIC_POOLS = {};
-      var GENERAL_POOL = [];
-
-      function normWord(w) {
-        return String(w || '').trim().toUpperCase().replace(/Ё/g, 'Е');
-      }
-
-      function normClue(c) {
-        return String(c || '').trim().toLowerCase().replace(/ё/g, 'е').replace(/[^а-я0-9]+/g, ' ').trim();
-      }
-
-      function parseDict(rawStr, seenWords, seenClues, isThematic) {
-        var list = [];
-        var parts = rawStr.split('|');
-        for (var i = 0; i < parts.length; i++) {
-          var idx = parts[i].indexOf(':');
-          if (idx <= 0) continue;
-          var word = normWord(parts[i].slice(0, idx));
-          var clue = parts[i].slice(idx + 1).trim();
-          var cNorm = normClue(clue);
-          if (word.length < 3 || word.length > 7) continue;
-          if (!/^[А-Я]+$/.test(word)) continue;
-          if (!cNorm) continue;
-          if (seenWords.has(word) || seenClues.has(cNorm)) continue;
-          seenWords.add(word);
-          seenClues.add(cNorm);
-          list.push({ word: word, clue: clue, cNorm: cNorm, isThematic: isThematic });
-        }
-        return list;
-      }
-
-      function initDictionary() {
-        if (dictionaryReady) return;
-        var seenWords = new Set();
-        var seenClues = new Set();
-        Object.keys(THEMES).forEach(function (lvlKey) {
-          THEMATIC_POOLS[lvlKey] = parseDict(THEMES[lvlKey].raw, seenWords, seenClues, true);
-        });
-        GENERAL_POOL = parseDict(GENERAL_RAW, seenWords, seenClues, false);
-        dictionaryReady = true;
-      }
-
-      /* =======================================================================
-         4. ДЕТЕРМИНИРОВАННЫЙ ГЕНЕРАТОР 50 УРОВНЕЙ (0 ПОВТОРОВ, БЕЗ СЛИПАНИЯ)
-         ======================================================================= */
-      function mulberry32(seed) {
-        var a = seed >>> 0;
-        return function () {
-          a |= 0;
-          a = (a + 0x6D2B79F5) | 0;
-          var t = Math.imul(a ^ (a >>> 15), 1 | a);
-          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-      }
-
-      function shuffle(arr, rng) {
-        var a = arr.slice();
-        for (var i = a.length - 1; i > 0; i--) {
-          var j = Math.floor(rng() * (i + 1));
-          var tmp = a[i];
-          a[i] = a[j];
-          a[j] = tmp;
-        }
-        return a;
-      }
-
-      // Проверка размещения с битовой маской направлений (1 = across, 2 = down)
-      function canPlace(grid, dirGrid, size, word, r, c, dir) {
-        var len = word.length;
-        var dr = dir === 'down' ? 1 : 0;
-        var dc = dir === 'across' ? 1 : 0;
-        var bit = dir === 'across' ? 1 : 2;
-
-        if (r < 0 || c < 0 || r + (len - 1) * dr >= size || c + (len - 1) * dc >= size) return -1;
-
-        // Пустые клетки строго до начала и после конца слова
-        var br = r - dr;
-        var bc = c - dc;
-        if (br >= 0 && bc >= 0 && grid[br][bc] !== null) return -1;
-
-        var ar = r + len * dr;
-        var ac = c + len * dc;
-        if (ar < size && ac < size && grid[ar][ac] !== null) return -1;
-
-        var crossings = 0;
-        for (var i = 0; i < len; i++) {
-          var cr = r + i * dr;
-          var cc = c + i * dc;
-          var existing = grid[cr][cc];
-
-          if (existing !== null) {
-            if (existing !== word[i]) return -1;
-            // Запрет наложения на слово того же направления
-            if (dirGrid[cr][cc] & bit) return -1;
-            crossings++;
-          } else {
-            // Запрет касания боками параллельных слов
-            if (dir === 'across') {
-              if (cr > 0 && grid[cr - 1][cc] !== null) return -1;
-              if (cr + 1 < size && grid[cr + 1][cc] !== null) return -1;
-            } else {
-              if (cc > 0 && grid[cr][cc - 1] !== null) return -1;
-              if (cc + 1 < size && grid[cr][cc + 1] !== null) return -1;
-            }
-          }
-        }
-        return crossings;
-      }
-
-      var levelsCache = new Array(TOTAL_LEVELS + 1).fill(null);
-      var usedWords = new Set();
-      var usedClues = new Set();
-
-      function buildConnectedFallback(levelNum, size, themeInfo, pool) {
-        for (var i = 0; i < pool.length; i++) {
-          var w1 = pool[i];
-          var r1 = Math.floor(size / 2);
-          var c1 = Math.max(0, Math.floor((size - w1.word.length) / 2));
-          for (var j = 0; j < pool.length; j++) {
-            if (i === j) continue;
-            var w2 = pool[j];
-            for (var a = 0; a < w1.word.length; a++) {
-              for (var b = 0; b < w2.word.length; b++) {
-                if (w1.word[a] !== w2.word[b]) continue;
-                var r2 = r1 - b;
-                var c2 = c1 + a;
-                if (r2 >= 0 && r2 + w2.word.length <= size && c2 >= 0 && c2 < size) {
-                  return {
-                    level: levelNum,
-                    size: size,
-                    theme: themeInfo ? themeInfo.name : null,
-                    icon: themeInfo ? themeInfo.icon : null,
-                    words: [
-                      { dir: 'across', row: r1, col: c1, answer: w1.word, clue: w1.clue, cNorm: w1.cNorm, isThematic: w1.isThematic },
-                      { dir: 'down', row: r2, col: c2, answer: w2.word, clue: w2.clue, cNorm: w2.cNorm, isThematic: w2.isThematic }
-                    ]
-                  };
-                }
-              }
-            }
-          }
-        }
-        var s = pool[0] || { word: 'СЛОВО', clue: 'Единица речи', cNorm: 'единица речи', isThematic: false };
-        return {
-          level: levelNum,
-          size: size,
-          theme: themeInfo ? themeInfo.name : null,
-          icon: themeInfo ? themeInfo.icon : null,
-          words: [
-            { dir: 'across', row: Math.floor(size / 2), col: 0, answer: s.word.slice(0, size), clue: s.clue, cNorm: s.cNorm, isThematic: s.isThematic }
-          ]
-        };
-      }
-
-      function buildLevel(levelNum) {
-        initDictionary();
-        var stage = getStage(levelNum);
-        var size = stage.size;
-        var themeInfo = THEMES[levelNum] || null;
-
-        var tPool = themeInfo
-          ? THEMATIC_POOLS[levelNum].filter(function (e) {
-              return e.word.length <= size && !usedWords.has(e.word) && !usedClues.has(e.cNorm);
-            })
-          : [];
-
-        var gPool = GENERAL_POOL.filter(function (e) {
-          return e.word.length <= size && !usedWords.has(e.word) && !usedClues.has(e.cNorm);
-        });
-
-        var best = null;
-        var bestScore = -1;
-        var MAX_ATTEMPTS = 14;
-
-        for (var attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-          var rng = mulberry32(levelNum * 9973 + attempt * 104729 + 137);
-          var grid = [];
-          var dirGrid = [];
-          for (var r = 0; r < size; r++) {
-            grid.push(new Array(size).fill(null));
-            dirGrid.push(new Array(size).fill(0));
-          }
-
-          var placed = [];
-          var usedHere = new Set();
-          var candidates = shuffle(tPool, rng).concat(shuffle(gPool, rng).slice(0, 65));
-          if (!candidates.length) break;
-
-          var first = null;
-          for (var i = 0; i < candidates.length; i++) {
-            if (candidates[i].word.length >= Math.min(4, size)) {
-              first = candidates[i];
-              break;
-            }
-          }
-          if (!first) first = candidates[0];
-
-          var r0 = Math.floor(size / 2);
-          var c0 = Math.max(0, Math.floor((size - first.word.length) / 2));
-          for (var k = 0; k < first.word.length; k++) {
-            grid[r0][c0 + k] = first.word[k];
-            dirGrid[r0][c0 + k] |= 1;
-          }
-          placed.push({
-            dir: 'across',
-            row: r0,
-            col: c0,
-            answer: first.word,
-            clue: first.clue,
-            cNorm: first.cNorm,
-            isThematic: first.isThematic
-          });
-          usedHere.add(first.word);
-
-          var totalCross = 0;
-
-          for (var pass = 0; pass < 3 && placed.length < stage.maxW; pass++) {
-            var addedAny = false;
-            for (var ci = 0; ci < candidates.length && placed.length < stage.maxW; ci++) {
-              var entry = candidates[ci];
-              if (usedHere.has(entry.word)) continue;
-
-              var bestMove = null;
-              var bestMoveScore = -1;
-
-              for (var rr = 0; rr < size; rr++) {
-                for (var cc = 0; cc < size; cc++) {
-                  for (var d = 0; d < 2; d++) {
-                    var dir = d === 0 ? 'across' : 'down';
-                    var cr = canPlace(grid, dirGrid, size, entry.word, rr, cc, dir);
-                    if (cr < 1) continue;
-                    var sc = cr * 30 + (entry.isThematic ? 40 : 0) + entry.word.length * 2 + rng();
-                    if (sc > bestMoveScore) {
-                      bestMoveScore = sc;
-                      bestMove = { r: rr, c: cc, dir: dir, cr: cr };
-                    }
-                  }
-                }
-              }
-
-              if (bestMove) {
-                var dr = bestMove.dir === 'down' ? 1 : 0;
-                var dc = bestMove.dir === 'across' ? 1 : 0;
-                var bit = bestMove.dir === 'across' ? 1 : 2;
-                for (var p = 0; p < entry.word.length; p++) {
-                  grid[bestMove.r + p * dr][bestMove.c + p * dc] = entry.word[p];
-                  dirGrid[bestMove.r + p * dr][bestMove.c + p * dc] |= bit;
-                }
-                placed.push({
-                  dir: bestMove.dir,
-                  row: bestMove.r,
-                  col: bestMove.c,
-                  answer: entry.word,
-                  clue: entry.clue,
-                  cNorm: entry.cNorm,
-                  isThematic: entry.isThematic
-                });
-                usedHere.add(entry.word);
-                totalCross += bestMove.cr;
-                addedAny = true;
-              }
-            }
-            if (!addedAny) break;
-          }
-
-          var tCount = placed.filter(function (w) { return w.isThematic; }).length;
-          var score = (placed.length >= stage.minW ? 600 : 0) + placed.length * 100 + tCount * 55 + totalCross * 18;
-          if (score > bestScore) {
-            bestScore = score;
-            best = {
-              level: levelNum,
-              size: size,
-              theme: themeInfo ? themeInfo.name : null,
-              icon: themeInfo ? themeInfo.icon : null,
-              words: placed
-            };
-          }
-          if (placed.length >= stage.maxW && totalCross >= stage.minW) break;
-        }
-
-        if (!best || best.words.length < 2) {
-          best = buildConnectedFallback(levelNum, size, themeInfo, tPool.concat(gPool));
-        }
-
-        best.words.forEach(function (w) {
-          usedWords.add(w.answer);
-          usedClues.add(w.cNorm);
-        });
-        return best;
-      }
-
-      function ensureLevel(levelNum) {
-        for (var i = 1; i <= levelNum; i++) {
-          if (!levelsCache[i]) levelsCache[i] = buildLevel(i);
-        }
-        return levelsCache[levelNum];
-      }
-
-      /* =======================================================================
-         5. ХРАНИЛИЩЕ ПРОГРЕССА (LOCALSTORAGE + ФОНОВЫЙ TELEGRAM CLOUDSTORAGE)
-         ======================================================================= */
-      var LS_KEY = 'mini_cw_v5';
-      var CLOUD_DONE = 'mcw_v5_done';
-      var CLOUD_THEME = 'mcw_v5_theme';
-
-      var appState = {
-        completed: [],
-        theme: 'dark',
-        active: {}
-      };
-
-      function loadLocal() {
-        try {
-          var raw = window.localStorage.getItem(LS_KEY);
-          if (!raw) return;
-          var parsed = JSON.parse(raw);
-          if (Array.isArray(parsed.completed)) {
-            appState.completed = parsed.completed
-              .map(Number)
-              .filter(function (n) { return Number.isInteger(n) && n >= 1 && n <= TOTAL_LEVELS; });
-          }
-          if (parsed.theme === 'light' || parsed.theme === 'dark') {
-            appState.theme = parsed.theme;
-          }
-          if (parsed.active && typeof parsed.active === 'object') {
-            appState.active = parsed.active;
-          }
-        } catch (_) {}
-      }
-
-      function saveLocal() {
-        try {
-          window.localStorage.setItem(LS_KEY, JSON.stringify(appState));
-        } catch (_) {}
-      }
-
-      function canUseCloud() {
-        try {
-          return Boolean(
-            tg &&
-            tg.CloudStorage &&
-            typeof tg.CloudStorage.getItems === 'function' &&
-            typeof tg.CloudStorage.setItem === 'function' &&
-            typeof tg.isVersionAtLeast === 'function' &&
-            tg.isVersionAtLeast('6.9')
-          );
-        } catch (_) {
-          return false;
-        }
-      }
-
-      function syncCloudRead(onUpdated) {
-        if (!canUseCloud()) return;
-        var timedOut = false;
-        var timer = setTimeout(function () { timedOut = true; }, 1000);
-        try {
-          tg.CloudStorage.getItems([CLOUD_DONE, CLOUD_THEME], function (err, vals) {
-            clearTimeout(timer);
-            if (timedOut || err || !vals) return;
-            var changed = false;
-
-            if (vals[CLOUD_DONE]) {
-              try {
-                var arr = JSON.parse(vals[CLOUD_DONE]);
-                if (Array.isArray(arr)) {
-                  var valid = arr.map(Number).filter(function (n) {
-                    return Number.isInteger(n) && n >= 1 && n <= TOTAL_LEVELS;
-                  });
-                  var merged = Array.from(new Set(appState.completed.concat(valid))).sort(function (a, b) {
-                    return a - b;
-                  });
-                  if (merged.length !== appState.completed.length) {
-                    appState.completed = merged;
-                    changed = true;
-                  }
-                }
-              } catch (_) {}
-            }
-
-            if ((vals[CLOUD_THEME] === 'light' || vals[CLOUD_THEME] === 'dark') && vals[CLOUD_THEME] !== appState.theme) {
-              appState.theme = vals[CLOUD_THEME];
-              changed = true;
-            }
-
-            if (changed) {
-              saveLocal();
-              if (typeof onUpdated === 'function') onUpdated();
-            }
-          });
-        } catch (_) {
-          clearTimeout(timer);
-        }
-      }
-
-      function syncCloudWrite() {
-        if (!canUseCloud()) return;
-        try {
-          tg.CloudStorage.setItem(CLOUD_DONE, JSON.stringify(appState.completed));
-          tg.CloudStorage.setItem(CLOUD_THEME, appState.theme);
-        } catch (_) {}
-      }
-
-      function getMaxUnlocked() {
-        var max = 1;
-        for (var i = 1; i <= TOTAL_LEVELS; i++) {
-          if (appState.completed.indexOf(i) !== -1) {
-            max = Math.min(TOTAL_LEVELS, i + 1);
-          } else {
-            break;
-          }
-        }
-        return max;
-      }
-
-      /* =======================================================================
-         6. ССЫЛКИ НА DOM И СОСТОЯНИЕ ИГРЫ
-         ======================================================================= */
-      var screenMap = document.getElementById('screen-map');
-      var screenGame = document.getElementById('screen-game');
-      var mapContainer = document.getElementById('map-container');
-      var mapProgress = document.getElementById('map-progress');
-      var continueBtn = document.getElementById('continue-btn');
-      var gridWrap = document.getElementById('grid-wrap');
-      var gridEl = document.getElementById('grid');
-      var clueMeta = document.getElementById('clue-meta');
-      var clueText = document.getElementById('clue-text');
-      var gameLvlLabel = document.getElementById('game-lvl-label');
-      var gameThemeLabel = document.getElementById('game-theme-label');
-      var toastEl = document.getElementById('toast');
-      var winModal = document.getElementById('win-modal');
-      var winTitle = document.getElementById('win-title');
-      var winSub = document.getElementById('win-sub');
-      var nextLvlBtn = document.getElementById('next-lvl-btn');
-
-      var SKIP_TTL_MS = 2500;
-      var currentScreen = 'map';
-      var model = null;
-      var activeKey = null;
-      var activeWordIdx = 0;
-      var skippedLockedQueue = []; // [{ ch, r, c, ts }]
-      var errorTimer = null;
-      var toastTimer = null;
-
-      function showToast(msg) {
-        toastEl.textContent = msg;
-        toastEl.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () {
-          toastEl.classList.remove('show');
-        }, 2000);
-      }
-
-      function applyTheme(theme, persist) {
-        appState.theme = theme;
-        document.documentElement.setAttribute('data-theme', theme);
-        var icon = theme === 'dark' ? '☀' : '☾';
-        document.getElementById('theme-btn-map').textContent = icon;
-        document.getElementById('theme-btn-game').textContent = icon;
-        syncTgColors(theme);
-        if (persist) {
-          saveLocal();
-          syncCloudWrite();
-        }
-      }
-
-      function toggleTheme() {
-        haptic('light');
-        applyTheme(appState.theme === 'dark' ? 'light' : 'dark', true);
-      }
-
-      function switchScreen(name) {
-        currentScreen = name;
-        screenMap.classList.toggle('active', name === 'map');
-        screenGame.classList.toggle('active', name === 'game');
-        safeTg(function (w) {
-          if (!w.BackButton) return;
-          if (name === 'game') w.BackButton.show();
-          else w.BackButton.hide();
-        });
-      }
-
-      /* =======================================================================
-         7. МГНОВЕННАЯ ОТРИСОВКА КАРТЫ 50 УРОВНЕЙ (5 ПЛИТОК В РЯДУ)
-         ======================================================================= */
-      function renderMap() {
-        var doneCount = appState.completed.length;
-        var maxUnlocked = getMaxUnlocked();
-
-        mapProgress.textContent = 'Пройдено: ' + doneCount + ' / ' + TOTAL_LEVELS;
-        continueBtn.textContent = doneCount >= TOTAL_LEVELS
-          ? 'Все уровни пройдены! Уровень 50'
-          : 'Продолжить: Уровень ' + maxUnlocked;
-
-        mapContainer.innerHTML = '';
-
-        STAGES.forEach(function (stage) {
-          var block = document.createElement('div');
-          block.className = 'stage-block';
-
-          var header = document.createElement('div');
-          header.className = 'stage-header';
-          header.innerHTML =
-            '<span class="stage-name">' + stage.name + '</span>' +
-            '<span class="stage-meta">Сетка ' + stage.size + '×' + stage.size + ' • ур. ' + stage.from + '–' + stage.to + '</span>';
-          block.appendChild(header);
-
-          var grid = document.createElement('div');
-          grid.className = 'level-grid';
-
-          for (var lvl = stage.from; lvl <= stage.to; lvl++) {
-            var isDone = appState.completed.indexOf(lvl) !== -1;
-            var isUnlocked = lvl <= maxUnlocked;
-            var themeInfo = THEMES[lvl] || null;
-
-            var card = document.createElement('button');
-            card.type = 'button';
-            card.className = 'level-card' +
-              (isDone ? ' done' : '') +
-              (!isUnlocked ? ' locked' : '') +
-              (lvl === maxUnlocked && !isDone ? ' current' : '');
-
-            var corner = '';
-            if (isDone) corner = '✓';
-            else if (!isUnlocked) corner = '🔒';
-            else if (themeInfo) corner = themeInfo.icon;
-
-            card.innerHTML =
-              (corner ? '<span class="lvl-corner">' + corner + '</span>' : '') +
-              '<span class="lvl-num">' + lvl + '</span>' +
-              (themeInfo ? '<span class="lvl-badge">' + themeInfo.name + '</span>' : '');
-
-            (function (targetLevel, unlockedFlag, neededLevel) {
-              card.addEventListener('click', function () {
-                if (!unlockedFlag) {
-                  haptic('error');
-                  showToast('Сначала пройдите уровень ' + neededLevel);
-                  return;
-                }
-                haptic('light');
-                openLevel(targetLevel);
-              });
-            })(lvl, isUnlocked, maxUnlocked);
-
-            grid.appendChild(card);
-          }
-
-          block.appendChild(grid);
-          mapContainer.appendChild(block);
-        });
-      }
-
-      /* =======================================================================
-         8. МОДЕЛЬ УРОВНЯ, ФОКУС И ЖЁСТКИЙ РАСЧЁТ РАЗМЕРА ЯЧЕЕК
-         ======================================================================= */
-      function buildModel(levelNum) {
-        var def = ensureLevel(levelNum);
-        var size = def.size;
-        var cells = {};
-        var words = [];
-
-        var sorted = def.words.slice().sort(function (a, b) {
-          return (a.row - b.row) || (a.col - b.col) || (a.dir === 'across' ? -1 : 1);
-        });
-
-        var numMap = {};
-        var nextNum = 1;
-
-        sorted.forEach(function (w, idx) {
-          var startKey = w.row + ',' + w.col;
-          if (!numMap[startKey]) numMap[startKey] = nextNum++;
-
-          var dr = w.dir === 'down' ? 1 : 0;
-          var dc = w.dir === 'across' ? 1 : 0;
-          var cellKeys = [];
-
-          for (var i = 0; i < w.answer.length; i++) {
-            var r = w.row + i * dr;
-            var c = w.col + i * dc;
-            var k = r + ',' + c;
-            cellKeys.push(k);
-
-            if (!cells[k]) {
-              cells[k] = {
-                key: k,
-                row: r,
-                col: c,
-                solution: w.answer[i],
-                value: '',
-                locked: false,
-                error: false,
-                num: null,
-                words: []
-              };
-            }
-            cells[k].words.push(idx);
-          }
-
-          cells[startKey].num = numMap[startKey];
-
-          words.push({
-            idx: idx,
-            num: numMap[startKey],
-            dir: w.dir,
-            clue: w.clue,
-            answer: w.answer,
-            cells: cellKeys,
-            solved: false
-          });
-        });
-
-        var saved = appState.active[levelNum];
-        if (saved && saved.vals) {
-          Object.keys(saved.vals).forEach(function (k) {
-            if (cells[k]) cells[k].value = saved.vals[k];
-          });
-        }
-        if (saved && Array.isArray(saved.locked)) {
-          saved.locked.forEach(function (k) {
-            if (cells[k]) {
-              cells[k].locked = true;
-              cells[k].value = cells[k].solution;
-            }
-          });
-        }
-
-        var m = {
-          level: levelNum,
-          size: size,
-          theme: def.theme,
-          cells: cells,
-          words: words,
-          completed: false
-        };
-
-        checkSolvedWords(m, false);
-        if (m.words.every(function (w) { return w.solved; })) {
-          m.completed = true;
-        }
-        return m;
-      }
-
-      function persistLevelState() {
-        if (!model) return;
-        var vals = {};
-        var locked = [];
-        Object.keys(model.cells).forEach(function (k) {
-          var c = model.cells[k];
-          if (c.value) vals[k] = c.value;
-          if (c.locked) locked.push(k);
-        });
-        appState.active[model.level] = { vals: vals, locked: locked };
-        saveLocal();
-      }
-
-      function collectLeadingLocked(word, targetKey, now) {
-        var list = [];
-        if (!word) return list;
-        var targetIdx = word.cells.indexOf(targetKey);
-        var limit = targetIdx >= 0 ? targetIdx : word.cells.length;
-        for (var i = 0; i < limit; i++) {
-          var ck = word.cells[i];
-          var cObj = model.cells[ck];
-          if (cObj && cObj.locked && cObj.value) {
-            list.push({ ch: cObj.value, r: cObj.row, c: cObj.col, ts: now });
-          }
-        }
-        return list;
-      }
-
-      function focusWord(wordIdx, prefixQueue) {
-        if (!model || !model.words[wordIdx]) return;
-        activeWordIdx = wordIdx;
-        var word = model.words[wordIdx];
-
-        // Сначала ищем первую пустую незаблокированную клетку, иначе первую незаблокированную
-        var targetKey = null;
-        for (var i = 0; i < word.cells.length; i++) {
-          var ck = word.cells[i];
-          if (!model.cells[ck].locked && !model.cells[ck].value) {
-            targetKey = ck;
-            break;
-          }
-        }
-        if (!targetKey) {
-          for (var j = 0; j < word.cells.length; j++) {
-            if (!model.cells[word.cells[j]].locked) {
-              targetKey = word.cells[j];
-              break;
-            }
-          }
-        }
-        activeKey = targetKey || word.cells[0];
-
-        var now = Date.now();
-        var leading = collectLeadingLocked(word, activeKey, now);
-        skippedLockedQueue = (prefixQueue || []).concat(leading);
-      }
-
-      function updateGridSize() {
-        if (!model || !gridWrap || !gridEl) return;
-        var cols = model.size;
-        var rows = model.size;
-        var cs = window.getComputedStyle(gridWrap);
-        var padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-        var padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
-        var w = gridWrap.clientWidth - padX;
-        var h = gridWrap.clientHeight - padY;
-        if (w <= 0 || h <= 0) return;
-
-        var gap = cols >= 8 ? 3 : (cols >= 7 ? 4 : 5);
-        var rawSize = Math.floor(Math.min((w - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows));
-        var size = Math.max(26, Math.min(60, rawSize));
-
-        gridEl.style.gap = gap + 'px';
-        gridEl.style.gridTemplateColumns = 'repeat(' + cols + ', ' + size + 'px)';
-        gridEl.style.gridTemplateRows = 'repeat(' + rows + ', ' + size + 'px)';
-        gridEl.style.width = (cols * size + (cols - 1) * gap) + 'px';
-        gridEl.style.height = (rows * size + (rows - 1) * gap) + 'px';
-        gridEl.style.setProperty('--cell-size', size + 'px');
-      }
-
-      function openLevel(levelNum) {
-        clearErrors();
-        skippedLockedQueue = [];
-        model = buildModel(levelNum);
-
-        gameLvlLabel.textContent = 'Уровень ' + levelNum;
-        gameThemeLabel.textContent = model.theme ? ('• ' + model.theme) : '';
-
-        var firstUnsolved = null;
-        for (var i = 0; i < model.words.length; i++) {
-          if (!model.words[i].solved) {
-            firstUnsolved = model.words[i];
-            break;
-          }
-        }
-        focusWord((firstUnsolved || model.words[0]).idx, []);
-
-        switchScreen('game');
-        renderGrid();
-        renderClue();
-        updateGridSize();
-        requestAnimationFrame(updateGridSize);
-      }
-
-      function pulseCellByRC(r, c) {
-        var el = gridEl.querySelector('.cell[data-key="' + r + ',' + c + '"]');
-        if (!el) return;
-        el.classList.remove('skip-pulse');
-        void el.offsetWidth;
-        el.classList.add('skip-pulse');
-      }
-
-      function pulseCellByKey(k) {
-        var el = gridEl.querySelector('.cell[data-key="' + k + '"]');
-        if (!el) return;
-        el.classList.remove('skip-pulse');
-        void el.offsetWidth;
-        el.classList.add('skip-pulse');
-      }
-
-      function renderGrid() {
-        if (!model) return;
-        var size = model.size;
-        var activeWord = model.words[activeWordIdx];
-        var inWordSet = new Set(activeWord ? activeWord.cells : []);
-
-        gridEl.innerHTML = '';
-        for (var r = 0; r < size; r++) {
-          for (var c = 0; c < size; c++) {
-            var k = r + ',' + c;
-            var cell = model.cells[k];
-            var div = document.createElement('div');
-
-            if (!cell) {
-              div.className = 'cell-void';
-            } else {
-              div.className = 'cell' +
-                (inWordSet.has(k) ? ' in-word' : '') +
-                (cell.locked ? ' locked' : '') +
-                (k === activeKey ? ' active' : '') +
-                (cell.error ? ' error' : '');
-              div.dataset.key = k;
-
-              if (cell.num) {
-                var numSpan = document.createElement('span');
-                numSpan.className = 'cell-num';
-                numSpan.textContent = String(cell.num);
-                div.appendChild(numSpan);
-              }
-
-              var letterSpan = document.createElement('span');
-              letterSpan.className = 'cell-letter';
-              letterSpan.textContent = cell.value || '';
-              div.appendChild(letterSpan);
-
-              (function (cellKey) {
-                div.addEventListener('click', function () {
-                  handleCellClick(cellKey);
-                });
-              })(k);
-            }
-            gridEl.appendChild(div);
-          }
-        }
-      }
-
-      function renderClue() {
-        if (!model) return;
-        var w = model.words[activeWordIdx];
-        if (!w) return;
-        var dirLabel = w.dir === 'across' ? '→ По горизонтали' : '↓ По вертикали';
-        clueMeta.textContent = w.num + ' • ' + dirLabel;
-        clueText.textContent = w.clue;
-      }
-
-      /* =======================================================================
-         9. УМНЫЙ ВВОД И ОЧЕРЕДЬ skippedLockedQueue (НАЧАЛО, СЕРЕДИНА, КОНЕЦ)
-         ======================================================================= */
-      function clearErrors() {
-        clearTimeout(errorTimer);
-        if (!model) return;
-        Object.keys(model.cells).forEach(function (k) {
-          model.cells[k].error = false;
-        });
-      }
-
-      function handleCellClick(k) {
-        if (!model) return;
-        clearErrors();
-        haptic('select');
-
-        var cell = model.cells[k];
-        if (!cell) return;
-
-        // Клик по locked-клетке на пересечении с неотгаданным словом выбирает это слово
-        if (cell.locked) {
-          var unsolved = cell.words
-            .map(function (i) { return model.words[i]; })
-            .filter(function (w) { return !w.solved; });
-          if (unsolved.length > 0) {
-            var chosen = unsolved[0];
-            for (var u = 0; u < unsolved.length; u++) {
-              if (unsolved[u].idx !== activeWordIdx) {
-                chosen = unsolved[u];
-                break;
-              }
-            }
-            focusWord(chosen.idx, []);
-            renderGrid();
-            renderClue();
-            return;
-          }
-        }
-
-        // Повторный клик по активной клетке на пересечении меняет направление
-        if (k === activeKey && cell.words.length > 1) {
-          for (var i = 0; i < cell.words.length; i++) {
-            if (cell.words[i] !== activeWordIdx) {
-              activeWordIdx = cell.words[i];
-              break;
-            }
-          }
+    const COMMON_WORDS = [
+      "РОД", "ДОМ", "МИР", "ЧАС", "ЛЕС", "БОР", "ДУБ", "САД", "ПАР", "ТОК", "СУД", "ГАЗ", "ЗУБ", "НОС", "ХОР", "МЁД", "КИНО", "УТРО", "МОСТ", "СТУЛ", "СТОЛ", "КЛУБ", "ГРУЗ", "БРАТ", "ВРАЧ", "ГРАД", "ГРИБ", "ДРУГ", "ЗВУК", "КРУГ", "МАРТ", "ТЕМП", "ТИГР", "ХЛЕБ", "МОРЕ", "ГОРЫ", "ВОДА", "НЕБО", "РЫБА", "ПТИЦА", "РОЗА", "КАША", "ТЕНЬ", "ПЕНЬ", "ЗВЕРИ", "ОГОНЬ", "ВЕТЕР", "ТРАВА", "КНИГА", "РУЧКА", "ДОЖДЬ", "МАМА", "ПАПА", "РУКА", "НОГА", "ГЛАЗ", "СЛОВО", "ГОЛОС", "ЗЕМЛЯ", "ВЕСНА", "ОСЕНЬ", "ГОРОД", "ШКОЛА", "КЛАСС", "РУБЛЬ", "СПОРТ", "ПОЕЗД", "САМОЛЕТ", "МЕТРО", "УЛИЦА", "АКТЕР", "РЕЖИМ", "КАДР", "ТАНЕЦ", "ФОКУС", "ИГРА", "ТРУД", "ВЕК", "УМ", "СИЛА", "ЦЕЛЬ", "ПЛАН", "ФАКТ", "КУРС", "ТЕМА", "ЗАКОН", "ДАТА", "ШАГ", "СПОР", "ОПЫТ", "ЗНАК", "ПУТЬ", "РОЛЬ", "ЗНАНИЕ", "МНЕНИЕ", "СЛУЖБА", "РАБОТА", "ЗАДАЧА", "СОВЕТ", "ОБРАЗ", "СВЯЗЬ", "ФОРМА", "ОТВЕТ", "ВОПРОС", "ЧИСЛО", "МЕСТО", "ЧАСТЬ", "ФИЛЬМ", "ВРЕМЯ", "КРАЙ", "РЫНОК", "ЦЕНТР", "НАРОД", "РАЗУМ", "ЗЕМЛЯК", "ДОРОГА", "СТРАНА", "ОБЛАСТЬ", "РАЙОН", "ТОРЖЕСТВО", "ЗАКАЗ", "СТЕНА", "ПОДВАЛ", "ОКНО", "КРЫША", "КОМНАТА", "ДВЕРЬ", "ЗАМОК", "ПЛИТА", "СТОЛБ", "ТРАССА", "ВАГОН", "БИЛЕТ", "БАГАЖ"
+    ];
+
+    const WORD_TO_CLUE = {
+      "РОД": "Поколения одной семьи", "ДОМ": "Жилое здание", "МИР": "Наша планета со всем сущим", "ЧАС": "Мера времени из 60 минут", "ЛЕС": "Большое пространство, заросшее деревьями", "БОР": "Сосновый лес", "ДУБ": "Могучее дерево с желудями", "САД": "Участок с посаженными деревьями", "ПАР": "Газообразная вода", "ТОК": "Электрическое движение", "СУД": "Орган правосудия", "ГАЗ": "Невидимое вещество, горючее в плите", "ЗУБ": "Орган во рту для жевания", "НОС": "Орган обоняния", "ХОР": "Пение большой группой", "МЁД": "Сладкий продукт пчел", "КИНО": "Искусство создания фильмов", "УТРО": "Начало дня", "МОСТ": "Переход через реку", "СТУЛ": "Мебель для сидения со спинкой", "СТОЛ": "Мебель для еды или письма", "КЛУБ": "Место общественных собраний", "ГРУЗ": "Тяжесть для перевозки", "БРАТ": "Сын тех же родителей", "ВРАЧ": "Человек, который лечит", "ГРАД": "Осадки льдинками", "ГРИБ": "Лесной житель со шляпкой", "ДРУГ": "Близкий и верный человек", "ЗВУК": "То, что слышит ухо", "КРУГ": "Замкнутая округлость", "МАРТ": "Первый весенний месяц", "ТЕМП": "Скорость движения", "ТИГР": "Полосатый хищник", "ХЛЕБ": "Печеное изделие из муки", "МОРЕ": "Большой соленый водоем", "ГОРЫ": "Возвышенности на ландшафте", "ВОДА": "Жизненная влага", "НЕБО": "Воздушный простор над головой", "РЫБА": "Житель водоемов с жабрами", "ПТИЦА": "Пернатое существо с крыльями", "РОЗА": "Колючий цветок", "КАША": "Крупа, вареная на воде", "ТЕНЬ": "Темнота от заслоненного света", "ПЕНЬ": "Остаток срубленного дерева", "ЗВЕРИ": "Дикие четвероногие животные", "ОГОНЬ": "Горячее пламя костра", "ВЕТЕР": "Движение воздуха на улице", "ТРАВА": "Зеленый ковер на земле", "КНИГА": "Страницы с текстом в переплете", "РУЧКА": "Инструмент для письма чернилами", "ДОЖДЬ": "Осадки каплями", "МАМА": "Самая близкая женщина", "ПАПА": "Отец семейства", "РУКА": "Верхняя конечность человека", "НОГА": "Конечность для ходьбы", "ГЛАЗ": "Орган зрения", "СЛОВО": "Единица речи", "ГОЛОС": "Звук при разговоре", "ЗЕМЛЯ": "Почва под ногами", "ВЕСНА": "Время года, когда все тает", "ОСЕНЬ": "Время золотых листьев", "ГОРОД": "Крупный населенный пункт", "ШКОЛА": "Место учебы детей", "КЛАСС": "Школьный кабинет или группа", "РУБЛЬ": "Валюта России", "СПОРТ": "Физическая активность", "ПОЕЗД": "Состав вагонов на рельсах", "САМОЛЕТ": "Воздушный транспорт с крыльями", "МЕТРО": "Подземные поезда", "УЛИЦА": "Проход между домами", "АКТЕР": "Исполнитель роли", "РЕЖИМ": "Распорядок дня", "КАДР": "Один снимок на пленке", "ТАНЕЦ": "Ритмичные движения тела", "ФОКУС": "Трюк иллюзиониста", "ИГРА": "Развлекательное занятие", "ТРУД": "Полезная работа", "ВЕК": "Сто лет времени", "УМ": "Способность мыслить", "СИЛА": "Физическая мощь", "ЦЕЛЬ": "Мишень для стремлений", "ПЛАН": "Программа действий", "ФАКТ": "Достоверное событие", "КУРС": "Направление движения", "ТЕМА": "Предмет разговора", "ЗАКОН": "Правило государства", "ДАТА": "Календарное число", "ШАГ": "Движение одной ногой", "СПОР": "Словесное состязание", "ОПЫТ": "Практические знания", "ЗНАК": "Символ или ориентир", "ПУТЬ": "Дорога вперед", "РОЛЬ": "Образ актера", "ЗНАНИЕ": "Усвоенная информация", "МНЕНИЕ": "Точка зрения человека", "СЛУЖБА": "Официальная работа", "РАБОТА": "Трудовая деятельность", "ЗАДАЧА": "Цель для решения", "СОВЕТ": "Полезная рекомендация", "ОБРАЗ": "Внешний вид или художественная суть", "СВЯЗЬ": "Соединение или общение", "ФОРМА": "Внешнее очертание предмета", "ОТВЕТ": "Решение на вопрос", "ВОПРОС": "Словесный запрос", "ЧИСЛО": "Математический знак", "МЕСТО": "Определенный пункт пространства", "ЧАСТЬ": "Доля целого", "ФИЛЬМ": "Кинопроизведение", "ВРЕМЯ": "Секунды, минуты, часы", "КРАЙ": "Граница области", "РЫНОК": "Торговая площадь", "ЦЕНТР": "Середина территории", "НАРОД": "Население страны", "РАЗУМ": "Способность думать логически", "ЗЕМЛЯК": "Человек из того же края", "ДОРОГА": "Путь для транспорта", "СТРАНА": "Территория государства", "ОБЛАСТЬ": "Крупный регион страны", "РАЙОН": "Часть города или области", "ТОРЖЕСТВО": "Праздник или юбилей", "ЗАКАЗ": "Поручение сделать или привезти", "СТЕНА": "Вертикальная преграда дома", "ПОДВАЛ": "Помещение под первым этажом", "ОКНО": "Застекленный проем для света", "КРЫША": "Верхнее укрытие здания", "КОМНАТА": "Жилое помещение за дверью", "ДВЕРЬ": "Входная створка", "ЗАМОК": "Устройство запирания", "ПЛИТА": "Кухонный прибор для варки", "СТОЛБ": "Опора для проводов", "ТРАССА": "Загородное шоссе", "ВАГОН": "Помещение для пассажиров поезда", "БИЛЕТ": "Документ для проезда", "БАГАЖ": "Вещи пассажира"
+    };
+
+    // Глобальные множества для исключения повторов
+    const globalUsedWords = new Set();
+    const globalUsedClues = new Set();
+
+    // 3. Состояние игры
+    let gameState = {
+      completedLevels: [],
+      currentLevel: 1,
+      theme: 'dark'
+    };
+
+    let activeLevelData = null;
+    let selectedCell = null;
+    let currentDirection = 'H'; // 'H' - горизонталь, 'V' - вертикаль
+    let skippedLockedQueue = [];
+    let skipTimer = null;
+
+    // 4. Оптимизированный генератор кроссвордов
+    function generateLevel(levelNum) {
+      const isTheme = THEMES[levelNum];
+      const stage = Math.min(Math.floor((levelNum - 1) / 13), 3);
+      let size = 5;
+      if (levelNum > 5) size = 6;
+      if (levelNum > 15) size = 7;
+      if (levelNum > 35) size = 8;
+
+      let sourceWords = [];
+      let sourceClues = [];
+
+      if (isTheme) {
+        sourceWords = [...isTheme.words];
+        sourceClues = [...isTheme.clues];
+      } else {
+        const needCount = size === 5 ? 5 : size === 6 ? 6 : size === 7 ? 7 : 8;
+        const available = COMMON_WORDS.filter(w => w.length >= 3 && w.length <= size - 1 && !globalUsedWords.has(w));
+        
+        let chosen = [];
+        if (available.length >= needCount) {
+          chosen = available.slice(0, needCount);
         } else {
-          activeKey = k;
-          if (cell.words.indexOf(activeWordIdx) === -1) {
-            var prefer = cell.words[0];
-            for (var j = 0; j < cell.words.length; j++) {
-              if (!model.words[cell.words[j]].solved) {
-                prefer = cell.words[j];
-                break;
-              }
-            }
-            activeWordIdx = prefer;
-          }
-        }
-
-        skippedLockedQueue = collectLeadingLocked(model.words[activeWordIdx], activeKey, Date.now());
-        renderGrid();
-        renderClue();
-      }
-
-      function handleChar(rawChar) {
-        if (!model || model.completed || !activeKey) return;
-        clearErrors();
-
-        var ch = String(rawChar || '').toUpperCase().replace(/Ё/g, 'Е');
-        if (!/^[А-Я]$/.test(ch)) return;
-
-        var now = Date.now();
-        skippedLockedQueue = skippedLockedQueue.filter(function (item) {
-          return (now - item.ts) < SKIP_TTL_MS;
-        });
-
-        // Пропуск уже отгаданной буквы (начало, середина «СЛОН», хвост «ШЛЯПА -> КОАЛА»)
-        if (skippedLockedQueue.length > 0 && skippedLockedQueue[0].ch === ch) {
-          var skipped = skippedLockedQueue.shift();
-          haptic('select');
-          pulseCellByRC(skipped.r, skipped.c);
-          return;
-        }
-
-        // Нажата другая буква — очищаем очередь и вводим в текущую клетку
-        skippedLockedQueue = [];
-
-        var word = model.words[activeWordIdx];
-        if (!word) return;
-
-        if (model.cells[activeKey].locked) {
-          var freeKey = null;
-          for (var f = 0; f < word.cells.length; f++) {
-            if (!model.cells[word.cells[f]].locked) {
-              freeKey = word.cells[f];
-              break;
-            }
-          }
-          if (!freeKey) return;
-          activeKey = freeKey;
-        }
-
-        var curIdx = word.cells.indexOf(activeKey);
-
-        // Запоминаем хвостовые УЖЕ locked-клетки слова ДО проверки решения (кейс «ШЛЯПА -> КОАЛА»)
-        var trailingLocked = [];
-        for (var t = curIdx + 1; t < word.cells.length; t++) {
-          var tk = word.cells[t];
-          var tc = model.cells[tk];
-          if (tc.locked && tc.value) {
-            trailingLocked.push({ ch: tc.value, r: tc.row, c: tc.col, ts: now });
-          }
-        }
-
-        model.cells[activeKey].value = ch;
-        haptic('light');
-
-        var newlySolved = checkSolvedWords(model, true);
-        persistLevelState();
-
-        if (model.words.every(function (w) { return w.solved; })) {
-          handleLevelWin();
-          return;
-        }
-
-        // Если текущее слово только что решено — переносим его хвостовые locked-буквы в очередь
-        if (word.solved) {
-          goToNextUnsolvedWord(trailingLocked);
-          renderGrid();
-          renderClue();
-          newlySolved.forEach(pulseCellByKey);
-          return;
-        }
-
-        // Ищем следующую незаблокированную клетку в слове и фиксируем перепрыгнутые locked-клетки
-        var nextKey = null;
-        var jumped = [];
-        for (var n = curIdx + 1; n < word.cells.length; n++) {
-          var nk = word.cells[n];
-          var nc = model.cells[nk];
-          if (nc.locked && nc.value) {
-            jumped.push({ ch: nc.value, r: nc.row, c: nc.col, ts: now });
-          } else {
-            nextKey = nk;
-            break;
-          }
-        }
-
-        if (nextKey) {
-          activeKey = nextKey;
-          skippedLockedQueue = jumped;
-        } else {
-          for (var e = 0; e < word.cells.length; e++) {
-            var ek = word.cells[e];
-            if (!model.cells[ek].locked && !model.cells[ek].value) {
-              activeKey = ek;
-              break;
-            }
-          }
-          skippedLockedQueue = trailingLocked;
-        }
-
-        renderGrid();
-        newlySolved.forEach(pulseCellByKey);
-      }
-
-      function handleBackspace() {
-        if (!model || model.completed || !activeKey) return;
-        clearErrors();
-        skippedLockedQueue = [];
-
-        var cell = model.cells[activeKey];
-        var word = model.words[activeWordIdx];
-        if (!cell || !word) return;
-
-        if (!cell.locked && cell.value) {
-          cell.value = '';
-          haptic('light');
-          persistLevelState();
-          renderGrid();
-          return;
-        }
-
-        // Перепрыгиваем назад через locked-клетки к ближайшей свободной
-        var curIdx = word.cells.indexOf(activeKey);
-        for (var i = curIdx - 1; i >= 0; i--) {
-          var prevKey = word.cells[i];
-          var prevCell = model.cells[prevKey];
-          if (!prevCell.locked) {
-            activeKey = prevKey;
-            if (prevCell.value) prevCell.value = '';
-            haptic('light');
-            persistLevelState();
-            renderGrid();
-            return;
-          }
-        }
-      }
-
-      function checkSolvedWords(m, notify) {
-        var newlySolvedCells = new Set();
-        var anyNew = false;
-
-        m.words.forEach(function (w) {
-          if (w.solved) return;
-          var ok = w.cells.every(function (k) {
-            return m.cells[k].value === m.cells[k].solution;
-          });
-          if (ok) {
-            w.solved = true;
-            anyNew = true;
-            w.cells.forEach(function (k) {
-              m.cells[k].locked = true;
-              newlySolvedCells.add(k);
-            });
-          }
-        });
-
-        if (anyNew && notify) haptic('success');
-        return newlySolvedCells;
-      }
-
-      function goToNextUnsolvedWord(prefixQueue) {
-        if (!model) return;
-        var total = model.words.length;
-        for (var step = 1; step <= total; step++) {
-          var idx = (activeWordIdx + step) % total;
-          if (!model.words[idx].solved) {
-            focusWord(idx, prefixQueue || []);
-            return;
-          }
-        }
-      }
-
-      function stepClue(delta) {
-        if (!model) return;
-        clearErrors();
-        haptic('select');
-        var total = model.words.length;
-        var nextIdx = (activeWordIdx + delta + total) % total;
-        focusWord(nextIdx, []);
-        renderGrid();
-        renderClue();
-      }
-
-      function handleHint() {
-        if (!model || model.completed || !activeKey) return;
-        clearErrors();
-        skippedLockedQueue = [];
-
-        var word = model.words[activeWordIdx];
-        var target = model.cells[activeKey];
-
-        if (!target || target.locked) {
-          var freeKey = null;
-          for (var i = 0; i < word.cells.length; i++) {
-            if (!model.cells[word.cells[i]].locked) {
-              freeKey = word.cells[i];
-              break;
-            }
-          }
-          if (!freeKey) return;
-          activeKey = freeKey;
-          target = model.cells[freeKey];
-        }
-
-        target.value = target.solution;
-        target.locked = true;
-        haptic('medium');
-
-        checkSolvedWords(model, true);
-        persistLevelState();
-
-        if (model.words.every(function (w) { return w.solved; })) {
-          handleLevelWin();
-          return;
-        }
-
-        if (word.solved) {
-          goToNextUnsolvedWord([]);
-        } else {
-          focusWord(activeWordIdx, []);
-        }
-
-        renderGrid();
-        renderClue();
-        pulseCellByKey(target.key);
-      }
-
-      function handleCheckErrors() {
-        if (!model || model.completed) return;
-        clearErrors();
-        var errCount = 0;
-        Object.keys(model.cells).forEach(function (k) {
-          var c = model.cells[k];
-          if (!c.locked && c.value && c.value !== c.solution) {
-            c.error = true;
-            errCount++;
-          }
-        });
-
-        if (errCount > 0) {
-          haptic('error');
-          showToast('Найдено ошибок: ' + errCount);
-          renderGrid();
-          errorTimer = setTimeout(function () {
-            clearErrors();
-            renderGrid();
-          }, 2000);
-        } else {
-          haptic('success');
-          showToast('Ошибок нет!');
-        }
-      }
-
-      function handleLevelWin() {
-        model.completed = true;
-        renderGrid();
-        haptic('success');
-
-        if (appState.completed.indexOf(model.level) === -1) {
-          appState.completed.push(model.level);
-          appState.completed.sort(function (a, b) { return a - b; });
-        }
-        delete appState.active[model.level];
-        saveLocal();
-        syncCloudWrite();
-
-        winTitle.textContent = 'Уровень ' + model.level + ' пройден!';
-        if (model.level < TOTAL_LEVELS) {
-          winSub.textContent = 'Открыт Уровень ' + (model.level + 1);
-          nextLvlBtn.textContent = 'Уровень ' + (model.level + 1);
-          nextLvlBtn.style.display = 'block';
-        } else {
-          winSub.textContent = 'Вы прошли все 50 мини-кроссвордов!';
-          nextLvlBtn.style.display = 'none';
-        }
-        winModal.classList.add('show');
-      }
-
-      /* =======================================================================
-         10. КЛАВИАТУРА ЙЦУКЕН 11 × 3 (С ПУСТЫМ МЕСТОМ ВМЕСТО SHIFT)
-         ======================================================================= */
-      var KB_ROWS = [
-        ['Й','Ц','У','К','Е','Н','Г','Ш','Щ','З','Х'],
-        ['Ф','Ы','В','А','П','Р','О','Л','Д','Ж','Э'],
-        ['SPACER','Я','Ч','С','М','И','Т','Ь','Б','Ю','BACK']
-      ];
-
-      var BACKSPACE_SVG =
-        '<svg viewBox="0 0 24 24" aria-hidden="true">' +
-        '<path d="M21 5H9l-6 7 6 7h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/>' +
-        '<line x1="17" y1="9.5" x2="12" y2="14.5"/>' +
-        '<line x1="12" y1="9.5" x2="17" y2="14.5"/>' +
-        '</svg>';
-
-      var keyboardEl = document.getElementById('keyboard');
-      var popupEl = document.getElementById('key-popup');
-      var keyEls = [];
-      var spacerEl = null;
-
-      function buildKeyboard() {
-        keyboardEl.innerHTML = '';
-        keyEls.length = 0;
-        spacerEl = null;
-
-        KB_ROWS.forEach(function (row) {
-          var rowEl = document.createElement('div');
-          rowEl.className = 'kb-row';
-
-          row.forEach(function (k) {
-            if (k === 'SPACER') {
-              var sp = document.createElement('div');
-              sp.className = 'key-spacer';
-              sp.setAttribute('aria-hidden', 'true');
-              rowEl.appendChild(sp);
-              spacerEl = sp;
-              return;
-            }
-
-            var el = document.createElement('div');
-            el.className = 'key' + (k === 'BACK' ? ' back-key' : '');
-            el.dataset.key = k;
-
-            if (k === 'BACK') {
-              el.innerHTML = BACKSPACE_SVG;
-            } else if (k === 'Е') {
-              el.innerHTML = 'Е<span class="key-alt">ё</span>';
-            } else if (k === 'Ь') {
-              el.innerHTML = 'Ь<span class="key-alt">ъ</span>';
-            } else {
-              el.textContent = k;
-            }
-
-            rowEl.appendChild(el);
-            keyEls.push(el);
-          });
-
-          keyboardEl.appendChild(rowEl);
-        });
-      }
-
-      function findNearestKey(x, y) {
-        // Касание по пустой ячейке вместо Shift игнорируется и не примагничивается к «Я»
-        if (spacerEl) {
-          var sr = spacerEl.getBoundingClientRect();
-          if (x >= sr.left - 4 && x <= sr.right + 2 && y >= sr.top - 2 && y <= sr.bottom + 6) {
-            return null;
-          }
-        }
-
-        var best = null;
-        var bestDist = Infinity;
-
-        for (var i = 0; i < keyEls.length; i++) {
-          var el = keyEls[i];
-          var rect = el.getBoundingClientRect();
-          if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
-            return el;
-          }
-          var cx = Math.max(rect.left, Math.min(x, rect.right));
-          var cy = Math.max(rect.top, Math.min(y, rect.bottom));
-          var d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
-          if (d < bestDist) {
-            bestDist = d;
-            best = el;
-          }
-        }
-
-        return bestDist <= 484 ? best : null; // Примагничивание в зазорах до 22px
-      }
-
-      var activePtrId = null;
-      var currentKeyEl = null;
-      var longPressTimer = null;
-      var altCharTriggered = null;
-      var backRepeatTimer = null;
-      var backRepeatInterval = null;
-
-      function clearKbTimers() {
-        clearTimeout(longPressTimer);
-        clearTimeout(backRepeatTimer);
-        clearInterval(backRepeatInterval);
-        longPressTimer = null;
-        backRepeatTimer = null;
-        backRepeatInterval = null;
-      }
-
-      function showPopup(el, label) {
-        if (!el || el.dataset.key === 'BACK') {
-          popupEl.classList.remove('show');
-          return;
-        }
-        var rect = el.getBoundingClientRect();
-        popupEl.textContent = label;
-        popupEl.style.left = (rect.left + rect.width / 2) + 'px';
-        popupEl.style.top = (rect.top - 8) + 'px';
-        popupEl.classList.add('show');
-      }
-
-      function setPressedKey(el) {
-        if (currentKeyEl === el) return;
-        if (currentKeyEl) currentKeyEl.classList.remove('pressed');
-        clearKbTimers();
-        altCharTriggered = null;
-        currentKeyEl = el;
-
-        if (!el) {
-          popupEl.classList.remove('show');
-          return;
-        }
-
-        el.classList.add('pressed');
-        var k = el.dataset.key;
-
-        if (k === 'BACK') {
-          popupEl.classList.remove('show');
-          handleBackspace();
-          backRepeatTimer = setTimeout(function () {
-            backRepeatInterval = setInterval(handleBackspace, 85);
-          }, 360);
-        } else {
-          showPopup(el, k);
-          if (k === 'Ь' || k === 'Е') {
-            var alt = k === 'Ь' ? 'Ъ' : 'Ё';
-            longPressTimer = setTimeout(function () {
-              altCharTriggered = alt;
-              haptic('medium');
-              showPopup(el, alt);
-            }, 380);
-          }
-        }
-      }
-
-      keyboardEl.addEventListener('pointerdown', function (e) {
-        if (activePtrId !== null) return;
-        activePtrId = e.pointerId;
-        try { keyboardEl.setPointerCapture(e.pointerId); } catch (_) {}
-        setPressedKey(findNearestKey(e.clientX, e.clientY));
-      });
-
-      keyboardEl.addEventListener('pointermove', function (e) {
-        if (e.pointerId !== activePtrId) return;
-        setPressedKey(findNearestKey(e.clientX, e.clientY));
-      });
-
-      function finishPointer(e, cancel) {
-        if (e.pointerId !== activePtrId) return;
-        var el = currentKeyEl;
-        var altChar = altCharTriggered;
-        activePtrId = null;
-        clearKbTimers();
-        if (el) el.classList.remove('pressed');
-        currentKeyEl = null;
-        altCharTriggered = null;
-        popupEl.classList.remove('show');
-
-        if (!cancel && el) {
-          var k = el.dataset.key;
-          if (k && k !== 'BACK') {
-            handleChar(altChar || k);
-          }
-        }
-      }
-
-      keyboardEl.addEventListener('pointerup', function (e) { finishPointer(e, false); });
-      keyboardEl.addEventListener('pointercancel', function (e) { finishPointer(e, true); });
-
-      // Физическая клавиатура на ПК для быстрого тестирования
-      window.addEventListener('keydown', function (e) {
-        if (currentScreen !== 'game' || winModal.classList.contains('show')) return;
-        if (e.key === 'Backspace') {
-          e.preventDefault();
-          handleBackspace();
-          return;
-        }
-        if (e.key === 'ArrowRight') { stepClue(1); return; }
-        if (e.key === 'ArrowLeft') { stepClue(-1); return; }
-        var ch = e.key.toUpperCase().replace('Ё', 'Е');
-        if (/^[А-Я]$/.test(ch)) {
-          e.preventDefault();
-          handleChar(ch);
-        }
-      });
-
-      /* =======================================================================
-         11. СОБЫТИЯ ИНТЕРФЕЙСА И МГНОВЕННЫЙ ЗАПУСК
-         ======================================================================= */
-      document.getElementById('theme-btn-map').addEventListener('click', toggleTheme);
-      document.getElementById('theme-btn-game').addEventListener('click', toggleTheme);
-
-      continueBtn.addEventListener('click', function () {
-        haptic('light');
-        openLevel(getMaxUnlocked());
-      });
-
-      function backToMap() {
-        winModal.classList.remove('show');
-        renderMap();
-        switchScreen('map');
-      }
-
-      document.getElementById('back-btn').addEventListener('click', function () {
-        haptic('light');
-        backToMap();
-      });
-
-      document.getElementById('hint-btn').addEventListener('click', handleHint);
-      document.getElementById('check-btn').addEventListener('click', handleCheckErrors);
-      document.getElementById('prev-clue-btn').addEventListener('click', function () { stepClue(-1); });
-      document.getElementById('next-clue-btn').addEventListener('click', function () { stepClue(1); });
-
-      document.getElementById('clue-body').addEventListener('click', function () {
-        if (activeKey) handleCellClick(activeKey);
-      });
-
-      nextLvlBtn.addEventListener('click', function () {
-        haptic('light');
-        winModal.classList.remove('show');
-        if (model && model.level < TOTAL_LEVELS) openLevel(model.level + 1);
-      });
-
-      document.getElementById('to-map-btn').addEventListener('click', function () {
-        haptic('light');
-        backToMap();
-      });
-
-      safeTg(function (w) {
-        if (w.BackButton && typeof w.BackButton.onClick === 'function') {
-          w.BackButton.onClick(function () {
-            if (currentScreen === 'game') backToMap();
-          });
-        }
-        if (typeof w.onEvent === 'function') {
-          w.onEvent('viewportChanged', function () {
-            if (currentScreen === 'game' && model) {
-              updateGridSize();
-              requestAnimationFrame(updateGridSize);
-            }
-          });
-        }
-      });
-
-      if (typeof ResizeObserver !== 'undefined') {
-        var gridObserver = new ResizeObserver(function () {
-          if (currentScreen === 'game' && model) updateGridSize();
-        });
-        gridObserver.observe(gridWrap);
-      }
-
-      window.addEventListener('resize', function () {
-        if (currentScreen === 'game' && model) updateGridSize();
-      });
-
-      // 1) Мгновенно загружаем localStorage и рисуем карту из 50 уровней
-      loadLocal();
-      applyTheme(appState.theme, false);
-      buildKeyboard();
-      renderMap();
-
-      // 2) Фоновая синхронизация с Telegram CloudStorage (без блокировки старта)
-      syncCloudRead(function () {
-        applyTheme(appState.theme, false);
-        if (currentScreen === 'map') renderMap();
-      });
-    }
-  })();
-  </script>
-</body>
-</html>
+          chosen = COMMON_WORDS.filter(w => w.length
