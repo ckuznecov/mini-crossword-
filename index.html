@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>CROSSLY — Мини-кроссворды</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <script>
     (function () {
       function showErr(msg) {
@@ -56,7 +56,7 @@
             </svg>
             <span id="map-coin-val">30</span>
           </div>
-          <button id="btn-open-profile" type="button" class="icon-btn" aria-label="Статистика и достижения">
+          <button id="btn-open-profile" type="button" class="icon-btn" aria-label="Статистика, достижения и словарь">
             <span id="profile-ico"></span>
             <span id="profile-dot" class="notify-dot"></span>
           </button>
@@ -73,17 +73,26 @@
       <!-- 7-Day Daily Gift + Streak Shield -->
       <section id="daily-card" class="daily-card"></section>
 
-      <!-- Shared Daily Crossword (7x7 by date) -->
+      <!-- Compact Expandable 3 Daily Quests Strip -->
+      <section id="quests-strip" class="quests-strip collapsed"></section>
+
+      <!-- Shared Daily Crossword (7x7 by date) + Archive trigger -->
       <section id="daily-puzzle-card" class="daily-puzzle-card"></section>
 
       <!-- Main Continue CTA -->
       <button id="btn-continue" type="button" class="btn-cta"></button>
 
-      <!-- Wager Mode CTA (6/day, 2h cooldown) -->
+      <!-- Wager Mode CTA (6/day, 2h cooldown, 3 lives) -->
       <button id="btn-wager" type="button" class="btn-wager"></button>
 
-      <!-- Invite Friend CTA (startapp referral +50 coins) -->
-      <button id="btn-invite" type="button" class="btn-invite"></button>
+      <!-- Compact 2-Column Row: Duel with Friend + Invite Friend -->
+      <div class="dual-cta-row">
+        <button id="btn-duel" type="button" class="dual-btn"></button>
+        <button id="btn-invite" type="button" class="dual-btn"></button>
+      </div>
+
+      <!-- One-time Add to Home Screen Banner (Telegram 8.0+, after 3 levels) -->
+      <section id="home-banner" class="home-banner"></section>
 
       <!-- 6 Collapsible Stages -->
       <div id="stages-list" class="stages-list"></div>
@@ -98,6 +107,7 @@
         <div id="game-level-pill" class="level-pill">Уровень 1</div>
       </div>
       <div class="game-head-right">
+        <div id="wager-lives" class="wager-lives" aria-label="Жизни"></div>
         <div id="game-coin-pill" class="coin-pill">
           <span id="game-coin-ico"></span>
           <span id="game-coin-val">30</span>
@@ -106,14 +116,21 @@
       </div>
     </header>
 
+    <div class="game-progress-track">
+      <div id="game-progress-fill" class="game-progress-fill"></div>
+    </div>
+
     <div id="grid-wrap" class="grid-wrap">
       <div id="grid"></div>
     </div>
 
     <div class="clue-bar">
       <button id="btn-clue-prev" type="button" class="clue-nav" aria-label="Предыдущее слово"></button>
-      <div id="clue-text-wrap" class="clue-text-wrap">
-        <div id="clue-meta" class="clue-meta"></div>
+      <div id="clue-text-wrap" class="clue-text-wrap" role="button" aria-label="Открыть список всех вопросов">
+        <div class="clue-meta-row">
+          <span id="clue-meta" class="clue-meta"></span>
+          <span id="clue-list-hint" class="clue-list-hint"></span>
+        </div>
         <div id="clue-text" class="clue-text"></div>
       </div>
       <button id="btn-clue-next" type="button" class="clue-nav" aria-label="Следующее слово"></button>
@@ -126,6 +143,46 @@
     </div>
   </section>
 
+  <!-- MODAL: ALL CLUES DRAWER -->
+  <div id="modal-clues" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title"><span id="clues-title-ico"></span> Все вопросы</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-clues" aria-label="Закрыть"></button>
+      </div>
+      <div id="clues-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: DAILY CROSSWORD ARCHIVE (21 DAYS) -->
+  <div id="modal-archive" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title"><span id="archive-title-ico"></span> Архив Кроссворда дня</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-archive" aria-label="Закрыть"></button>
+      </div>
+      <div id="archive-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: DUEL WITH FRIEND -->
+  <div id="modal-duel" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title"><span id="duel-title-ico"></span> Дуэль с другом</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-duel" aria-label="Закрыть"></button>
+      </div>
+      <div id="duel-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: WAGER LOST (0 LIVES) -->
+  <div id="modal-wager-fail" class="modal-backdrop">
+    <div class="modal-card">
+      <div id="wager-fail-body" class="modal-body"></div>
+    </div>
+  </div>
+
   <!-- MODAL: INVITE FRIEND -->
   <div id="modal-invite" class="modal-backdrop">
     <div class="modal-card">
@@ -137,7 +194,7 @@
     </div>
   </div>
 
-  <!-- MODAL: SETTINGS (SOUND, HAPTIC, REPLAY ONBOARDING) -->
+  <!-- MODAL: SETTINGS (SOUND, HAPTIC, HOME SCREEN, REPLAY ONBOARDING) -->
   <div id="modal-settings" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-head">
@@ -155,12 +212,16 @@
     </div>
   </div>
 
-  <!-- MODAL: PROFILE (STATS & ACHIEVEMENTS) -->
+  <!-- MODAL: PROFILE (2 TABS: STATS/ACHIEVEMENTS + ERUDITE DICTIONARY) -->
   <div id="modal-profile" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 class="modal-title"><span id="profile-title-ico"></span> Профиль и достижения</h2>
+        <h2 class="modal-title"><span id="profile-title-ico"></span> Профиль</h2>
         <button type="button" class="icon-btn" data-close-modal="modal-profile" aria-label="Закрыть"></button>
+      </div>
+      <div class="profile-tabs">
+        <button type="button" class="shop-tab active" data-profile-tab="stats">Достижения</button>
+        <button type="button" class="shop-tab" data-profile-tab="vocab">Словарь эрудита</button>
       </div>
       <div id="profile-body" class="modal-body"></div>
     </div>
@@ -215,14 +276,15 @@
   <div id="toast"></div>
 
   <!-- Modular CROSSLY scripts (increment ?v= on updates to bust Telegram cache) -->
-  <script src="js/platform.js?v=4"></script>
-  <script src="js/icons.js?v=4"></script>
+  <script src="js/platform.js?v=5"></script>
+  <script src="js/icons.js?v=5"></script>
   <script src="js/dict.js?v=1"></script>
-  <script src="js/generator.js?v=2"></script>
-  <script src="js/state.js?v=4"></script>
+  <script src="js/generator.js?v=5"></script>
+  <script src="js/state.js?v=5"></script>
   <script src="js/audio.js?v=3"></script>
   <script src="js/achievements.js?v=2"></script>
-  <script src="js/app.js?v=4"></script>
+  <script src="js/quests.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
 
   <!-- Async Telegram Mini App SDK at the very end so blocked telegram.org never freezes iOS -->
   <script src="https://telegram.org/js/telegram-web-app.js" async onload="window.CROSSLY && window.CROSSLY.initTelegramSDK && window.CROSSLY.initTelegramSDK()"></script>

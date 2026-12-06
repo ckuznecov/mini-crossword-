@@ -2133,3 +2133,574 @@ button {
 .invite-status-row strong {
   color: var(--accent);
 }
+
+
+/* ==================== V5: QUESTS, ARCHIVE, DUEL, GOLDEN CELL, LIVES, CLUES DRAWER & VOCAB ==================== */
+/* Compact Expandable Daily Quests Strip */
+.quests-strip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  overflow: hidden;
+}
+.quests-strip.ready {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface) 68%);
+}
+.quests-head {
+  width: 100%;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.quests-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.quests-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.quests-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.quests-mini-bar {
+  margin-top: 4px;
+  width: 112px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.quests-mini-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+.quests-head-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.quests-body {
+  padding: 0 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.quests-strip.collapsed .quests-body {
+  display: none;
+}
+.quest-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.quest-row.done {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+}
+.quest-row-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.quest-row-left .svg-ico {
+  color: var(--accent);
+}
+.quest-row.done .quest-row-left .svg-ico {
+  color: var(--ok);
+}
+.quest-row-title {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.quest-row-prog {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.quest-row.done .quest-row-prog {
+  color: var(--ok);
+}
+
+/* Daily Puzzle Archive Trigger inside header */
+.dp-head-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.btn-archive-pill {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.btn-archive-pill .svg-ico {
+  color: var(--accent);
+}
+.btn-archive-pill:active {
+  transform: scale(0.95);
+}
+
+/* Compact 2-Column Row: Duel + Invite */
+.dual-cta-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.dual-btn {
+  height: 44px;
+  padding: 0 11px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.dual-btn:active {
+  transform: scale(0.975);
+}
+.dual-btn-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dual-btn-left .svg-ico {
+  color: var(--accent);
+}
+.dual-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+/* One-time Add to Home Screen Banner */
+.home-banner {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--accent-border);
+}
+.home-banner.show {
+  display: flex;
+}
+.home-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.home-banner-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.home-banner-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.home-banner-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.home-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+/* Game Screen: 3px Level Progress Bar */
+.game-progress-track {
+  flex-shrink: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.game-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--ok);
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Wager 3 Hearts Pill */
+.wager-lives {
+  display: none;
+  align-items: center;
+  gap: 3px;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.wager-lives.show {
+  display: inline-flex;
+}
+.wager-lives .heart-on {
+  color: var(--danger);
+}
+.wager-lives .heart-off {
+  color: var(--muted);
+  opacity: 0.45;
+}
+.wager-lives.hurt {
+  animation: shakePill 0.35s ease;
+  border-color: var(--danger);
+}
+
+/* Golden Cell (1st-try coin bonus!) */
+.cell.golden {
+  border-color: #f5c451;
+  box-shadow: inset 0 0 0 1px rgba(245, 196, 81, 0.45), 0 0 8px rgba(245, 196, 81, 0.22);
+}
+.cell.golden::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f5c451;
+  box-shadow: 0 0 5px #f5c451;
+  pointer-events: none;
+}
+.cell.golden.collected::after {
+  display: none;
+}
+.cell.golden.collected {
+  box-shadow: none;
+}
+.gold-float {
+  position: fixed;
+  z-index: 940;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: #f5c451;
+  color: #1c1507;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
+  animation: goldFloatUp 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes goldFloatUp {
+  0%   { opacity: 0; transform: translate(-50%, 6px) scale(0.8); }
+  20%  { opacity: 1; transform: translate(-50%, -8px) scale(1.06); }
+  100% { opacity: 0; transform: translate(-50%, -44px) scale(0.96); }
+}
+
+/* Clue Bar with List Button */
+.clue-meta-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.clue-list-hint {
+  color: var(--muted);
+  display: inline-flex;
+  opacity: 0.8;
+}
+
+/* All-Clues Drawer Modal */
+.clue-section-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+  margin-top: 4px;
+}
+.clue-row {
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.clue-row.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.clue-row.solved {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  opacity: 0.78;
+}
+.clue-row-left {
+  min-width: 0;
+  flex: 1;
+}
+.clue-row-num {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.clue-row.solved .clue-row-num {
+  color: var(--ok);
+}
+.clue-row-txt {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.3;
+  margin-top: 2px;
+}
+.clue-row-right {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.clue-row.solved .clue-row-right {
+  color: var(--ok);
+}
+
+/* Archive 21-Day Grid */
+.archive-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.arch-card {
+  padding: 9px 6px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+}
+.arch-card:active {
+  transform: scale(0.96);
+}
+.arch-card.done {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+}
+.arch-card.open {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.arch-date {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+.arch-state {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.arch-card.done .arch-state {
+  color: var(--ok);
+}
+.arch-card.open .arch-state {
+  color: var(--accent);
+}
+
+/* Profile 2 Tabs + Erudite Dictionary */
+.profile-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  padding: 10px 16px 0;
+}
+.vocab-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vocab-bar-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.vocab-bar-wrap strong {
+  color: var(--accent);
+}
+.vocab-search-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.vocab-search-box {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.vocab-search-box .svg-ico {
+  position: absolute;
+  left: 10px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.vocab-search-box input {
+  width: 100%;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  padding: 0 10px 0 32px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.vocab-filter-btn {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.vocab-filter-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.vocab-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vocab-item {
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.vocab-item.locked {
+  opacity: 0.52;
+}
+.vocab-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vocab-word {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+.vocab-item.locked .vocab-word {
+  color: var(--muted);
+}
+.vocab-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 2px 7px;
+}
+.vocab-clue {
+  font-size: 12px;
+  color: var(--text);
+  margin-top: 3px;
+  line-height: 1.3;
+}
+.vocab-empty {
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 18px 8px;
+}
