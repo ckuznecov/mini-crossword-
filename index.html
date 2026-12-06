@@ -84,25 +84,31 @@
        ========================================================================= */
     * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
     html, body {
-      width:100%; height:100%; overflow:hidden; overflow-x:hidden;
+      width:100%; max-width:100%; height:100%; overflow:hidden; overflow-x:hidden;
       background:var(--bg); color:var(--text);
       font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       -webkit-font-smoothing:antialiased;
     }
     button { font:inherit; color:inherit; border:none; background:none; cursor:pointer; }
-    .screen { display:none; width:100%; height:100%; flex-direction:column; position:relative; overflow-x:hidden; }
+    .screen { display:none; width:100%; max-width:100%; height:100%; flex-direction:column; position:relative; overflow-x:hidden; }
     .screen.active { display:flex; }
 
     #err-banner {
-      display:none; position:fixed; top:8px; left:10px; right:10px; z-index:9999;
-      background:#991b1b; color:#fff; padding:10px 12px; border-radius:10px;
+      display:none; position:fixed; top:10px; left:10px; right:10px; z-index:9999;
+      background:#991b1b; color:#fff; padding:10px 12px; border-radius:12px;
       font-size:12px; line-height:1.35; box-shadow:0 6px 20px rgba(0,0,0,.45);
+      align-items:center; justify-content:space-between; gap:10px;
     }
-
+    #err-banner.show { display:flex; }
+    #err-text { flex:1; min-width:0; word-break:break-word; }
+    #err-close {
+      width:26px; height:26px; border-radius:8px; background:rgba(255,255,255,.16);
+      color:#fff; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;
+    }
     .ico-svg { display:inline-block; vertical-align:-0.16em; flex-shrink:0; }
 
     /* =========================================================================
-       3. MAP SCREEN & EQUAL-SQUARE 5-COLUMN GRID
+       3. MAP SCREEN, 7-DAY CALENDAR, WAGER CTA & 5-COL EQUAL SQUARES
        ========================================================================= */
     .topbar {
       flex-shrink:0; width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px;
@@ -134,63 +140,106 @@
     .icon-btn:active { transform:scale(.93); background:var(--card2); }
 
     .map-scroll {
-      flex:1; width:100%; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch;
+      flex:1; width:100%; max-width:100%; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch;
       padding:12px 14px calc(28px + env(safe-area-inset-bottom, 0px));
     }
 
-    /* Daily Gift */
+    /* 7-Day Weekly Calendar + Shield Card */
     .daily-card {
-      width:100%; margin-bottom:12px; padding:11px 13px; border-radius:13px;
+      width:100%; margin-bottom:12px; padding:11px 12px; border-radius:14px;
       background:var(--card); border:1px solid var(--border);
-      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      display:flex; flex-direction:column; gap:10px;
     }
-    .daily-card.ready { background:var(--accent-soft); border-color:var(--accent-bd); }
-    .daily-l { display:flex; align-items:center; gap:10px; min-width:0; }
+    .daily-card.ready { border-color:var(--accent-bd); background:linear-gradient(180deg, var(--accent-soft), var(--card)); }
+    .daily-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .daily-top-l { display:flex; align-items:center; gap:8px; min-width:0; }
     .daily-ico {
-      width:34px; height:34px; border-radius:10px; background:var(--accent-soft); color:var(--accent);
+      width:30px; height:30px; border-radius:9px; background:var(--accent-soft); color:var(--accent);
       display:flex; align-items:center; justify-content:center; flex-shrink:0;
     }
-    .daily-txt { min-width:0; }
-    .daily-t { font-size:13px; font-weight:800; color:var(--text); }
-    .daily-s { font-size:11.5px; color:var(--muted); margin-top:2px; font-variant-numeric:tabular-nums; }
-    .daily-btn {
-      flex-shrink:0; padding:8px 12px; border-radius:10px; background:var(--accent); color:var(--accent-ink);
-      font-size:12.5px; font-weight:800; display:inline-flex; align-items:center; gap:4px;
+    .daily-title { font-size:13px; font-weight:800; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .daily-sub { font-size:11px; color:var(--muted); margin-top:1px; font-variant-numeric:tabular-nums; }
+    .daily-claim-btn {
+      flex-shrink:0; padding:7px 11px; border-radius:10px; background:var(--accent); color:var(--accent-ink);
+      font-size:12px; font-weight:800; display:inline-flex; align-items:center; gap:4px;
     }
-    .daily-btn:active { transform:scale(.95); }
-    .daily-streak {
-      flex-shrink:0; padding:4px 9px; border-radius:999px; background:var(--card2);
+    .daily-claim-btn:active { transform:scale(.95); }
+    .daily-week-pill {
+      flex-shrink:0; padding:4px 8px; border-radius:999px; background:var(--card2);
       border:1px solid var(--border); font-size:11px; font-weight:700; color:var(--muted); white-space:nowrap;
     }
 
+    .week-strip {
+      display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; width:100%;
+    }
+    .day-cell {
+      min-width:0; padding:6px 2px; border-radius:9px; background:var(--card2); border:1px solid var(--border);
+      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+      text-align:center; overflow:hidden;
+    }
+    .day-cell.done { background:var(--ok-bg); border-color:var(--ok-bd); color:var(--ok-ink); }
+    .day-cell.curr { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); box-shadow:0 0 0 1px var(--accent-soft); }
+    .day-cell.day7 { border-color:var(--accent-bd); }
+    .day-cell.day7.curr { background:var(--accent); color:var(--accent-ink); }
+    .day-lbl { font-size:9px; font-weight:700; opacity:.75; line-height:1; }
+    .day-val { font-size:11px; font-weight:900; line-height:1.1; display:inline-flex; align-items:center; gap:1px; }
+
+    .shield-bar {
+      display:flex; align-items:center; justify-content:space-between; gap:8px;
+      padding-top:8px; border-top:1px solid var(--border);
+    }
+    .shield-info { display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--muted); min-width:0; }
+    .shield-info b { color:var(--text); }
+    .shield-buy {
+      flex-shrink:0; padding:5px 9px; border-radius:8px; background:var(--card2); border:1px solid var(--accent-bd);
+      color:var(--accent); font-size:11.5px; font-weight:800; display:inline-flex; align-items:center; gap:4px;
+    }
+    .shield-buy:active { transform:scale(.95); }
+    .shield-buy.maxed { opacity:.55; border-color:var(--border); color:var(--muted); }
+
+    /* Map Action Buttons */
+    .cta-stack { display:flex; flex-direction:column; gap:8px; margin-bottom:16px; }
     .cta-btn {
-      width:100%; padding:15px 16px; border-radius:14px; background:var(--accent); color:var(--accent-ink);
-      font-size:15.5px; font-weight:800; margin-bottom:18px; display:flex; align-items:center;
-      justify-content:center; gap:8px; box-shadow:0 4px 16px rgba(0,0,0,.22); transition:transform .1s, background-color .15s;
+      width:100%; padding:14px 16px; border-radius:14px; background:var(--accent); color:var(--accent-ink);
+      font-size:15px; font-weight:800; display:flex; align-items:center; justify-content:center; gap:8px;
+      box-shadow:0 4px 16px rgba(0,0,0,.22); transition:transform .1s, background-color .15s;
     }
     .cta-btn:active { transform:scale(.98); background:var(--accent-hi); }
+    .wager-cta {
+      width:100%; padding:11px 14px; border-radius:13px; background:var(--card); border:1.5px solid var(--accent-bd);
+      color:var(--accent); font-size:13.5px; font-weight:800; display:flex; align-items:center; justify-content:center; gap:7px;
+      transition:transform .1s, background-color .15s;
+    }
+    .wager-cta:active { transform:scale(.98); background:var(--accent-soft); }
 
     /* Collapsible Stages */
-    .stage-block { width:100%; overflow-x:hidden; margin-bottom:14px; }
+    .stage-block { width:100%; max-width:100%; overflow-x:hidden; margin-bottom:14px; }
     .stage-hd {
       width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px;
       padding:10px 11px; margin-bottom:8px; border-radius:12px;
-      background:var(--card); border:1px solid var(--border); transition:background-color .15s;
+      background:var(--card); border:1px solid var(--border); cursor:pointer; transition:background-color .15s;
     }
     .stage-hd:active { background:var(--card2); }
     .stage-hd-l { display:flex; align-items:center; gap:7px; min-width:0; }
+    .stage-hd-r { display:flex; align-items:center; gap:6px; flex-shrink:0; }
     .stage-chev { color:var(--muted); display:inline-flex; transition:transform .2s ease; flex-shrink:0; }
     .stage-block.collapsed .stage-chev { transform:rotate(-90deg); }
     .stage-block.collapsed .stage-hd { margin-bottom:0; }
     .stage-block.collapsed .levels-grid { display:none; }
     .stage-title { font-size:14px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .stage-meta { font-size:12px; font-weight:700; color:var(--muted); white-space:nowrap; flex-shrink:0; }
+    .stage-meta { font-size:11.5px; font-weight:700; color:var(--muted); white-space:nowrap; flex-shrink:0; }
     .stage-meta b { color:var(--accent); }
     .stage-done {
       display:inline-flex; align-items:center; gap:4px;
-      padding:3px 9px; border-radius:999px; background:var(--ok-bg); border:1px solid var(--ok-bd);
-      color:var(--ok-ink); font-size:11.5px; font-weight:800; white-space:nowrap; flex-shrink:0;
+      padding:3px 8px; border-radius:999px; background:var(--ok-bg); border:1px solid var(--ok-bd);
+      color:var(--ok-ink); font-size:11px; font-weight:800; white-space:nowrap; flex-shrink:0;
     }
+    .stage-key-btn {
+      padding:4px 8px; border-radius:8px; background:var(--accent-soft); border:1px solid var(--accent-bd);
+      color:var(--accent); font-size:11px; font-weight:800; display:inline-flex; align-items:center; gap:4px;
+      white-space:nowrap; flex-shrink:0;
+    }
+    .stage-key-btn:active { transform:scale(.94); }
 
     /* STRICT 5-COLUMN EQUAL SQUARE GRID */
     .levels-grid {
@@ -227,22 +276,13 @@
 
     .lvl-num-row {
       display:flex; align-items:center; justify-content:center; gap:2px;
-      max-width:100%; font-size:14.5px; font-weight:800; line-height:1.05;
+      max-width:100%; font-size:14px; font-weight:800; line-height:1.05;
     }
     .lvl-th-ico { color:var(--accent); display:inline-flex; align-items:center; flex-shrink:0; }
     .level-card.done .lvl-th-ico { color:var(--ok-ink); }
     .lvl-th-lbl {
-      font-size:9px;
-      line-height:1.1;
-      font-weight:700;
-      color:var(--accent);
-      margin-top:3px;
-      max-width:100%;
-      padding:0 2px;
-      white-space:nowrap;
-      overflow:hidden;
-      text-overflow:ellipsis;
-      text-align:center;
+      font-size:8.5px; line-height:1.1; font-weight:700; color:var(--accent); margin-top:3px;
+      max-width:100%; padding:0 2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center;
     }
     .level-card.done .lvl-th-lbl { color:var(--ok-ink); }
     .lvl-badge { position:absolute; top:3px; right:4px; display:inline-flex; align-items:center; justify-content:center; pointer-events:none; }
@@ -251,7 +291,7 @@
     .lvl-badge.lock { color:var(--muted); opacity:.72; }
 
     /* =========================================================================
-       4. GAME SCREEN & FIXED-PIXEL GRID
+       4. GAME SCREEN, TILE STYLES, FONT STYLES & FIXED-PIXEL GRID
        ========================================================================= */
     .game-top {
       flex-shrink:0; width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px;
@@ -264,7 +304,7 @@
       font-size:13px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
       display:inline-flex; align-items:center; gap:5px;
     }
-    .lvl-pill.th { border-color:var(--accent-bd); color:var(--accent); }
+    .lvl-pill.th, .lvl-pill.wg { border-color:var(--accent-bd); color:var(--accent); background:var(--accent-soft); }
     .game-top-r { display:flex; align-items:center; gap:7px; flex-shrink:0; }
 
     .grid-wrap {
@@ -274,7 +314,7 @@
     #grid {
       --cell-size:44px;
       display:grid;
-      gap:4px;
+      gap:3px;
       flex-shrink:0;
       user-select:none; -webkit-user-select:none;
     }
@@ -283,14 +323,52 @@
       position:relative; border-radius:7px;
       background:var(--cell); border:1.5px solid var(--border); color:var(--text);
       cursor:pointer; user-select:none; -webkit-user-select:none; touch-action:manipulation;
-      transition:background-color .1s, border-color .1s;
+      transition:background-color .1s, border-color .1s, box-shadow .12s;
     }
     .cell.in-word { background:var(--word-tint); border-color:var(--accent-bd); }
     .cell.selected { background:var(--sel-bg); border-color:var(--sel-bg); color:var(--sel-ink); }
     .cell.locked { background:var(--ok-bg); border-color:var(--ok-bd); color:var(--ok-ink); }
     .cell.locked.in-word { border-color:var(--accent); }
     .cell.locked.selected { background:var(--sel-bg); border-color:var(--sel-bg); color:var(--sel-ink); }
-    .cell.err { background:var(--err-bg); border-color:var(--err-bd); color:var(--err-ink); }
+
+    /* 5 Tile Styles via body[data-tile] (constant 1.5px border for zero layout jump) */
+    body[data-tile="soft"] .cell {
+      border-radius:12px;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 2px 5px rgba(0,0,0,.18);
+    }
+    body[data-tile="glass"] .cell {
+      border-radius:9px;
+      background:linear-gradient(145deg, rgba(255,255,255,.13), rgba(255,255,255,.03));
+      border-color:rgba(255,255,255,.22);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.25);
+    }
+    body[data-tile="glass"] .cell.in-word { background:var(--word-tint); border-color:var(--accent-bd); }
+    body[data-tile="glass"] .cell.selected { background:var(--sel-bg); border-color:var(--sel-bg); }
+    body[data-tile="glass"] .cell.locked { background:var(--ok-bg); border-color:var(--ok-bd); }
+    body[data-tile="scrabble"] .cell {
+      border-radius:6px;
+      box-shadow:inset 0 -3px 0 rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.14), 0 2px 3px rgba(0,0,0,.28);
+    }
+    body[data-tile="neon"] .cell {
+      border-radius:6px;
+      background:rgba(0,0,0,.32);
+      border-color:var(--accent-bd);
+      box-shadow:inset 0 0 8px rgba(0,0,0,.45), 0 0 6px var(--accent-soft);
+    }
+    body[data-tile="neon"] .cell.selected {
+      background:var(--sel-bg);
+      box-shadow:0 0 12px var(--accent);
+    }
+    body[data-tile="neon"] .cell.locked {
+      background:var(--ok-bg);
+      border-color:var(--ok-bd);
+      box-shadow:0 0 7px rgba(73,201,147,.25);
+    }
+
+    /* 4 Font Styles via body[data-font] */
+    body[data-font="serif"] .cell-letter { font-family:Georgia, "Times New Roman", serif; font-weight:700; }
+    body[data-font="mono"] .cell-letter { font-family:"SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-weight:700; }
+    body[data-font="round"] .cell-letter { font-family:"Arial Rounded MT Bold", "Nunito", "Trebuchet MS", ui-rounded, sans-serif; font-weight:900; }
 
     .cell-num {
       position:absolute; top:1.5px; left:3px;
@@ -379,9 +457,7 @@
     /* =========================================================================
        6. HINT MENU, TOAST & MODALS
        ========================================================================= */
-    .hint-backdrop {
-      display:none; position:fixed; inset:0; z-index:120; background:rgba(0,0,0,.35);
-    }
+    .hint-backdrop { display:none; position:fixed; inset:0; z-index:120; background:rgba(0,0,0,.35); }
     .hint-backdrop.show { display:block; }
     .hint-menu {
       display:none; position:fixed; top:calc(56px + env(safe-area-inset-top, 0px)); right:12px;
@@ -427,7 +503,7 @@
     #toast.show { opacity:1; transform:translate3d(-50%, 0, 0); }
 
     .modal-bg {
-      display:none; position:fixed; inset:0; z-index:200; background:rgba(0,0,0,.62);
+      display:none; position:fixed; inset:0; z-index:200; background:rgba(0,0,0,.64);
       align-items:center; justify-content:center; padding:16px;
     }
     .modal-bg.show { display:flex; }
@@ -437,21 +513,21 @@
       padding:18px 16px; box-shadow:var(--shadow);
     }
     .modal-hd { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
-    .modal-t { font-size:17px; font-weight:900; display:inline-flex; align-items:center; gap:7px; }
+    .modal-t { font-size:16.5px; font-weight:900; display:inline-flex; align-items:center; gap:7px; }
     .modal-x {
       width:32px; height:32px; border-radius:9px; background:var(--card2);
       display:flex; align-items:center; justify-content:center; color:var(--muted);
     }
 
-    /* Win modal */
+    /* Win / Confirm Modals */
     .win-box { text-align:center; }
     .win-ico-wrap {
-      width:64px; height:64px; border-radius:20px; margin:0 auto 10px;
+      width:62px; height:62px; border-radius:18px; margin:0 auto 10px;
       background:var(--accent-soft); border:1px solid var(--accent-bd); color:var(--accent);
       display:flex; align-items:center; justify-content:center;
     }
-    .win-t { font-size:20px; font-weight:900; }
-    .win-s { font-size:13px; color:var(--muted); margin-top:4px; margin-bottom:14px; }
+    .win-t { font-size:19px; font-weight:900; }
+    .win-s { font-size:13px; color:var(--muted); margin-top:4px; margin-bottom:14px; line-height:1.35; }
     .win-rew {
       background:var(--card2); border:1px solid var(--border); border-radius:12px;
       padding:10px 12px; margin-bottom:14px; text-align:left; font-size:13px;
@@ -461,14 +537,31 @@
     .win-row.tot { border-top:1px solid var(--border); margin-top:6px; padding-top:8px; font-weight:900; color:var(--accent); }
     .btn-pri {
       width:100%; padding:13px; border-radius:12px; background:var(--accent); color:var(--accent-ink);
-      font-size:15px; font-weight:800; margin-bottom:8px;
+      font-size:14.5px; font-weight:800; margin-bottom:8px;
+    }
+    .btn-dan {
+      width:100%; padding:13px; border-radius:12px; background:var(--err-bg); border:1px solid var(--err-bd);
+      color:var(--err-ink); font-size:14.5px; font-weight:800; margin-bottom:8px;
     }
     .btn-sec {
       width:100%; padding:12px; border-radius:12px; background:var(--card2); color:var(--text);
       border:1px solid var(--border); font-size:14px; font-weight:700;
     }
 
-    /* Theme shop */
+    /* Shop Modal (3 Tabs + Shield Card) */
+    .shop-top-bar {
+      display:flex; align-items:center; justify-content:space-between; gap:8px;
+      padding:9px 11px; border-radius:12px; background:var(--card2); border:1px solid var(--border);
+      margin-bottom:10px;
+    }
+    .shop-tabs {
+      display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; margin-bottom:12px;
+    }
+    .shop-tab {
+      padding:8px 4px; border-radius:10px; background:var(--card2); border:1px solid var(--border);
+      font-size:12.5px; font-weight:800; color:var(--muted); text-align:center;
+    }
+    .shop-tab.act { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
     .th-list { display:flex; flex-direction:column; gap:8px; }
     .th-row {
       display:flex; align-items:center; justify-content:space-between; gap:10px;
@@ -478,23 +571,42 @@
     .th-l { display:flex; align-items:center; gap:10px; min-width:0; }
     .th-sw { display:flex; border-radius:8px; overflow:hidden; border:1px solid rgba(255,255,255,.15); flex-shrink:0; }
     .th-sw span { width:12px; height:26px; display:block; }
-    .th-n { font-size:14px; font-weight:800; }
+    .th-prev {
+      width:34px; height:34px; border-radius:8px; background:var(--cell); border:1.5px solid var(--border);
+      display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:800; flex-shrink:0;
+    }
+    .th-n { font-size:13.5px; font-weight:800; }
     .th-d { font-size:11px; color:var(--muted); }
     .th-btn {
-      flex-shrink:0; padding:7px 11px; border-radius:9px; font-size:12px; font-weight:800;
+      flex-shrink:0; padding:7px 10px; border-radius:9px; font-size:12px; font-weight:800;
       background:var(--card); border:1px solid var(--border); color:var(--text);
       display:inline-flex; align-items:center; gap:4px;
     }
     .th-btn.buy { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
     .th-btn.on { background:var(--ok-bg); border-color:var(--ok-bd); color:var(--ok-ink); }
 
+    /* Wager Modal */
+    .wager-list { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+    .wager-opt {
+      width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px;
+      padding:12px; border-radius:12px; background:var(--card2); border:1.5px solid var(--border);
+      text-align:left; transition:transform .1s;
+    }
+    .wager-opt:active { transform:scale(.98); border-color:var(--accent); }
+    .wager-opt-t { font-size:14.5px; font-weight:800; }
+    .wager-opt-s { font-size:11.5px; color:var(--muted); margin-top:2px; }
+    .wager-prize {
+      padding:6px 10px; border-radius:9px; background:var(--accent-soft); border:1px solid var(--accent-bd);
+      color:var(--accent); font-size:12.5px; font-weight:800; display:inline-flex; align-items:center; gap:4px; flex-shrink:0;
+    }
+
     /* Hidden Admin Modal */
     .adm-grp { margin-bottom:12px; }
     .adm-lbl { font-size:11px; font-weight:800; color:var(--muted); text-transform:uppercase; margin-bottom:6px; }
     .adm-row { display:flex; gap:6px; flex-wrap:wrap; }
     .adm-btn {
-      padding:9px 10px; border-radius:10px; background:var(--card2); border:1px solid var(--border);
-      font-size:12.5px; font-weight:700; color:var(--text); flex:1; min-width:80px; text-align:center;
+      padding:8px 9px; border-radius:10px; background:var(--card2); border:1px solid var(--border);
+      font-size:12px; font-weight:700; color:var(--text); flex:1; min-width:74px; text-align:center;
     }
     .adm-btn.acc { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
     .adm-btn.dan { background:var(--err-bg); border-color:var(--err-bd); color:var(--err-ink); }
@@ -505,8 +617,8 @@
     }
   </style>
 </head>
-<body>
-  <!-- Global SVG gradient definitions for uniform golden coin rendering -->
+<body data-tile="classic" data-font="sans">
+  <!-- Shared gold gradient for uniform coin rendering on iOS, Android and Desktop -->
   <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
     <defs>
       <linearGradient id="cg0" x1="0" y1="0" x2="1" y2="1">
@@ -517,7 +629,11 @@
     </defs>
   </svg>
 
-  <div id="err-banner"></div>
+  <!-- Hidden by default; includes dismiss button -->
+  <div id="err-banner" role="alert">
+    <span id="err-text"></span>
+    <button type="button" id="err-close" aria-label="Скрыть ошибку"></button>
+  </div>
 
   <!-- SCREEN 1: MAP -->
   <div id="screen-map" class="screen active">
@@ -533,21 +649,24 @@
             <circle cx="12" cy="12" r="7.4" fill="none" stroke="#fff3c4" stroke-width="1.1" stroke-opacity=".75"/>
             <path d="M9 8.2c1.2-1.1 3.1-1.4 4.7-.8" fill="none" stroke="#fff9df" stroke-width="1.4" stroke-linecap="round"/>
           </svg>
-          <span id="map-coins-val">50</span>
+          <span id="map-coins-val">30</span>
         </div>
-        <button type="button" class="icon-btn" id="btn-themes" aria-label="Темы"></button>
+        <button type="button" class="icon-btn" id="btn-shop" aria-label="Магазин"></button>
       </div>
       <div class="prog-line"><div class="prog-fill" id="prog-fill"></div></div>
     </div>
 
     <div class="map-scroll">
       <div class="daily-card" id="daily-card"></div>
-      <button type="button" class="cta-btn" id="cta-btn"></button>
+      <div class="cta-stack">
+        <button type="button" class="cta-btn" id="cta-btn"></button>
+        <button type="button" class="wager-cta" id="wager-cta"></button>
+      </div>
       <div id="stages-root"></div>
     </div>
   </div>
 
-  <!-- SCREEN 2: GAME -->
+  <!-- SCREEN 2: GAME (NO CHECK BUTTON) -->
   <div id="screen-game" class="screen">
     <div class="game-top">
       <div class="game-top-l">
@@ -561,10 +680,9 @@
             <circle cx="12" cy="12" r="7.4" fill="none" stroke="#fff3c4" stroke-width="1.1" stroke-opacity=".75"/>
             <path d="M9 8.2c1.2-1.1 3.1-1.4 4.7-.8" fill="none" stroke="#fff9df" stroke-width="1.4" stroke-linecap="round"/>
           </svg>
-          <span id="game-coins-val">50</span>
+          <span id="game-coins-val">30</span>
         </div>
         <button type="button" class="icon-btn" id="btn-hint" aria-label="Подсказки"></button>
-        <button type="button" class="icon-btn" id="btn-check" aria-label="Проверить"></button>
       </div>
     </div>
 
@@ -599,7 +717,7 @@
           <div class="hint-item-s">В выбранной клетке</div>
         </div>
       </div>
-      <span class="hint-cost" id="cost-letter">15</span>
+      <span class="hint-cost" id="cost-letter">25</span>
     </button>
     <button type="button" class="hint-item" data-hint="random3">
       <div class="hint-item-l">
@@ -609,7 +727,7 @@
           <div class="hint-item-s">По всему кроссворду</div>
         </div>
       </div>
-      <span class="hint-cost" id="cost-random3">35</span>
+      <span class="hint-cost" id="cost-random3">60</span>
     </button>
     <button type="button" class="hint-item" data-hint="word">
       <div class="hint-item-l">
@@ -619,7 +737,7 @@
           <div class="hint-item-s">Текущее слово целиком</div>
         </div>
       </div>
-      <span class="hint-cost" id="cost-word">50</span>
+      <span class="hint-cost" id="cost-word">90</span>
     </button>
   </div>
 
@@ -635,18 +753,49 @@
     </div>
   </div>
 
-  <!-- THEME SHOP MODAL -->
-  <div class="modal-bg" id="theme-modal">
-    <div class="modal-box">
-      <div class="modal-hd">
-        <div class="modal-t" id="theme-modal-t">Цветовые палитры</div>
-        <button type="button" class="modal-x" id="theme-close" aria-label="Закрыть"></button>
-      </div>
-      <div class="th-list" id="th-list"></div>
+  <!-- CONFIRM MODAL -->
+  <div class="modal-bg" id="confirm-modal">
+    <div class="modal-box win-box">
+      <div class="win-ico-wrap" id="cfm-ico"></div>
+      <div class="win-t" id="cfm-t">Подтверждение</div>
+      <div class="win-s" id="cfm-s"></div>
+      <button type="button" class="btn-pri" id="cfm-ok">Подтвердить</button>
+      <button type="button" class="btn-sec" id="cfm-cancel">Отмена</button>
     </div>
   </div>
 
-  <!-- HIDDEN ADMIN PANEL (ID 1898038424 ONLY) -->
+  <!-- STYLE SHOP MODAL (3 TABS + STREAK SHIELD) -->
+  <div class="modal-bg" id="shop-modal">
+    <div class="modal-box">
+      <div class="modal-hd">
+        <div class="modal-t" id="shop-modal-t">Магазин стиля</div>
+        <button type="button" class="modal-x" id="shop-close" aria-label="Закрыть"></button>
+      </div>
+      <div class="shop-top-bar" id="shop-shield-bar"></div>
+      <div class="shop-tabs" id="shop-tabs">
+        <button type="button" class="shop-tab act" data-tab="palettes">Палитры</button>
+        <button type="button" class="shop-tab" data-tab="tiles">Плитки</button>
+        <button type="button" class="shop-tab" data-tab="fonts">Шрифты</button>
+      </div>
+      <div class="th-list" id="shop-list"></div>
+    </div>
+  </div>
+
+  <!-- WAGER CHALLENGE MODAL -->
+  <div class="modal-bg" id="wager-modal">
+    <div class="modal-box">
+      <div class="modal-hd">
+        <div class="modal-t" id="wager-modal-t">Вызов на ставку</div>
+        <button type="button" class="modal-x" id="wager-close" aria-label="Закрыть"></button>
+      </div>
+      <div class="win-s" style="margin-bottom:8px; text-align:left;">
+        Решите случайный кроссворд без подсказок и удвойте ставку. Выход до победы сжигает ставку.
+      </div>
+      <div class="wager-list" id="wager-list"></div>
+    </div>
+  </div>
+
+  <!-- HIDDEN TESTER PANEL (TELEGRAM ID 1898038424 ONLY) -->
   <div class="modal-bg" id="adm-modal">
     <div class="modal-box">
       <div class="modal-hd">
@@ -661,7 +810,7 @@
           <button type="button" class="adm-btn" id="adm-c0">0</button>
         </div>
         <div class="adm-row" style="margin-top:6px;">
-          <button type="button" class="adm-btn" id="adm-inf">Безлимит (∞): ВЫКЛ</button>
+          <button type="button" class="adm-btn" id="adm-inf">Безлимитные монеты (∞): ВЫКЛ</button>
         </div>
       </div>
       <div class="adm-grp">
@@ -673,18 +822,23 @@
         </div>
       </div>
       <div class="adm-grp">
-        <div class="adm-lbl">Подарок и темы</div>
+        <div class="adm-lbl">Календарь и щит</div>
         <div class="adm-row">
-          <button type="button" class="adm-btn" id="adm-gtimer">Сброс таймера</button>
-          <button type="button" class="adm-btn" id="adm-gstreak">Сброс серии</button>
+          <button type="button" class="adm-btn" id="adm-gtimer">Сбросить таймер</button>
+          <button type="button" class="adm-btn" id="adm-gmiss">Пропуск 50ч</button>
         </div>
         <div class="adm-row" style="margin-top:6px;">
-          <button type="button" class="adm-btn" id="adm-rthemes">Сбросить темы</button>
+          <button type="button" class="adm-btn" id="adm-gweek">Сброс недели</button>
+          <button type="button" class="adm-btn" id="adm-addsh">+1 Щит</button>
         </div>
+      </div>
+      <div class="adm-grp">
+        <div class="adm-lbl">Магазин и ключи</div>
+        <button type="button" class="adm-btn" id="adm-rshop" style="width:100%;">Сбросить покупки и ключи</button>
       </div>
       <div class="adm-grp" style="margin-bottom:0;">
         <div class="adm-lbl">Опасная зона</div>
-        <button type="button" class="adm-btn dan" id="adm-reset" style="width:100%;">Полный сброс прогресса</button>
+        <button type="button" class="adm-btn dan" id="adm-reset" style="width:100%;">Полный сброс</button>
       </div>
     </div>
   </div>
@@ -696,15 +850,17 @@
     'use strict';
 
     /* =========================================================================
-       1. ERROR GUARD & 100% INLINE SVG ICON REGISTRY (ZERO EMOJIS)
+       1. ERROR GUARD & 100% VECTOR SVG REGISTRY (ZERO EMOJIS)
        ========================================================================= */
     function $(id) { return document.getElementById(id); }
+
     function showErr(msg) {
       try {
         var b = $('err-banner');
-        if (!b) return;
-        b.textContent = 'Ошибка: ' + String(msg || 'неизвестный сбой');
-        b.style.display = 'block';
+        var t = $('err-text');
+        if (!b || !t) return;
+        t.textContent = 'Ошибка: ' + String(msg || 'неизвестный сбой');
+        b.classList.add('show');
       } catch (e) {}
     }
     window.onerror = function (m) { showErr(m); return false; };
@@ -713,60 +869,65 @@
     });
 
     var SVG_PATHS = {
-      // UI icons
       coin: '<circle cx="12" cy="12" r="10.5" fill="url(#cg0)" stroke="#9e5e0b" stroke-width="1.3"/><circle cx="12" cy="12" r="7.4" fill="none" stroke="#fff3c4" stroke-width="1.1" stroke-opacity=".75"/><path d="M9 8.2c1.2-1.1 3.1-1.4 4.7-.8" fill="none" stroke="#fff9df" stroke-width="1.4" stroke-linecap="round"/>',
       palette: '<path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a2 2 0 0 1-2-2 2 2 0 0 1 2-2h5a4 4 0 0 0 4-4 5 5 0 0 0-9-5z"/><circle cx="7.5" cy="10.5" r="1" fill="currentColor" stroke="none"/><circle cx="10.5" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="14.5" r="1" fill="currentColor" stroke="none"/>',
       gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+      crown: '<path d="M3 18h18l-2-11-5 5-2-6-2 6-5-5-2 11z"/>',
+      shield: '<path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/>',
+      flame: '<path d="M12 2c.5 3.5-2.5 5.5-2.5 8.5a4.5 4.5 0 0 0 9 0c0-3-2-5.5-4-8.5-.5 2-2 3-2.5 0z"/><path d="M12 22a7 7 0 0 1-7-7c0-3.5 2.5-6.5 4.5-8.5"/>',
+      key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8"/><path d="M16 7l3 3"/><path d="M13.5 9.5l2 2"/>',
       lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
       check: '<polyline points="4 12.5 9.5 18 20 6"/>',
       star: '<polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2" fill="currentColor" stroke="none"/>',
       play: '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/>',
+      plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
       bulb: '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',
       back: '<polyline points="15 18 9 12 15 6"/>',
-      chevronDown: '<polyline points="6 9 12 15 18 9"/>',
-      chevronRight: '<polyline points="9 18 15 12 9 6"/>',
+      chevLeft: '<polyline points="15 18 9 12 15 6"/>',
+      chevRight: '<polyline points="9 18 15 12 9 6"/>',
+      chevron: '<polyline points="6 9 12 15 18 9"/>',
       backspace: '<path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/>',
-      sparkle: '<path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/><path d="M5 15l.7 1.8L7.5 17.5l-1.8.7L5 20l-.7-1.8-1.8-.7 1.8-.7L5 15z"/>',
+      sparkle: '<path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/>',
       word: '<rect x="2" y="8" width="6" height="8" rx="1.5"/><rect x="9" y="8" width="6" height="8" rx="1.5"/><rect x="16" y="8" width="6" height="8" rx="1.5"/>',
       letter: '<rect x="5" y="4" width="14" height="16" rx="2.5"/><path d="M9 15l3-7 3 7"/><path d="M10.2 12.5h3.6"/>',
       trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/>',
       wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
       close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
-      // 21 Theme icons
+      // 21 Thematic Icons
       food: '<path d="M7 3v7a3 3 0 0 0 6 0V3"/><path d="M10 3v18"/><path d="M17 3v18"/><path d="M17 3a3 3 0 0 1 3 3v5h-3"/>',
       nature: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
       space: '<circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10" ry="3.8" transform="rotate(-24 12 12)"/>',
-      cinema: '<rect x="3" y="5" width="18" height="14" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="5" x2="6" y2="10"/><line x1="14" y1="5" x2="12" y2="10"/><line x1="20" y1="5" x2="18" y2="10"/>',
+      cinema: '<rect x="3" y="5" width="18" height="14" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="5" x2="6" y2="10"/><line x1="14" y1="5" x2="12" y2="10"/>',
       globe: '<circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/>',
       sport: '<circle cx="12" cy="12" r="9"/><polygon points="12 8 15.5 10.5 14.2 14.8 9.8 14.8 8.5 10.5"/>',
       music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
-      city: '<rect x="4" y="8" width="7" height="13"/><rect x="13" y="4" width="7" height="17"/><line x1="7.5" y1="12" x2="7.5" y2="12.01"/><line x1="7.5" y1="16" x2="7.5" y2="16.01"/><line x1="16.5" y1="8" x2="16.5" y2="8.01"/><line x1="16.5" y1="12" x2="16.5" y2="12.01"/><line x1="16.5" y1="16" x2="16.5" y2="16.01"/>',
+      city: '<rect x="4" y="8" width="7" height="13"/><rect x="13" y="4" width="7" height="17"/>',
       home: '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9.5 20v-6h5v6"/>',
-      tech: '<circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
-      history: '<path d="M3 21h18"/><path d="M4 10h16"/><path d="M12 3l9 7H3l9-7z"/><path d="M6 10v11M10 10v11M14 10v11M18 10v11"/>',
-      science: '<path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/>',
+      tech: '<circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3"/>',
+      history: '<path d="M3 21h18"/><path d="M4 10h16"/><path d="M12 3l9 7H3l9-7z"/><path d="M6 10v11M12 10v11M18 10v11"/>',
+      science: '<path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/>',
       paw: '<circle cx="7" cy="9" r="1.8"/><circle cx="12" cy="7" r="1.8"/><circle cx="17" cy="9" r="1.8"/><path d="M12 12c-3 0-5 2-5 4.5 0 1.5 1.2 2.5 2.8 2.5h4.4c1.6 0 2.8-1 2.8-2.5 0-2.5-2-4.5-5-4.5z"/>',
       art: '<path d="M18.5 3.5a2.1 2.1 0 0 1 3 3L11 17l-4 1 1-4 10.5-10.5z"/><path d="M4 20h16"/>',
       myth: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
-      work: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
+      craft: '<path d="M14 5l5 5-9 9H5v-5l9-9z"/><path d="M3 21h18"/>',
       compass: '<circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/>',
       book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
       idea: '<path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.5.4.8 1.1.8 2.1h5.4c0-1 .3-1.7.8-2.1A6 6 0 0 0 12 3z"/>',
-      magic: '<path d="M15 4l5 5L8 21l-5-5L15 4z"/><path d="M13 6l5 5"/><path d="M4 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2z"/>',
-      olympus: '<path d="M3 19l5-10 4 6 4-8 5 12H3z"/><path d="M8 9l2 2 2-2"/>'
+      ocean: '<path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/>',
+      final: '<path d="M3 19l5-10 4 6 4-8 5 12H3z"/>'
     };
 
     function svgIcon(name, size, cls) {
       var s = size || 16;
       var p = SVG_PATHS[name] || SVG_PATHS.star;
-      var isFillOnly = (name === 'coin' || name === 'star' || name === 'play');
+      var fillOnly = (name === 'coin' || name === 'star' || name === 'play');
       return '<svg class="ico-svg' + (cls ? ' ' + cls : '') + '" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" ' +
-        (isFillOnly ? '' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"') +
+        (fillOnly ? '' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"') +
         ' aria-hidden="true">' + p + '</svg>';
     }
 
     /* =========================================================================
-       2. SCALABLE STAGE ARCHITECTURE (6 STAGES = 105 LEVELS, +5 PER STAGE)
+       2. ECONOMY CONFIG, 6 SCALABLE STAGES (105 LEVELS), SHOP & WAGER
        ========================================================================= */
     var S_KEY = 'crossly_v1_state';
     var LEG_KEY = 'crossly_state';
@@ -774,79 +935,104 @@
     var ADMIN_IDS = [1898038424];
     var DAY_MS = 86400000;
     var STREAK_MS = 172800000;
-    var DAILY_REW = [15, 20, 25, 35, 50];
-    var H_COST = { letter: 15, random3: 35, word: 50 };
+    var DAILY_REW = [10, 15, 20, 25, 30, 40, 75];
+    var SHIELD_COST = 75;
+    var SHIELD_MAX = 2;
+    var H_COST = { letter: 25, random3: 60, word: 90 };
 
-    // Declarative stages: append Stage 7 (count: 35) in future updates and ranges auto-calculate
     var STAGES = [
-      { id: 0, name: 'Этап 1 · Искра',    count: 5,  size: 5,  rew: 10 },
-      { id: 1, name: 'Этап 2 · Ритм',     count: 10, size: 6,  rew: 15 },
-      { id: 2, name: 'Этап 3 · Горизонт', count: 15, size: 7,  rew: 20 },
-      { id: 3, name: 'Этап 4 · Лабиринт', count: 20, size: 8,  rew: 25 },
-      { id: 4, name: 'Этап 5 · Вершина',  count: 25, size: 9,  rew: 30 },
-      { id: 5, name: 'Этап 6 · Олимп',    count: 30, size: 10, rew: 40 }
+      { id: 0, name: 'Искра',    count: 5,  size: 5,  rew: 5,  clean: 3, keyCost: 0 },
+      { id: 1, name: 'Ритм',     count: 10, size: 6,  rew: 8,  clean: 4, keyCost: 150 },
+      { id: 2, name: 'Горизонт', count: 15, size: 7,  rew: 10, clean: 4, keyCost: 250 },
+      { id: 3, name: 'Лабиринт', count: 20, size: 8,  rew: 12, clean: 5, keyCost: 350 },
+      { id: 4, name: 'Вершина',  count: 25, size: 9,  rew: 15, clean: 5, keyCost: 450 },
+      { id: 5, name: 'Олимп',    count: 30, size: 10, rew: 20, clean: 5, keyCost: 550 }
     ];
 
     var TOTAL = 0;
-    (function computeStageRanges() {
-      var cursor = 1;
+    (function computeStages() {
+      var cur = 1;
       for (var i = 0; i < STAGES.length; i++) {
-        STAGES[i].s = cursor;
-        STAGES[i].e = cursor + STAGES[i].count - 1;
-        cursor = STAGES[i].e + 1;
+        STAGES[i].s = cur;
+        STAGES[i].e = cur + STAGES[i].count - 1;
+        cur = STAGES[i].e + 1;
       }
-      TOTAL = cursor - 1; // 105
+      TOTAL = cur - 1; // 105
     })();
 
     var PALETTES = [
       { id: 'dark',     n: 'Графит',      d: 'Матовая тёмная',   p: 0,   sw: ['#141619','#22262e','#e0a152'] },
       { id: 'light',    n: 'Бумага',      d: 'Тёплая светлая',   p: 0,   sw: ['#f4f0e6','#ffffff','#c77d2e'] },
-      { id: 'emerald',  n: 'Изумруд',     d: 'Глубокий хвойный', p: 100, sw: ['#0d1714','#182b25','#49c993'] },
-      { id: 'midnight', n: 'Полуночный',  d: 'Ночной синий',     p: 120, sw: ['#0d1321','#1a263f','#63a4ff'] },
-      { id: 'amethyst', n: 'Аметист',     d: 'Сливовый тёмный',  p: 150, sw: ['#16111c','#281e35','#c782f2'] },
-      { id: 'obsidian', n: 'Обсидиан',    d: 'Угольно-чёрная',   p: 200, sw: ['#09090b','#18181d','#ef6c4d'] },
-      { id: 'gold',     n: 'Золотой век', d: 'Бронза и золото',  p: 250, sw: ['#17120c','#292015','#f2c14e'] }
+      { id: 'emerald',  n: 'Изумруд',     d: 'Глубокий хвойный', p: 150, sw: ['#0d1714','#182b25','#49c993'] },
+      { id: 'midnight', n: 'Полуночный',  d: 'Ночной синий',     p: 220, sw: ['#0d1321','#1a263f','#63a4ff'] },
+      { id: 'amethyst', n: 'Аметист',     d: 'Сливовый тёмный',  p: 300, sw: ['#16111c','#281e35','#c782f2'] },
+      { id: 'obsidian', n: 'Обсидиан',    d: 'Угольно-чёрная',   p: 450, sw: ['#09090b','#18181d','#ef6c4d'] },
+      { id: 'gold',     n: 'Золотой век', d: 'Бронза и золото',  p: 600, sw: ['#17120c','#292015','#f2c14e'] }
     ];
 
-    function normW(s) { return String(s || '').toUpperCase().replace(/Ё/g, 'Е').replace(/[^А-Я]/g, ''); }
+    var TILES = [
+      { id: 'classic',  n: 'Классика', d: 'Чёткие грани',          p: 0,   css: 'border-radius:7px' },
+      { id: 'soft',     n: 'Мягкие',   d: 'Округлый мягкий объём', p: 120, css: 'border-radius:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.15)' },
+      { id: 'glass',    n: 'Стекло',   d: 'Стеклянный блик',       p: 250, css: 'border-radius:9px;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28)' },
+      { id: 'scrabble', n: 'Фишки',    d: 'Объёмная 3D-фишка',     p: 400, css: 'border-radius:6px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.45)' },
+      { id: 'neon',     n: 'Неон',     d: 'Светящийся контур',     p: 550, css: 'border-radius:6px;background:rgba(0,0,0,.4);border-color:var(--accent);box-shadow:0 0 8px var(--accent-soft)' }
+    ];
+
+    var FONTS = [
+      { id: 'sans',  n: 'Стандарт', d: 'Современный гротеск', p: 0,   ff: 'inherit' },
+      { id: 'serif', n: 'Газетный', d: 'Классика с засечками', p: 150, ff: 'Georgia,serif' },
+      { id: 'mono',  n: 'Машинка',  d: 'Печатный моноширинный', p: 250, ff: 'Consolas,monospace' },
+      { id: 'round', n: 'Округлый', d: 'Мягкий крупный шрифт', p: 350, ff: '"Trebuchet MS",ui-rounded,sans-serif' }
+    ];
+
+    var WAGERS = [
+      { size: 6, stake: 25, prize: 50,  label: 'Разминка 6×6' },
+      { size: 7, stake: 40, prize: 80,  label: 'Стандарт 7×7' },
+      { size: 8, stake: 60, prize: 120, label: 'Сложный 8×8' },
+      { size: 9, stake: 80, prize: 160, label: 'Мастер 9×9' }
+    ];
+
+    function normW(s) {
+      return String(s || '').toUpperCase().replace(/Ё/g, 'Е').replace(/[^А-Я]/g, '');
+    }
     function stageOf(lvl) {
       for (var i = 0; i < STAGES.length; i++) if (lvl >= STAGES[i].s && lvl <= STAGES[i].e) return STAGES[i];
       return STAGES[STAGES.length - 1];
     }
     function rankOf(n) {
-      if (n >= 75) return 'Легенда слов';
+      if (n >= 75) return 'Легенда';
       if (n >= 50) return 'Гроссмейстер';
-      if (n >= 30) return 'Мастер слов';
+      if (n >= 30) return 'Мастер';
       if (n >= 15) return 'Эрудит';
       if (n >= 5)  return 'Знаток';
       return 'Новичок';
     }
 
     /* =========================================================================
-       3. COMPACT 3-TIER DICTIONARY & 21 CONCISE THEMES
+       3. STRICTLY VALIDATED 3-TIER DICTIONARY & 21 THEMATIC POOLS
        ========================================================================= */
     var THEMES = {
-      5:   { name:'Еда',     ico:'food',    raw:'СЫР:Молочный продукт для бутерброда|СУП:Первое горячее жидкое блюдо|МЕД:Сладкий продукт пчеловодства|СОК:Напиток из свежих фруктов|ТОРТ:Праздничный многослойный десерт|КАША:Сваренная крупа на завтрак|БОРЩ:Свекольный суп с капустой|ПЛОВ:Восточное блюдо из риса и мяса|КОФЕ:Ароматный бодрящий напиток|САЛАТ:Блюдо из нарезанных овощей|ПИЦЦА:Итальянская лепешка с сыром' },
-      10:  { name:'Природа', ico:'nature',  raw:'ЛЕС:Густой массив высоких деревьев|ЛУГ:Поле с травой и цветами|ГРОМ:Раскатистый звук после молнии|РЕКА:Поток пресной воды в русле|ОЗЕРО:Замкнутый природный водоем|ТАЙГА:Северный хвойный лес|ГРОЗА:Непогода с дождем и молнией|ДОЖДЬ:Капли воды с облаков|ЛИВЕНЬ:Сильный проливной дождь|ВУЛКАН:Огнедышащая гора с кратером|ОБЛАКО:Скопление пара в небе|РАДУГА:Семицветная дуга после дождя' },
-      15:  { name:'Космос',  ico:'space',   raw:'ЛУНА:Естественный спутник Земли|МАРС:Красная планета Солнечной системы|НЕБО:Воздушный свод над головой|ОРБИТА:Путь планеты вокруг звезды|КОМЕТА:Небесное тело с ярким хвостом|КРАТЕР:Воронка от падения метеорита|ЗВЕЗДА:Пылающий шар света во Вселенной|РАКЕТА:Аппарат для полета на орбиту|СОЛНЦЕ:Центральная звезда нашей системы|КОСМОС:Пространство за пределами Земли|ВЕНЕРА:Самая горячая планета системы|САТУРН:Газовый гигант с кольцами' },
-      20:  { name:'Кино',    ico:'cinema',  raw:'КАДР:Отдельный снимок кинопленки|РОЛЬ:Образ персонажа в исполнении артиста|ФИЛЬМ:Полнометражное кинопроизведение|ЭКРАН:Полотно для показа картины в зале|ОСКАР:Золотая американская кинопремия|АКТЕР:Артист кино и театра|КАМЕРА:Аппарат оператора для съемки|СЮЖЕТ:Основа событийной линии истории|ТИТРЫ:Список создателей в конце ленты|СЦЕНА:Эпизод действия в кинокартине|СЕРИАЛ:Многосерийная телеистория|ЗРИТЕЛЬ:Гость кинозала перед экраном' },
-      25:  { name:'Страны',  ico:'globe',   raw:'МЫС:Участок суши, вдающийся в море|МОРЕ:Часть океана у берегов материка|ОКЕАН:Крупнейший соленый водный бассейн|ОСТРОВ:Земля, окруженная водой|СТЕПЬ:Просторная безлесная равнина|ДОЛИНА:Понижение рельефа между горами|ПУСТЫНЯ:Засушливая область с песками|ЭКВАТОР:Линия середины земного шара|МАТЕРИК:Огромный участок суши на планете|РАВНИНА:Ровная земная поверхность без гор|ПРОЛИВ:Узкая водная полоса между сушей|ПОЛЮС:Крайняя северная или южная точка' },
-      30:  { name:'Спорт',   ico:'sport',   raw:'ГОЛ:Забитый мяч или шайба в ворота|МЯЧ:Упругий шар для командных игр|БЕГ:Скоростное передвижение на ногах|МАТЧ:Официальная встреча двух команд|БОКС:Кулачный поединок на ринге|СТАРТ:Начальная линия забега|ФИНИШ:Конечная черта дистанции|РЕКОРД:Высшее достижение в дисциплине|ТРЕНЕР:Наставник команды или атлета|ВОРОТА:Каркас с сеткой на краю поля|ТУРНИР:Серия соревнований за кубок|СТАДИОН:Большая спортивная арена' },
-      35:  { name:'Музыка',  ico:'music',   raw:'ХОР:Коллектив певцов, поющих вместе|НОТА:Графический знак высоты звука|ЗВУК:Колебания воздуха, слышимые ухом|РИТМ:Чередование сильных и слабых долей|БАЯН:Кнопочный язычковый инструмент|ПЕСНЯ:Вокальное произведение со словами|ГОЛОС:Природный инструмент вокалиста|АККОРД:Созвучие нескольких тонов сразу|ГИТАРА:Струнный щипковый инструмент|ФЛЕЙТА:Духовой музыкальный инструмент|СКРИПКА:Смычковый инструмент высокого тембра|КОНЦЕРТ:Публичное выступление музыкантов' },
-      40:  { name:'Город',   ico:'city',    raw:'ПАРК:Озелененная зона отдыха горожан|МОСТ:Переправа через реку или овраг|СКВЕР:Уютный небольшой городской сад|МЕТРО:Подземная железная дорога|УЛИЦА:Проезд с домами и тротуарами|ВОКЗАЛ:Здание станции для поездов|ЗДАНИЕ:Капитальная архитектурная постройка|ФОНАРЬ:Уличный столб с освещением|ТРАМВАЙ:Городской вагон на рельсах|ПЛОЩАДЬ:Открытое центральное место города|ПРОСПЕКТ:Широкая городская магистраль|ПЕРЕУЛОК:Короткий проход между улицами' },
-      45:  { name:'Дом',     ico:'home',    raw:'СТОЛ:Мебель для еды и работы|СТУЛ:Мебель для сидения со спинкой|ОКНО:Застекленный проем в стене|ДВЕРЬ:Подвижная створка на входе|ДИВАН:Мягкая мебель в гостиной|ШКАФ:Корпусная мебель для вещей|КОВЕР:Тканое покрытие на полу|ЛАМПА:Бытовой электрический светильник|КУХНЯ:Помещение для готовки еды|БАЛКОН:Открытая площадка на фасаде|КРОВАТЬ:Мебель с матрасом для сна|ЗЕРКАЛО:Стекло с отражающим слоем|КОМНАТА:Отдельное жилое пространство|ПОТОЛОК:Верхнее перекрытие помещения' },
-      50:  { name:'Техника', ico:'tech',    raw:'ЧИП:Крошечная кремниевая микросхема|ПУЛЬТ:Прибор дистанционного управления|РОБОТ:Автоматическая умная машина|МОДЕМ:Устройство связи с интернетом|МОТОР:Двигатель, вращающий механизм|ПЛАТА:Основа с дорожками микросхемы|КАБЕЛЬ:Изолированный провод для тока|ДАТЧИК:Сенсор параметров среды|СЕРВЕР:Мощный компьютер хранения данных|ПРИНТЕР:Аппарат печати текста на бумаге|МОНИТОР:Дисплей настольного компьютера|БАТАРЕЯ:Источник автономного питания|НОУТБУК:Складной переносной компьютер|ДИНАМИК:Излучатель звука в колонке' },
-      55:  { name:'История', ico:'history', raw:'ЭПОХА:Крупный период в развитии мира|ФАРАОН:Правитель Древнего Египта|ИМПЕРИЯ:Могущественная держава|ЛЕТОПИСЬ:Древняя запись событий по годам|ДИНАСТИЯ:Ряд правителей одного рода|СЕНАТОР:Член высшего совета в Древнем Риме|ЛЕГИОНЕР:Воин древнеримской армии|ПАПИРУС:Древний материал для письма|ГЛАДИАТОР:Боец античной арены|РЕФОРМА:Крупное государственное преобразование' },
-      60:  { name:'Наука',   ico:'science', raw:'АТОМ:Мельчайшая частица элемента|ФОТОН:Элементарная частица света|ФОРМУЛА:Символьная запись закона|ГИПОТЕЗА:Научное предположение|ТЕОРЕМА:Утверждение, требующее доказательства|МОЛЕКУЛА:Группа связанных атомов|МИКРОСКОП:Прибор для изучения микромира|ЭЛЕКТРОН:Отрицательно заряженная частица|ГЕНЕТИКА:Наука о наследственности|БИОСФЕРА:Оболочка жизни нашей планеты' },
-      65:  { name:'Фауна',   ico:'paw',     raw:'ПАНТЕРА:Грациозная черная хищница|ЯГУАР:Крупная пятнистая кошка Америки|ЛЕОПАРД:Ловкий пятнистый хищник саванны|ХАМЕЛЕОН:Ящерица, меняющая окраску|АЛЬБАТРОС:Океанская птица с огромным размахом|ФЛАМИНГО:Розовая длинноногая птица|ДИКОБРАЗ:Грызун с длинными иглами|УТКОНОС:Австралийское яйцекладущее животное|ШИНШИЛЛА:Пушистый горный грызун|КОАЛА:Сумчатый житель эвкалиптов' },
-      70:  { name:'Арт',     ico:'art',     raw:'ЭТЮДНИК:Ящик художника для пленэра|АКВАРЕЛЬ:Прозрачная краска на водной основе|НАТЮРМОРТ:Картина с цветами и плодами|МОЛЬБЕРТ:Подставка для холста живописца|БАРЕЛЬЕФ:Выпуклое изображение на плоскости|КОЛОРИТ:Система цветовых сочетаний полотна|ШЕДЕВР:Выдающееся творение мастера|ИМПРЕССИЯ:Яркое художественное впечатление|ЭСТАМП:Оттиск гравюры на бумаге|СИЛУЭТ:Однотонное очертание фигуры' },
-      75:  { name:'Мифы',    ico:'myth',    raw:'ПЕГАС:Крылатый конь древнегреческих мифов|КЕНТАВР:Существо с торсом человека и телом коня|МИНОТАВР:Чудовище критского лабиринта|ПОСЕЙДОН:Античный владыка морей|АФРОДИТА:Богиня любви и красоты|ПРОМЕТЕЙ:Титан, подаривший людям огонь|ВАЛЬКИРИЯ:Воинственная дева скандинавских мифов|ФЕНИКС:Мифическая птица возрождения|ГРИФОН:Крылатый страж с головой орла|ОЛИМП:Священная гора античных богов' },
-      80:  { name:'Труд',    ico:'work',    raw:'АРХИТЕКТОР:Создатель проектов зданий|ДИПЛОМАТ:Представитель страны за рубежом|АДВОКАТ:Защитник прав в суде|НОТАРИУС:Юрист, заверяющий документы|ФАРМАЦЕВТ:Специалист по лекарствам|ДИЗАЙНЕР:Создатель эстетики вещей|ЖУРНАЛИСТ:Автор репортажей и статей|ШТУРМАН:Специалист по прокладке курса|АГРОНОМ:Специалист по сельскому хозяйству|ГЕОЛОГ:Исследователь недр земли' },
-      85:  { name:'Вояж',    ico:'compass', raw:'ЭКСПЕДИЦИЯ:Научный поход в дальние края|НАВИГАТОР:Прибор для поиска маршрута|КРУИЗ:Морское туристическое плавание|ПЕРЕЛЕТ:Воздушный путь между странами|ПАСПОРТ:Главный документ путешественника|САФАРИ:Поездка по дикой саванне|КЕМПИНГ:Лагерь для автотуристов|ЭКСКУРСИЯ:Познавательная прогулка с гидом|ПЕРЕПРАВА:Место перехода через реку|ПРИВАЛ:Остановка туристов для отдыха' },
-      90:  { name:'Книги',   ico:'book',    raw:'МЕТАФОРА:Скрытое поэтическое сравнение|ЭПИЛОГ:Заключительная часть произведения|ПРОЛОГ:Вступительная сцена книги|АЛЛЕГОРИЯ:Иносказательное выражение идеи|БИОГРАФИЯ:Жизнеописание известной личности|АНТОЛОГИЯ:Сборник избранных произведений|СОНЕТ:Стихотворение из четырнадцати строк|ЭПИГРАФ:Цитата перед началом главы|АФОРИЗМ:Краткая мудрая крылатая мысль|БАЛЛАДА:Лиро-эпическая поэма о герое' },
-      95:  { name:'Идеи',    ico:'idea',    raw:'ТЕЛЕГРАФ:Аппарат передачи сигналов по проводам|ТРАНЗИСТОР:Полупроводниковый усилитель тока|ФОНОГРАФ:Первый прибор записи звука|ПАРАШЮТ:Купол для безопасного спуска|АКВАЛАНГ:Аппарат для дыхания под водой|ДИРИЖАБЛЬ:Управляемый воздушный шар|КОМПЬЮТЕР:Электронная вычислительная машина|ТЕЛЕВИЗОР:Приемник изображения на расстоянии|БАТИСКАФ:Глубоководный аппарат исследователей|ЛОКОМОТИВ:Тяговая машина во главе поезда' },
-      100: { name:'Магия',   ico:'magic',   raw:'АМУЛЕТ:Предмет, приносящий удачу|ТАЛИСМАН:Оберег от бед и невзгод|ЧАРОДЕЙ:Сказочный мастер волшебства|ЭЛИКСИР:Чудодейственный напиток алхимика|АЛХИМИК:Древний искатель философского камня|ЗАКЛЯТИЕ:Волшебная словесная формула|ЗЕЛЬЕ:Сказочный отвар из редких трав|ПОРТАЛ:Магический проход между мирами|КРИСТАЛЛ:Светящийся камень с гранями|ПРОРОЧЕСТВО:Предсказание будущих событий' },
-      105: { name:'Олимп',   ico:'olympus', raw:'ТРИУМФ:Блестящая громкая победа|ЭРУДИЦИЯ:Глубокие разносторонние знания|ИНТЕЛЛЕКТ:Сила человеческого разума|АПОГЕЙ:Высшая точка расцвета|ЛАУРЕАТ:Обладатель почетной премии|ЧЕМПИОН:Победитель главного первенства|МАЭСТРО:Признанный виртуоз своего дела|ВИКТОРИЯ:Торжество в решающем состязании|ФЕНОМЕН:Исключительное редкое явление|ПЬЕДЕСТАЛ:Возвышение для награждения призеров' }
+      5:   { name:'Еда',       ico:'food',    raw:'СЫР:Молочный продукт для бутерброда|СУП:Первое горячее жидкое блюдо|МЕД:Сладкий продукт пчеловодства|СОК:Напиток из свежих фруктов|ТОРТ:Праздничный многослойный десерт|КАША:Сваренная крупа на завтрак|БОРЩ:Свекольный суп с капустой|ПЛОВ:Восточное блюдо из риса и мяса|КОФЕ:Ароматный бодрящий напиток|САЛАТ:Блюдо из нарезанных овощей|ПИЦЦА:Итальянская лепешка с сыром' },
+      10:  { name:'Природа',   ico:'nature',  raw:'ЛЕС:Густой массив высоких деревьев|ЛУГ:Поле с травой и цветами|ГРОМ:Раскатистый звук после молнии|РЕКА:Поток пресной воды в русле|ОЗЕРО:Замкнутый природный водоем|ТАЙГА:Северный хвойный лес|ГРОЗА:Непогода с дождем и молнией|ДОЖДЬ:Капли воды с облаков|ЛИВЕНЬ:Сильный проливной дождь|ВУЛКАН:Огнедышащая гора с кратером|ОБЛАКО:Скопление пара в небе|РАДУГА:Семицветная дуга после дождя' },
+      15:  { name:'Космос',    ico:'space',   raw:'ЛУНА:Естественный спутник Земли|МАРС:Красная планета Солнечной системы|НЕБО:Воздушный свод над головой|ОРБИТА:Путь планеты вокруг звезды|КОМЕТА:Небесное тело с ярким хвостом|КРАТЕР:Воронка от падения метеорита|ЗВЕЗДА:Пылающий шар света во Вселенной|РАКЕТА:Аппарат для полета на орбиту|СОЛНЦЕ:Центральная звезда нашей системы|КОСМОС:Пространство за пределами Земли|ВЕНЕРА:Самая горячая планета системы|САТУРН:Газовый гигант с кольцами' },
+      20:  { name:'Кино',      ico:'cinema',  raw:'КАДР:Отдельное изображение кинопленки|РОЛЬ:Образ персонажа в исполнении артиста|ФИЛЬМ:Полнометражное кинопроизведение|ЭКРАН:Полотно для показа картины в зале|ОСКАР:Золотая американская кинопремия|АКТЕР:Артист кино и театра|КАМЕРА:Аппарат оператора для съемки|СЮЖЕТ:Основа событийной линии истории|ТИТРЫ:Список создателей в конце ленты|СЦЕНА:Эпизод действия в кинокартине|СЕРИАЛ:Многосерийная телеистория|ЗРИТЕЛЬ:Гость кинозала перед экраном' },
+      25:  { name:'География', ico:'globe',   raw:'МЫС:Участок суши, вдающийся в море|МОРЕ:Часть океана у берегов материка|ОКЕАН:Крупнейший соленый водный бассейн|ОСТРОВ:Земля, окруженная водой|СТЕПЬ:Просторная безлесная равнина|ДОЛИНА:Понижение рельефа между горами|ПУСТЫНЯ:Засушливая область с песками|ЭКВАТОР:Линия середины земного шара|МАТЕРИК:Огромный участок суши на планете|РАВНИНА:Ровная земная поверхность без гор|ПРОЛИВ:Узкая водная полоса между сушей|ПОЛЮС:Крайняя северная или южная точка' },
+      30:  { name:'Спорт',     ico:'sport',   raw:'ГОЛ:Забитый мяч или шайба в ворота|МЯЧ:Упругий шар для командных игр|БЕГ:Скоростное передвижение на ногах|МАТЧ:Официальная встреча двух команд|БОКС:Кулачный поединок на ринге|СТАРТ:Начальная линия забега|ФИНИШ:Конечная черта дистанции|РЕКОРД:Высшее достижение в дисциплине|ТРЕНЕР:Наставник команды или атлета|ВОРОТА:Каркас с сеткой на краю поля|ТУРНИР:Серия соревнований за кубок|СТАДИОН:Большая спортивная арена' },
+      35:  { name:'Музыка',    ico:'music',   raw:'ХОР:Коллектив певцов, поющих вместе|НОТА:Графический знак высоты звука|ЗВУК:Колебания воздуха, слышимые ухом|РИТМ:Чередование сильных и слабых долей|БАЯН:Кнопочный язычковый инструмент|ПЕСНЯ:Вокальное произведение со словами|ГОЛОС:Природный инструмент вокалиста|АККОРД:Созвучие нескольких тонов сразу|ГИТАРА:Струнный щипковый инструмент|ФЛЕЙТА:Духовой музыкальный инструмент|СКРИПКА:Смычковый инструмент высокого тембра|КОНЦЕРТ:Публичное выступление музыкантов' },
+      40:  { name:'Город',     ico:'city',    raw:'ПАРК:Озелененная зона отдыха горожан|МОСТ:Переправа через реку или овраг|СКВЕР:Уютный небольшой городской сад|МЕТРО:Подземная железная дорога|УЛИЦА:Проезд с домами и тротуарами|ВОКЗАЛ:Здание станции для поездов|ЗДАНИЕ:Капитальная архитектурная постройка|ФОНАРЬ:Уличный столб с освещением|ТРАМВАЙ:Городской вагон на рельсах|ПЛОЩАДЬ:Открытое центральное место города|ПРОСПЕКТ:Широкая городская магистраль|ПЕРЕУЛОК:Короткий проход между улицами' },
+      45:  { name:'Дом',       ico:'home',    raw:'СТОЛ:Мебель для еды и работы|СТУЛ:Мебель для сидения со спинкой|ОКНО:Застекленный проем в стене|ДВЕРЬ:Подвижная створка на входе|ДИВАН:Мягкая мебель в гостиной|ШКАФ:Корпусная мебель для вещей|КОВЕР:Тканое покрытие на полу|ЛАМПА:Бытовой электрический светильник|КУХНЯ:Помещение для готовки еды|БАЛКОН:Открытая площадка на фасаде|КРОВАТЬ:Мебель с матрасом для сна|ЗЕРКАЛО:Стекло с отражающим слоем|КОМНАТА:Отдельное жилое пространство|ПОТОЛОК:Верхнее перекрытие помещения' },
+      50:  { name:'Техника',   ico:'tech',    raw:'ЧИП:Крошечная кремниевая микросхема|ПУЛЬТ:Прибор дистанционного управления|РОБОТ:Автоматическая умная машина|МОДЕМ:Устройство связи с интернетом|МОТОР:Двигатель, вращающий механизм|ПЛАТА:Основа с дорожками микросхемы|КАБЕЛЬ:Изолированный провод для тока|ДАТЧИК:Сенсор параметров среды|СЕРВЕР:Мощный компьютер хранения данных|ПРИНТЕР:Аппарат печати текста на бумаге|МОНИТОР:Дисплей настольного компьютера|БАТАРЕЯ:Источник автономного питания|НОУТБУК:Складной переносной компьютер|ДИНАМИК:Излучатель звука в колонке' },
+      55:  { name:'История',   ico:'history', raw:'ЭПОХА:Крупный период в развитии мира|ФАРАОН:Правитель Древнего Египта|ИМПЕРИЯ:Могущественная держава|ЛЕТОПИСЬ:Древняя запись событий по годам|ДИНАСТИЯ:Ряд правителей одного рода|СЕНАТОР:Член высшего совета в Древнем Риме|ЛЕГИОНЕР:Воин древнеримской армии|ПАПИРУС:Древний материал для письма|ГЛАДИАТОР:Боец античной арены|РЕФОРМА:Крупное государственное преобразование' },
+      60:  { name:'Наука',     ico:'science', raw:'АТОМ:Мельчайшая частица элемента|ФОТОН:Элементарная частица света|ФОРМУЛА:Символьная запись закона|ГИПОТЕЗА:Научное предположение|ТЕОРЕМА:Утверждение, требующее доказательства|МОЛЕКУЛА:Группа связанных атомов|МИКРОСКОП:Прибор для изучения микромира|ЭЛЕКТРОН:Отрицательно заряженная частица|ГЕНЕТИКА:Наука о наследственности|БИОСФЕРА:Оболочка жизни нашей планеты' },
+      65:  { name:'Фауна',     ico:'paw',     raw:'ПАНТЕРА:Грациозная черная хищница|ЯГУАР:Крупная пятнистая кошка Америки|ЛЕОПАРД:Ловкий пятнистый хищник саванны|ХАМЕЛЕОН:Ящерица, меняющая окраску|АЛЬБАТРОС:Океанская птица с огромным размахом|ФЛАМИНГО:Розовая длинноногая птица|ДИКОБРАЗ:Грызун с длинными иглами|УТКОНОС:Австралийское яйцекладущее животное|ШИНШИЛЛА:Пушистый горный грызун|КОАЛА:Сумчатый житель эвкалиптов' },
+      70:  { name:'Искусство', ico:'art',     raw:'ЭТЮДНИК:Ящик художника для пленэра|АКВАРЕЛЬ:Прозрачная краска на водной основе|НАТЮРМОРТ:Картина с цветами и плодами|МОЛЬБЕРТ:Подставка для холста живописца|БАРЕЛЬЕФ:Выпуклое изображение на плоскости|КОЛОРИТ:Система цветовых сочетаний полотна|ШЕДЕВР:Выдающееся творение мастера|ИМПРЕССИЯ:Яркое художественное впечатление|ЭСТАМП:Оттиск гравюры на бумаге|СИЛУЭТ:Однотонное очертание фигуры' },
+      75:  { name:'Мифы',      ico:'myth',    raw:'ПЕГАС:Крылатый конь древнегреческих мифов|КЕНТАВР:Существо с торсом человека и телом коня|МИНОТАВР:Чудовище критского лабиринта|ПОСЕЙДОН:Античный владыка морей|АФРОДИТА:Богиня любви и красоты|ПРОМЕТЕЙ:Титан, подаривший людям огонь|ВАЛЬКИРИЯ:Воинственная дева скандинавских мифов|ФЕНИКС:Мифическая птица возрождения|ГРИФОН:Крылатый страж с головой орла|ОЛИМП:Священная гора античных богов' },
+      80:  { name:'Ремесло',   ico:'craft',   raw:'ГОНЧАР:Мастер лепки сосудов из глины|ЮВЕЛИР:Мастер украшений из драгоценных камней|ТКАЧ:Мастер создания полотна на станке|САПОЖНИК:Мастер пошива и ремонта обуви|ПЛОТНИК:Мастер грубой обработки древесины|ЧАСОВЩИК:Специалист по ремонту механизмов времени|БОНДАРЬ:Мастер изготовления деревянных бочек|КУЗНИЦА:Мастерская с горном и наковальней|ЧЕКАНКА:Рельефная обработка листового металла|РЕЗЬБА:Художественное вырезание узоров|ВЫШИВКА:Узор, выполненный нитями по ткани' },
+      85:  { name:'Поездки',   ico:'compass', raw:'ЭКСПЕДИЦИЯ:Научный поход в дальние края|НАВИГАТОР:Прибор для поиска маршрута|КРУИЗ:Морское туристическое плавание|ПЕРЕЛЕТ:Воздушный путь между странами|ПАСПОРТ:Главный документ путешественника|САФАРИ:Поездка по дикой саванне|КЕМПИНГ:Лагерь для автотуристов|ЭКСКУРСИЯ:Познавательная прогулка с гидом|ПЕРЕПРАВА:Место перехода через реку|ПРИВАЛ:Остановка туристов для отдыха' },
+      90:  { name:'Книги',     ico:'book',    raw:'МЕТАФОРА:Скрытое поэтическое сравнение|ЭПИЛОГ:Заключительная часть произведения|ПРОЛОГ:Вступительная сцена книги|АЛЛЕГОРИЯ:Иносказательное выражение идеи|БИОГРАФИЯ:Жизнеописание известной личности|АНТОЛОГИЯ:Сборник избранных произведений|СОНЕТ:Стихотворение из четырнадцати строк|ЭПИГРАФ:Цитата перед началом главы|АФОРИЗМ:Краткая мудрая крылатая мысль|БАЛЛАДА:Лиро-эпическая поэма о герое' },
+      95:  { name:'Идеи',      ico:'idea',    raw:'ТЕЛЕГРАФ:Аппарат передачи сигналов по проводам|ТРАНЗИСТОР:Полупроводниковый усилитель тока|ФОНОГРАФ:Первый прибор записи звука|ПАРАШЮТ:Купол для безопасного спуска|АКВАЛАНГ:Аппарат для дыхания под водой|ДИРИЖАБЛЬ:Управляемый воздушный шар|КОМПЬЮТЕР:Электронная вычислительная машина|ТЕЛЕВИЗОР:Приемник изображения на расстоянии|БАТИСКАФ:Глубоководный аппарат исследователей|ЛОКОМОТИВ:Тяговая машина во главе поезда' },
+      100: { name:'Океан',     ico:'ocean',   raw:'ШТОРМ:Сильная буря на морской глади|ПРИЛИВ:Периодический подъем уровня моря|РИФ:Подводная гряда скал и кораллов|КОРАЛЛ:Скелет морского полипа в теплых водах|КАЛЬМАР:Десятиногий стремительный моллюск|ОСЬМИНОГ:Умный морской обитатель с щупальцами|КАШАЛОТ:Крупнейший зубатый кит глубин|МЕДУЗА:Прозрачный желеобразный обитатель вод|ЛАГУНА:Мелкий залив, отделенный рифом|ЦУНАМИ:Огромная волна от подводного толчка|ТЕЧЕНИЕ:Постоянный поток водных масс|ГЛУБИНА:Расстояние от поверхности до дна' },
+      105: { name:'Финал',     ico:'final',   raw:'ТРИУМФ:Блестящая громкая победа|ЭРУДИЦИЯ:Глубокие разносторонние знания|ИНТЕЛЛЕКТ:Сила человеческого разума|АПОГЕЙ:Высшая точка расцвета|ЛАУРЕАТ:Обладатель почетной премии|ЧЕМПИОН:Победитель главного первенства|МАЭСТРО:Признанный виртуоз своего дела|ВИКТОРИЯ:Торжество в решающем состязании|ФЕНОМЕН:Исключительное редкое явление|ПЬЕДЕСТАЛ:Возвышение для награждения призеров' }
     };
 
     var TIER1_STR =
@@ -993,37 +1179,49 @@
       'РЕПУТАЦИЯ:Сложившееся мнение о человеке|ИНИЦИАТИВА:Смелый почин в новом деле|СТРАТЕГИЯ:Долгосрочный план достижения цели|КОНЦЕПЦИЯ:Главная ведущая идея проекта|' +
       'МОНОГРАФИЯ:Крупный научный труд по одной теме|СИМПОЗИУМ:Международное совещание ученых|АКАДЕМИЯ:Высшее научное или творческое учреждение|БИБЛИОТЕКА:Собрание и хранилище книг';
 
-    var THEME_POOLS = {}, TIER1 = [], TIER2 = [], TIER3 = [];
+    var THEME_POOLS = {}, TIER1 = [], TIER2 = [], TIER3 = [], ALL_COMMON = [];
     (function parseDicts() {
       var uW = {}, uC = {};
-      function addStr(str, maxL, target) {
-        var arr = str.split('|');
+      function addStr(str, maxL, target, addToAll) {
+        if (typeof str !== 'string' || !str) return;
+        var arr = str.split(/[\|\n]/);
         for (var i = 0; i < arr.length; i++) {
-          var p = arr[i].indexOf(':');
+          var line = String(arr[i] || '').trim();
+          if (!line) continue;
+          var p = line.indexOf(':');
           if (p <= 0) continue;
-          var w = normW(arr[i].slice(0, p)), c = arr[i].slice(p + 1).trim();
+          var w = normW(line.slice(0, p).trim());
+          var c = line.slice(p + 1).trim();
           if (!w || !c || w.length < 3 || w.length > maxL) continue;
           var ck = c.toLowerCase();
           if (uW[w] || uC[ck]) continue;
           uW[w] = 1; uC[ck] = 1;
-          target.push({ w: w, c: c });
+          var entry = { w: w, c: c };
+          target.push(entry);
+          if (addToAll) ALL_COMMON.push(entry);
         }
       }
       for (var l = 5; l <= TOTAL; l += 5) {
-        if (!THEMES[l]) continue;
+        if (!THEMES[l] || !THEMES[l].raw) continue;
         THEME_POOLS[l] = [];
-        addStr(THEMES[l].raw, stageOf(l).size, THEME_POOLS[l]);
+        addStr(THEMES[l].raw, stageOf(l).size, THEME_POOLS[l], false);
       }
-      addStr(TIER1_STR, 6, TIER1);
-      addStr(TIER2_STR, 8, TIER2);
-      addStr(TIER3_STR, 10, TIER3);
+      addStr(TIER1_STR, 6, TIER1, true);
+      addStr(TIER2_STR, 8, TIER2, true);
+      addStr(TIER3_STR, 10, TIER3, true);
     })();
 
+    var FALLBACK_WORDS = [
+      { w: 'ДОМ', c: 'Жилище с крышей и стенами', r: 1, col: 1, dir: 'H' },
+      { w: 'ДУБ', c: 'Могучее дерево с желудями', r: 1, col: 1, dir: 'V' },
+      { w: 'МИР', c: 'Планета и согласие без войн', r: 1, col: 3, dir: 'V' }
+    ];
+
     /* =========================================================================
-       4. LAZY DETERMINISTIC GENERATOR & ANTI-SWASTIKA VALIDATOR
+       4. HARDENED LAZY GENERATOR & ANTI-SWASTIKA VALIDATOR
        ========================================================================= */
     function rng32(seed) {
-      var a = seed >>> 0;
+      var a = (Number(seed) >>> 0);
       return function () {
         a |= 0; a = (a + 0x6D2B79F5) | 0;
         var t = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -1031,7 +1229,9 @@
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       };
     }
+
     function shuf(arr, rnd) {
+      if (!Array.isArray(arr) || !arr.length) return [];
       var a = arr.slice();
       for (var i = a.length - 1; i > 0; i--) {
         var j = Math.floor(rnd() * (i + 1));
@@ -1075,8 +1275,7 @@
           if (x !== mask[sz - 1 - i][j]) refV = false;
         }
       }
-      if (rot && !refH && !refV && cnt >= 8) return true;
-      return false;
+      return (rot && !refH && !refV && cnt >= 8);
     }
 
     function hasForbiddenShape(grid, sz) {
@@ -1093,6 +1292,7 @@
     }
 
     function canPlace(grid, dMap, sz, w, r, c, dir, needCross) {
+      if (!w || typeof w !== 'string') return 0;
       var len = w.length, dr = dir === 'V' ? 1 : 0, dc = dir === 'H' ? 1 : 0;
       var bit = dir === 'H' ? 1 : 2;
       if (r < 0 || c < 0 || r + dr * (len - 1) >= sz || c + dc * (len - 1) >= sz) return 0;
@@ -1118,6 +1318,7 @@
     }
 
     function putWord(grid, dMap, w, r, c, dir) {
+      if (!w || typeof w !== 'string') return;
       var dr = dir === 'V' ? 1 : 0, dc = dir === 'H' ? 1 : 0, bit = dir === 'H' ? 1 : 2;
       for (var i = 0; i < w.length; i++) {
         grid[r + dr * i][c + dc * i] = w.charAt(i);
@@ -1125,15 +1326,60 @@
       }
     }
 
+    function sanitizePool(arr, maxLen) {
+      var out = [];
+      if (!Array.isArray(arr)) return out;
+      for (var i = 0; i < arr.length; i++) {
+        var entry = arr[i];
+        if (!entry || typeof entry.w !== 'string' || typeof entry.c !== 'string') continue;
+        if (entry.w.length < 3 || entry.w.length > maxLen) continue;
+        out.push(entry);
+      }
+      return out;
+    }
+
+    function pickRotated(pool, seedNum, count, maxLen) {
+      var filt = sanitizePool(pool, maxLen);
+      if (!filt.length) filt = sanitizePool(ALL_COMMON, maxLen);
+      if (!filt.length) return [];
+      var out = [];
+      var uSeed = (Math.abs(Math.floor(Number(seedNum) || 0)) >>> 0);
+      var step = Math.max(1, Math.floor(filt.length / 7));
+      var start = (((uSeed * step * 3) % filt.length) + filt.length) % filt.length;
+      var take = Math.min(count, filt.length);
+      for (var j = 0; j < take; j++) {
+        var item = filt[(start + j) % filt.length];
+        if (item && item.w && item.c) out.push(item);
+      }
+      return out;
+    }
+
     function tryBuild(sz, target, tPool, cPool, rnd) {
+      var cleanT = sanitizePool(tPool, sz);
+      var cleanC = sanitizePool(cPool, sz);
+      if (!cleanT.length && !cleanC.length) cleanC = sanitizePool(ALL_COMMON, sz);
+      var isT = cleanT.length > 0;
+      var pool = isT ? shuf(cleanT, rnd).concat(shuf(cleanC, rnd)) : shuf(cleanC, rnd);
+      if (!pool.length) return null;
+
+      var tSet = {};
+      if (isT) for (var ti = 0; ti < cleanT.length; ti++) tSet[cleanT[ti].w] = 1;
+
       var grid = [], dMap = [];
       for (var r = 0; r < sz; r++) { grid.push(new Array(sz).fill(null)); dMap.push(new Array(sz).fill(0)); }
-      var isT = tPool && tPool.length > 0;
-      var pool = isT ? shuf(tPool, rnd).concat(shuf(cPool, rnd)) : shuf(cPool, rnd);
+
       var first = null, minF = sz >= 9 ? 5 : 4;
-      for (var f = 0; f < pool.length; f++) if (pool[f].w.length >= minF && pool[f].w.length <= sz) { first = pool[f]; break; }
-      if (!first) first = pool[0];
-      if (!first) return null;
+      for (var f = 0; f < pool.length; f++) {
+        var cand = pool[f];
+        if (!cand || !cand.w) continue;
+        if (cand.w.length >= minF && cand.w.length <= sz) { first = cand; break; }
+      }
+      if (!first) {
+        for (var f2 = 0; f2 < pool.length; f2++) {
+          if (pool[f2] && pool[f2].w) { first = pool[f2]; break; }
+        }
+      }
+      if (!first || !first.w) return null;
 
       var dir0 = rnd() < 0.5 ? 'H' : 'V';
       var r0 = dir0 === 'H' ? Math.floor(sz / 2) : Math.floor((sz - first.w.length) / 2);
@@ -1143,7 +1389,7 @@
         else c0 = Math.max(0, Math.min(sz - 1, c0 + (rnd() < 0.5 ? -1 : 1)));
       }
       putWord(grid, dMap, first.w, r0, c0, dir0);
-      var placed = [{ w: first.w, c: first.c, r: r0, col: c0, dir: dir0, th: isT && tPool.indexOf(first) !== -1 }];
+      var placed = [{ w: first.w, c: first.c, r: r0, col: c0, dir: dir0, th: !!tSet[first.w] }];
       var loc = {}; loc[first.w] = 1;
       var xSum = 0, lim = Math.min(pool.length, sz >= 9 ? 115 : 90);
 
@@ -1151,7 +1397,7 @@
         var added = false;
         for (var idx = 0; idx < lim && placed.length < target; idx++) {
           var it = pool[idx];
-          if (loc[it.w] || it.w.length > sz) continue;
+          if (!it || !it.w || !it.c || loc[it.w] || it.w.length > sz) continue;
           var best = null, bSc = -1;
           for (var rr = 0; rr < sz; rr++) {
             for (var cc = 0; cc < sz; cc++) {
@@ -1164,7 +1410,7 @@
                   var sr = td === 'V' ? rr - k : rr, sc = td === 'H' ? cc - k : cc;
                   var xv = canPlace(grid, dMap, sz, it.w, sr, sc, td, true);
                   if (xv > 0) {
-                    var scv = xv * 10 + it.w.length + (isT && tPool.indexOf(it) !== -1 ? 9 : 0) + rnd();
+                    var scv = xv * 10 + it.w.length + (tSet[it.w] ? 9 : 0) + rnd();
                     if (scv > bSc) { bSc = scv; best = { r: sr, col: sc, dir: td, xv: xv }; }
                   }
                 }
@@ -1173,7 +1419,7 @@
           }
           if (best) {
             putWord(grid, dMap, it.w, best.r, best.col, best.dir);
-            placed.push({ w: it.w, c: it.c, r: best.r, col: best.col, dir: best.dir, th: isT && tPool.indexOf(it) !== -1 });
+            placed.push({ w: it.w, c: it.c, r: best.r, col: best.col, dir: best.dir, th: !!tSet[it.w] });
             loc[it.w] = 1; xSum += best.xv; added = true;
           }
         }
@@ -1182,78 +1428,130 @@
 
       if (placed.length < 3 || hasForbiddenShape(grid, sz)) return null;
       var hC = 0, vC = 0, thC = 0;
-      for (var p = 0; p < placed.length; p++) { if (placed[p].dir === 'H') hC++; else vC++; if (placed[p].th) thC++; }
+      for (var p = 0; p < placed.length; p++) {
+        if (!placed[p] || !placed[p].w) continue;
+        if (placed[p].dir === 'H') hC++; else vC++;
+        if (placed[p].th) thC++;
+      }
       if (!hC || !vC) return null;
       return { placed: placed, score: placed.length * 24 + xSum * 12 + thC * 22 - Math.abs(hC - vC) * 4 };
     }
 
-    function pickRotated(pool, lvl, count, maxLen) {
-      var filt = [];
-      for (var i = 0; i < pool.length; i++) if (pool[i].w.length <= maxLen) filt.push(pool[i]);
-      if (!filt.length) return [];
-      var out = [], step = Math.max(1, Math.floor(filt.length / 7)), start = (lvl * step * 3) % filt.length;
-      for (var j = 0; j < Math.min(count, filt.length); j++) out.push(filt[(start + j) % filt.length]);
-      return out;
+    function finalizeBoard(wsInput, meta) {
+      var ws = [];
+      if (Array.isArray(wsInput)) {
+        for (var x = 0; x < wsInput.length; x++) {
+          var o0 = wsInput[x];
+          if (o0 && typeof o0.w === 'string' && o0.w.length >= 3 && typeof o0.c === 'string') ws.push(o0);
+        }
+      }
+      if (ws.length < 2) ws = FALLBACK_WORDS.slice();
+
+      ws.sort(function (a, b) {
+        return a.r !== b.r ? a.r - b.r : a.col !== b.col ? a.col - b.col : (a.dir === 'H' ? -1 : 1);
+      });
+      var nums = {}, nSeq = 1, words = [], sig = [], cellWords = {};
+      for (var wi = 0; wi < ws.length; wi++) {
+        var o = ws[wi];
+        if (!o || !o.w) continue;
+        var sk = o.r + ',' + o.col;
+        if (!nums[sk]) nums[sk] = nSeq++;
+        var cells = [];
+        for (var ci = 0; ci < o.w.length; ci++) {
+          var rr = o.dir === 'V' ? o.r + ci : o.r;
+          var cc = o.dir === 'H' ? o.col + ci : o.col;
+          var ck = rr + ',' + cc;
+          cells.push({ r: rr, c: cc, k: ck, ch: o.w.charAt(ci) });
+          if (!cellWords[ck]) cellWords[ck] = [];
+          cellWords[ck].push(words.length);
+        }
+        words.push({ id: words.length, num: nums[sk], dir: o.dir, r: o.r, c: o.col, w: o.w, clue: o.c, cells: cells });
+        sig.push(o.r + '.' + o.col + o.dir + o.w);
+      }
+      meta.words = words; meta.nums = nums; meta.cellWords = cellWords; meta.sig = sig.join('|');
+      return meta;
     }
 
-    var lvlCache = {};
-    function getLevel(lvl) {
-      if (lvlCache[lvl]) return lvlCache[lvl];
-      var st = stageOf(lvl), sz = st.size, tm = THEMES[lvl] || null;
+    function generatePuzzle(size, seed, themeKey, meta) {
+      var sz = Math.max(5, Math.min(10, Number(size) || 5));
+      var uSeed = (Math.abs(Math.floor(Number(seed) || 1)) >>> 0);
       var tgt = sz === 5 ? 5 : sz === 6 ? 6 : sz === 7 ? 8 : sz === 8 ? 10 : sz === 9 ? 12 : 14;
-      var tCand = (tm && THEME_POOLS[lvl]) ? THEME_POOLS[lvl].slice() : [];
+      var tCand = (themeKey && THEME_POOLS[themeKey]) ? THEME_POOLS[themeKey].slice() : [];
       var cCand = [];
-      if (lvl <= 30) cCand = pickRotated(TIER1, lvl, 65, sz).concat(pickRotated(TIER2, lvl, 30, sz));
-      else if (lvl <= 65) cCand = pickRotated(TIER2, lvl, 70, sz).concat(pickRotated(TIER1, lvl, 25, sz), pickRotated(TIER3, lvl, 30, sz));
-      else cCand = pickRotated(TIER3, lvl, 85, sz).concat(pickRotated(TIER2, lvl, 40, sz), pickRotated(TIER1, lvl, 20, sz));
 
-      var baseSeed = (lvl === 8 ? 79193 : 104729) + lvl * 4099;
+      if (meta && meta.lvl && meta.lvl <= 30) {
+        cCand = pickRotated(TIER1, uSeed, 65, sz).concat(pickRotated(TIER2, uSeed, 30, sz));
+      } else if (meta && meta.lvl && meta.lvl <= 65) {
+        cCand = pickRotated(TIER2, uSeed, 70, sz).concat(pickRotated(TIER1, uSeed, 25, sz), pickRotated(TIER3, uSeed, 30, sz));
+      } else if (meta && meta.lvl) {
+        cCand = pickRotated(TIER3, uSeed, 85, sz).concat(pickRotated(TIER2, uSeed, 40, sz), pickRotated(TIER1, uSeed, 20, sz));
+      } else {
+        cCand = pickRotated(TIER2, uSeed % 997, 65, sz).concat(
+          pickRotated(TIER3, (uSeed + 17) % 997, 45, sz),
+          pickRotated(TIER1, (uSeed + 31) % 997, 30, sz)
+        );
+      }
+      if (!cCand.length) cCand = sanitizePool(ALL_COMMON, sz);
+
       var best = null, tries = sz >= 9 ? 6 : 9;
       for (var a = 0; a < tries; a++) {
-        var res = tryBuild(sz, tgt, tCand, cCand, rng32(baseSeed + a * 7919));
+        var res = tryBuild(sz, tgt, tCand, cCand, rng32((uSeed + a * 7919) >>> 0));
         if (res && (!best || res.score > best.score)) best = res;
       }
       if (!best) {
         for (var b = 0; b < 10; b++) {
-          var r2 = tryBuild(sz, Math.max(4, tgt - 3), tCand, cCand, rng32(baseSeed + 88811 + b * 1301));
+          var r2 = tryBuild(sz, Math.max(4, tgt - 3), tCand, cCand, rng32((uSeed + 88811 + b * 1301) >>> 0));
           if (r2) { best = r2; break; }
         }
       }
-      var ws = best ? best.placed : [
-        { w: 'ДОМ', c: 'Жилище с крышей и стенами', r: 1, col: 1, dir: 'H' },
-        { w: 'ДУБ', c: 'Могучее дерево с желудями', r: 1, col: 1, dir: 'V' },
-        { w: 'МИР', c: 'Планета и согласие без войн', r: 1, col: 3, dir: 'V' }
-      ];
+      var ws = (best && Array.isArray(best.placed) && best.placed.length >= 2) ? best.placed : FALLBACK_WORDS;
+      return finalizeBoard(ws, meta);
+    }
 
-      ws.sort(function (a, b) { return a.r !== b.r ? a.r - b.r : a.col !== b.col ? a.col - b.col : (a.dir === 'H' ? -1 : 1); });
+    var lvlCache = {};
+    function getLevel(lvl) {
+      var safeLvl = Math.max(1, Math.min(TOTAL, Math.floor(Number(lvl) || 1)));
+      if (lvlCache[safeLvl]) return lvlCache[safeLvl];
+      var st = stageOf(safeLvl);
+      var tm = THEMES[safeLvl] || null;
+      var baseSeed = ((safeLvl === 8 ? 79193 : 104729) + safeLvl * 4099) >>> 0;
+      lvlCache[safeLvl] = generatePuzzle(st.size, baseSeed, tm ? safeLvl : 0, {
+        lvl: safeLvl,
+        size: st.size,
+        stage: st,
+        theme: tm ? { name: tm.name, ico: tm.ico } : null,
+        wager: null
+      });
+      return lvlCache[safeLvl];
+    }
 
-      var nums = {}, nSeq = 1, words = [], sig = [], cellWords = {};
-      for (var wi = 0; wi < ws.length; wi++) {
-        var o = ws[wi], sk = o.r + ',' + o.col;
-        if (!nums[sk]) nums[sk] = nSeq++;
-        var cells = [];
-        for (var ci = 0; ci < o.w.length; ci++) {
-          var rr = o.dir === 'V' ? o.r + ci : o.r, cc = o.dir === 'H' ? o.col + ci : o.col;
-          var ck = rr + ',' + cc;
-          cells.push({ r: rr, c: cc, k: ck, ch: o.w.charAt(ci) });
-          if (!cellWords[ck]) cellWords[ck] = [];
-          cellWords[ck].push(wi);
-        }
-        words.push({ id: wi, num: nums[sk], dir: o.dir, r: o.r, c: o.col, w: o.w, clue: o.c, cells: cells });
-        sig.push(o.r + '.' + o.col + o.dir + o.w);
-      }
-
-      lvlCache[lvl] = { lvl: lvl, size: sz, stage: st, theme: tm ? { name: tm.name, ico: tm.ico } : null, words: words, nums: nums, cellWords: cellWords, sig: sig.join('|') };
-      return lvlCache[lvl];
+    function buildWagerPuzzle(wOpt) {
+      var sz = (wOpt && wOpt.size) ? wOpt.size : 6;
+      var seed = (((Date.now() & 0x7fffffff) ^ Math.imul(sz, 2654435761)) >>> 0) || 1337;
+      return generatePuzzle(sz, seed, 0, {
+        lvl: 0,
+        size: sz,
+        stage: null,
+        theme: null,
+        wager: wOpt
+      });
     }
 
     /* =========================================================================
        5. STATE, STORAGE & BACKGROUND TELEGRAM CLOUD SYNC
        ========================================================================= */
-    var S = {
-      done: [], clean: [], coins: 50, theme: 'dark', themes: ['dark', 'light'],
-      dLast: 0, dStreak: 0, admInf: false, admAll: false, ts: 0
-    };
+    function defaultState() {
+      return {
+        done: [], clean: [], coins: 30,
+        theme: 'dark', themes: ['dark', 'light'],
+        tile: 'classic', tiles: ['classic'],
+        font: 'sans', fonts: ['sans'],
+        stageKeys: [],
+        dLast: 0, dDay: 0, dWeek: 1, shields: 0,
+        admInf: false, admAll: false, ts: 0
+      };
+    }
+    var S = defaultState();
 
     function loadState() {
       try {
@@ -1263,11 +1561,19 @@
           if (o && typeof o === 'object') {
             if (Array.isArray(o.done)) S.done = o.done;
             if (Array.isArray(o.clean)) S.clean = o.clean;
-            if (typeof o.coins === 'number') S.coins = Math.max(0, Math.floor(o.coins));
+            if (typeof o.coins === 'number' && !isNaN(o.coins)) S.coins = Math.max(0, Math.floor(o.coins));
             if (typeof o.theme === 'string') S.theme = o.theme;
             if (Array.isArray(o.themes)) S.themes = o.themes;
+            if (typeof o.tile === 'string') S.tile = o.tile;
+            if (Array.isArray(o.tiles)) S.tiles = o.tiles;
+            if (typeof o.font === 'string') S.font = o.font;
+            if (Array.isArray(o.fonts)) S.fonts = o.fonts;
+            if (Array.isArray(o.stageKeys)) S.stageKeys = o.stageKeys;
             if (typeof o.dLast === 'number') S.dLast = o.dLast;
-            if (typeof o.dStreak === 'number') S.dStreak = o.dStreak;
+            if (typeof o.dDay === 'number') S.dDay = Math.max(0, Math.min(7, o.dDay));
+            else if (typeof o.dStreak === 'number') S.dDay = Math.max(0, o.dStreak % 7);
+            if (typeof o.dWeek === 'number') S.dWeek = Math.max(1, o.dWeek);
+            if (typeof o.shields === 'number') S.shields = Math.max(0, Math.min(SHIELD_MAX, o.shields));
             if (o.admInf) S.admInf = true;
             if (o.admAll) S.admAll = true;
             if (typeof o.ts === 'number') S.ts = o.ts;
@@ -1276,6 +1582,8 @@
       } catch (e) {}
       if (S.themes.indexOf('dark') === -1) S.themes.push('dark');
       if (S.themes.indexOf('light') === -1) S.themes.push('light');
+      if (S.tiles.indexOf('classic') === -1) S.tiles.push('classic');
+      if (S.fonts.indexOf('sans') === -1) S.fonts.push('sans');
     }
 
     function saveState() {
@@ -1296,24 +1604,26 @@
         var o = JSON.parse(raw);
         if (!o || typeof o !== 'object') return;
         var changed = false;
-        if (Array.isArray(o.done)) {
-          for (var i = 0; i < o.done.length; i++) if (S.done.indexOf(o.done[i]) === -1) { S.done.push(o.done[i]); changed = true; }
+        function mergeArr(src, dst) {
+          if (!Array.isArray(src)) return;
+          for (var i = 0; i < src.length; i++) if (dst.indexOf(src[i]) === -1) { dst.push(src[i]); changed = true; }
         }
-        if (Array.isArray(o.clean)) {
-          for (var j = 0; j < o.clean.length; j++) if (S.clean.indexOf(o.clean[j]) === -1) { S.clean.push(o.clean[j]); changed = true; }
-        }
-        if (Array.isArray(o.themes)) {
-          for (var k = 0; k < o.themes.length; k++) if (S.themes.indexOf(o.themes[k]) === -1) { S.themes.push(o.themes[k]); changed = true; }
-        }
+        mergeArr(o.done, S.done); mergeArr(o.clean, S.clean);
+        mergeArr(o.themes, S.themes); mergeArr(o.tiles, S.tiles);
+        mergeArr(o.fonts, S.fonts); mergeArr(o.stageKeys, S.stageKeys);
         if (typeof o.ts === 'number' && o.ts > (S.ts || 0)) {
           if (typeof o.coins === 'number') S.coins = Math.max(0, Math.floor(o.coins));
           if (typeof o.theme === 'string') S.theme = o.theme;
+          if (typeof o.tile === 'string') S.tile = o.tile;
+          if (typeof o.font === 'string') S.font = o.font;
           if (typeof o.dLast === 'number') S.dLast = o.dLast;
-          if (typeof o.dStreak === 'number') S.dStreak = o.dStreak;
+          if (typeof o.dDay === 'number') S.dDay = Math.max(0, Math.min(7, o.dDay));
+          if (typeof o.dWeek === 'number') S.dWeek = Math.max(1, o.dWeek);
+          if (typeof o.shields === 'number') S.shields = Math.max(0, Math.min(SHIELD_MAX, o.shields));
           changed = true;
         }
         if (changed) {
-          applyTheme(S.theme);
+          applyAppearance();
           updateCoinsUI(false);
           if (curScreen === 'map') renderMap();
         }
@@ -1338,12 +1648,10 @@
       } catch (e) {}
     }
 
-    function applyTheme(id) {
-      var ok = false;
-      for (var i = 0; i < PALETTES.length; i++) if (PALETTES[i].id === id) ok = true;
-      var tid = ok ? id : 'dark';
-      S.theme = tid;
-      document.documentElement.setAttribute('data-theme', tid);
+    function applyAppearance() {
+      document.documentElement.setAttribute('data-theme', S.theme || 'dark');
+      document.body.setAttribute('data-tile', S.tile || 'classic');
+      document.body.setAttribute('data-font', S.font || 'sans');
       try {
         var tg = window.Telegram && window.Telegram.WebApp;
         if (tg && tg.setHeaderColor) {
@@ -1355,39 +1663,55 @@
     }
 
     /* =========================================================================
-       6. UI STATE, COINS, DAILY GIFT & MAP
+       6. UI STATE, COINS, 7-DAY CALENDAR + SHIELD & MAP
        ========================================================================= */
     var curScreen = 'map';
-    var G = null;
-    var D = null;
-    var selKey = null;
-    var selWordId = 0;
-    var cellMap = {};
-    var stageOpenMap = {};
+    var G = null, D = null, selKey = null, selWordId = 0;
+    var cellMap = {}, stageOpenMap = {}, shopTab = 'palettes';
     var skipQueue = [], skipTmr = null, toastTmr = null, dailyTick = null, draftTmr = null;
+    var confirmCb = null;
 
     function hydrateStaticIcons() {
-      $('btn-themes').innerHTML = svgIcon('palette', 18);
+      $('err-close').innerHTML = svgIcon('close', 14);
+      $('btn-shop').innerHTML = svgIcon('palette', 18);
       $('btn-back').innerHTML = svgIcon('back', 20);
       $('btn-hint').innerHTML = svgIcon('bulb', 18);
-      $('btn-check').innerHTML = svgIcon('check', 18);
-      $('clue-prev').innerHTML = svgIcon('back', 18);
-      $('clue-next').innerHTML = svgIcon('chevronRight', 18);
+      $('clue-prev').innerHTML = svgIcon('chevLeft', 18);
+      $('clue-next').innerHTML = svgIcon('chevRight', 18);
       $('hico-letter').innerHTML = svgIcon('letter', 16);
       $('hico-random3').innerHTML = svgIcon('sparkle', 16);
       $('hico-word').innerHTML = svgIcon('word', 16);
-      $('theme-close').innerHTML = svgIcon('close', 16);
+      $('shop-close').innerHTML = svgIcon('close', 16);
+      $('wager-close').innerHTML = svgIcon('close', 16);
       $('adm-close').innerHTML = svgIcon('close', 16);
-      $('theme-modal-t').innerHTML = svgIcon('palette', 18) + '<span>Цветовые палитры</span>';
+      $('shop-modal-t').innerHTML = svgIcon('palette', 18) + '<span>Магазин стиля</span>';
+      $('wager-modal-t').innerHTML = svgIcon('flame', 18) + '<span>Вызов на ставку</span>';
       $('adm-modal-t').innerHTML = svgIcon('wrench', 18) + '<span>Панель тестировщика</span>';
+      $('wager-cta').innerHTML = svgIcon('flame', 16) + '<span>Вызов на ставку • ×2</span>';
     }
 
     function toast(msg) {
       var t = $('toast');
+      if (!t) return;
       t.textContent = msg;
       t.classList.add('show');
       clearTimeout(toastTmr);
-      toastTmr = setTimeout(function () { t.classList.remove('show'); }, 2000);
+      toastTmr = setTimeout(function () { t.classList.remove('show'); }, 2200);
+    }
+
+    function openConfirm(icoName, title, text, okLabel, isDanger, onOk) {
+      $('cfm-ico').innerHTML = svgIcon(icoName, 30);
+      $('cfm-t').textContent = title;
+      $('cfm-s').textContent = text;
+      var okBtn = $('cfm-ok');
+      okBtn.textContent = okLabel;
+      okBtn.className = isDanger ? 'btn-dan' : 'btn-pri';
+      confirmCb = onOk;
+      $('confirm-modal').classList.add('show');
+    }
+    function closeConfirm() {
+      $('confirm-modal').classList.remove('show');
+      confirmCb = null;
     }
 
     function coinText() { return (isAdmin() && S.admInf) ? '∞' : String(S.coins); }
@@ -1403,14 +1727,31 @@
       }
     }
 
-    function maxUnlocked() {
-      if (isAdmin() && S.admAll) return TOTAL;
-      var m = 1;
-      for (var i = 0; i < S.done.length; i++) if (S.done[i] + 1 > m) m = S.done[i] + 1;
-      return Math.min(TOTAL, m);
+    function spendCoins(cost) {
+      if (isAdmin() && S.admInf) return true;
+      if (S.coins < cost) {
+        haptic('err');
+        toast('Недостаточно монет (' + S.coins + ' / ' + cost + ')');
+        return false;
+      }
+      S.coins -= cost;
+      saveState();
+      updateCoinsUI(true);
+      return true;
     }
+
+    function isLevelUnlocked(lvl) {
+      if (isAdmin() && S.admAll) return true;
+      if (lvl === 1) return true;
+      if (S.done.indexOf(lvl - 1) !== -1) return true;
+      var st = stageOf(lvl);
+      if (lvl === st.s && S.stageKeys.indexOf(st.id) !== -1) return true;
+      return false;
+    }
+
     function nextOpenLvl() {
-      for (var i = 1; i <= TOTAL; i++) if (S.done.indexOf(i) === -1) return i;
+      for (var i = 1; i <= TOTAL; i++) if (S.done.indexOf(i) === -1 && isLevelUnlocked(i)) return i;
+      for (var j = 1; j <= TOTAL; j++) if (S.done.indexOf(j) === -1) return j;
       return TOTAL;
     }
 
@@ -1420,39 +1761,103 @@
       return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (sc < 10 ? '0' : '') + sc;
     }
 
-    function renderDaily() {
-      var card = $('daily-card');
-      var now = Date.now(), diff = now - (S.dLast || 0);
-      var ready = !S.dLast || diff >= DAY_MS;
-      var effStreak = (S.dLast && diff >= STREAK_MS) ? 0 : (S.dStreak || 0);
-      if (ready) {
-        var dayIdx = effStreak % DAILY_REW.length;
-        var rew = DAILY_REW[dayIdx];
-        card.className = 'daily-card ready';
-        card.innerHTML =
-          '<div class="daily-l"><span class="daily-ico">' + svgIcon('gift', 18) + '</span><div class="daily-txt">' +
-          '<div class="daily-t">Ежедневный подарок • День ' + (dayIdx + 1) + '</div>' +
-          '<div class="daily-s">Заберите награду и продолжайте серию</div></div></div>' +
-          '<button type="button" class="daily-btn" id="daily-claim">+' + rew + ' ' + svgIcon('coin', 13) + '</button>';
-        $('daily-claim').onclick = function () {
-          S.dLast = Date.now();
-          S.dStreak = effStreak + 1;
-          if (!(isAdmin() && S.admInf)) S.coins += rew;
-          saveState(); updateCoinsUI(true); renderDaily();
-          haptic('success'); toast('Получено +' + rew + ' монет!');
-        };
-      } else {
-        card.className = 'daily-card';
-        card.innerHTML =
-          '<div class="daily-l"><span class="daily-ico">' + svgIcon('gift', 18) + '</span><div class="daily-txt">' +
-          '<div class="daily-t">Подарок через <span id="daily-tmr">' + fmtHMS(DAY_MS - diff) + '</span></div>' +
-          '<div class="daily-s">Заходите каждый день за бонусом</div></div></div>' +
-          '<span class="daily-streak">Серия: ' + (S.dStreak || 1) + ' дн.</span>';
+    function checkStreakExpiry() {
+      if (!S.dLast || S.dDay === 0) return;
+      var diff = Date.now() - S.dLast;
+      if (diff >= STREAK_MS) {
+        if (S.shields > 0) {
+          S.shields -= 1;
+          S.dLast = Date.now() - DAY_MS;
+          saveState();
+          toast('Щит серии сохранил вашу неделю!');
+        } else {
+          S.dDay = 0;
+          S.dLast = 0;
+          saveState();
+        }
       }
     }
 
+    function buyShield() {
+      if (S.shields >= SHIELD_MAX) { toast('Максимум щитов (2/2)'); return; }
+      if (!spendCoins(SHIELD_COST)) return;
+      S.shields += 1;
+      saveState();
+      haptic('success');
+      toast('Щит серии куплен (' + S.shields + '/' + SHIELD_MAX + ')');
+      renderDaily();
+      if ($('shop-modal').classList.contains('show')) renderShop();
+    }
+
+    function renderDaily() {
+      checkStreakExpiry();
+      var card = $('daily-card');
+      if (!card) return;
+      var now = Date.now(), diff = now - (S.dLast || 0);
+      var ready = !S.dLast || diff >= DAY_MS;
+      var curDayIdx = (S.dDay >= 7 || S.dDay < 0) ? 0 : S.dDay;
+      var weekNum = S.dWeek || 1;
+      var rew = DAILY_REW[curDayIdx] || 10;
+
+      var strip = '<div class="week-strip">';
+      for (var d = 0; d < 7; d++) {
+        var isDone = d < S.dDay;
+        var isCurr = (d === curDayIdx);
+        var cls = 'day-cell' + (isDone ? ' done' : '') + (isCurr ? ' curr' : '') + (d === 6 ? ' day7' : '');
+        var valHtml = isDone
+          ? svgIcon('check', 12)
+          : ((d === 6 ? svgIcon('crown', 11) : '') + '<span>' + DAILY_REW[d] + '</span>');
+        strip += '<div class="' + cls + '"><span class="day-lbl">Д' + (d + 1) + '</span><span class="day-val">' + valHtml + '</span></div>';
+      }
+      strip += '</div>';
+
+      var topRight = ready
+        ? '<button type="button" class="daily-claim-btn" id="daily-claim">+' + rew + ' ' + svgIcon('coin', 13) + '</button>'
+        : '<span class="daily-week-pill">Неделя ' + weekNum + '</span>';
+
+      var topSub = ready
+        ? ('Неделя ' + weekNum + ' • День ' + (curDayIdx + 1) + ' из 7')
+        : ('Следующий через <span id="daily-tmr">' + fmtHMS(DAY_MS - diff) + '</span>');
+
+      var shMax = S.shields >= SHIELD_MAX;
+      var shieldRow =
+        '<div class="shield-bar">' +
+          '<div class="shield-info">' + svgIcon('shield', 14) + '<span>Щит серии: <b>' + S.shields + '/' + SHIELD_MAX + '</b></span></div>' +
+          '<button type="button" class="shield-buy' + (shMax ? ' maxed' : '') + '" id="daily-sh-buy">' +
+            (shMax ? 'Максимум' : (svgIcon('plus', 11) + '<span>' + SHIELD_COST + '</span>' + svgIcon('coin', 12))) +
+          '</button>' +
+        '</div>';
+
+      card.className = 'daily-card' + (ready ? ' ready' : '');
+      card.innerHTML =
+        '<div class="daily-top">' +
+          '<div class="daily-top-l"><span class="daily-ico">' + svgIcon('gift', 16) + '</span>' +
+          '<div><div class="daily-title">Ежедневный подарок</div><div class="daily-sub">' + topSub + '</div></div></div>' +
+          topRight +
+        '</div>' + strip + shieldRow;
+
+      var cBtn = $('daily-claim');
+      if (cBtn) {
+        cBtn.onclick = function () {
+          S.dLast = Date.now();
+          if (curDayIdx === 6) {
+            S.dDay = 0;
+            S.dWeek = weekNum + 1;
+          } else {
+            S.dDay = curDayIdx + 1;
+          }
+          if (!(isAdmin() && S.admInf)) S.coins += rew;
+          saveState(); updateCoinsUI(true); renderDaily();
+          haptic('success');
+          toast(curDayIdx === 6 ? ('Неделя завершена! +' + rew + ' монет') : ('Получено +' + rew + ' монет!'));
+        };
+      }
+      var shBtn = $('daily-sh-buy');
+      if (shBtn) shBtn.onclick = buyShield;
+    }
+
     function renderMap() {
-      var cnt = S.done.length, maxU = maxUnlocked(), nxt = nextOpenLvl(), nSt = stageOf(nxt);
+      var cnt = S.done.length, nxt = nextOpenLvl(), nSt = stageOf(nxt);
       $('map-progress').innerHTML = 'Пройдено: ' + cnt + ' / ' + TOTAL + ' • <span class="rank-tag">' + rankOf(cnt) + '</span>';
       $('prog-fill').style.width = ((cnt / TOTAL) * 100).toFixed(1) + '%';
       $('cta-btn').innerHTML = cnt >= TOTAL
@@ -1466,26 +1871,59 @@
         var st = STAGES[si], tot = st.count, dn = 0;
         for (var k = st.s; k <= st.e; k++) if (S.done.indexOf(k) !== -1) dn++;
         var isAllDone = dn >= tot, hasNext = nxt >= st.s && nxt <= st.e;
+        var stageUnlocked = isLevelUnlocked(st.s);
         if (typeof stageOpenMap[st.id] === 'undefined') {
-          stageOpenMap[st.id] = hasNext || (!isAllDone && st.s <= maxU);
+          stageOpenMap[st.id] = hasNext || (!isAllDone && stageUnlocked);
         }
 
         var sec = document.createElement('div');
         sec.className = 'stage-block' + (stageOpenMap[st.id] ? '' : ' collapsed');
-        var hd = document.createElement('button');
-        hd.type = 'button'; hd.className = 'stage-hd';
+
+        var hd = document.createElement('div');
+        hd.className = 'stage-hd';
+        var keyHtml = (!stageUnlocked && st.keyCost > 0)
+          ? '<button type="button" class="stage-key-btn" data-stkey="' + st.id + '">' + svgIcon('key', 12) + '<span>' + st.keyCost + '</span>' + svgIcon('coin', 12) + '</button>'
+          : '';
+        var statHtml = isAllDone
+          ? '<span class="stage-done">' + svgIcon('check', 11) + '<span>' + st.size + '×' + st.size + ' • ' + dn + '/' + tot + '</span></span>'
+          : '<span class="stage-meta">' + st.size + '×' + st.size + ' • <b>' + dn + '/' + tot + '</b></span>';
+
         hd.innerHTML =
-          '<span class="stage-hd-l"><span class="stage-chev">' + svgIcon('chevronDown', 15) + '</span><span class="stage-title">' + st.name + '</span></span>' +
-          (isAllDone
-            ? '<span class="stage-done">' + svgIcon('check', 12) + '<span>' + st.size + '×' + st.size + ' • ' + dn + ' / ' + tot + '</span></span>'
-            : '<span class="stage-meta">' + st.size + '×' + st.size + ' • <b>' + dn + ' / ' + tot + '</b></span>');
+          '<span class="stage-hd-l"><span class="stage-chev">' + svgIcon('chevron', 15) + '</span><span class="stage-title">' + (si + 1) + ' · ' + st.name + '</span></span>' +
+          '<span class="stage-hd-r">' + keyHtml + statHtml + '</span>';
+
         (function (SID, SEC) {
-          hd.onclick = function () {
+          hd.onclick = function (e) {
+            if (e.target && e.target.closest && e.target.closest('.stage-key-btn')) return;
             haptic('select');
             stageOpenMap[SID] = !stageOpenMap[SID];
             SEC.classList.toggle('collapsed', !stageOpenMap[SID]);
           };
         })(st.id, sec);
+
+        var kBtn = hd.querySelector('.stage-key-btn');
+        if (kBtn) {
+          (function (ST) {
+            kBtn.onclick = function (e) {
+              e.stopPropagation();
+              openConfirm(
+                'key',
+                'Открыть этап «' + ST.name + '»?',
+                'Досрочный доступ к полю ' + ST.size + '×' + ST.size + ' (уровень ' + ST.s + ') стоит ' + ST.keyCost + ' монет.',
+                'Открыть за ' + ST.keyCost,
+                false,
+                function () {
+                  if (!spendCoins(ST.keyCost)) return;
+                  if (S.stageKeys.indexOf(ST.id) === -1) S.stageKeys.push(ST.id);
+                  stageOpenMap[ST.id] = true;
+                  saveState(); haptic('success');
+                  toast('Этап «' + ST.name + '» открыт!');
+                  renderMap();
+                }
+              );
+            };
+          })(st);
+        }
         sec.appendChild(hd);
 
         var grid = document.createElement('div');
@@ -1493,7 +1931,7 @@
         for (var lv = st.s; lv <= st.e; lv++) {
           var isDone = S.done.indexOf(lv) !== -1;
           var isClean = S.clean.indexOf(lv) !== -1;
-          var isLocked = lv > maxU;
+          var isLocked = !isLevelUnlocked(lv);
           var isCurr = lv === nxt && !isDone;
           var tm = THEMES[lv] || null;
 
@@ -1508,7 +1946,7 @@
             (tm ? '<span class="lvl-th-lbl">' + tm.name + '</span>' : '');
           (function (L, LOCKED) {
             b.onclick = function () {
-              if (LOCKED) { haptic('err'); toast('Сначала пройдите уровень ' + (L - 1)); return; }
+              if (LOCKED) { haptic('err'); toast('Пройдите предыдущий уровень или купите ключ этапа'); return; }
               openLevel(L);
             };
           })(lv, isLocked);
@@ -1520,9 +1958,14 @@
     }
 
     /* =========================================================================
-       7. GAMEPLAY, IN-PLACE DOM UPDATES & FIXED-PIXEL GRID
+       7. GAMEPLAY, AUTO-LOCK SOLVED WORDS, WAGER MODE & FIXED-PIXEL GRID
        ========================================================================= */
     var elGridWrap = $('grid-wrap'), elGrid = $('grid');
+
+    function getActiveWord() {
+      if (!G || !Array.isArray(G.words) || !G.words.length) return null;
+      return G.words[selWordId] || G.words[0] || null;
+    }
 
     function loadDraft(lvl, sig) {
       try {
@@ -1536,25 +1979,25 @@
     }
 
     function scheduleSaveDraft() {
+      if (!G || !D || G.wager || !G.lvl) return;
       clearTimeout(draftTmr);
       draftTmr = setTimeout(function () {
-        if (!G || !D) return;
         try { localStorage.setItem(DRAFT_PRE + G.lvl, JSON.stringify(D)); } catch (e) {}
       }, 150);
     }
 
     function saveDraftNow() {
       clearTimeout(draftTmr);
-      if (!G || !D) return;
+      if (!G || !D || G.wager || !G.lvl) return;
       try { localStorage.setItem(DRAFT_PRE + G.lvl, JSON.stringify(D)); } catch (e) {}
     }
 
     function updateGridSize() {
-      if (!G || curScreen !== 'game') return;
+      if (!G || curScreen !== 'game' || !elGridWrap || !elGrid) return;
       var w = elGridWrap.clientWidth - 20, h = elGridWrap.clientHeight - 16;
       if (w < 20 || h < 20) return;
-      var n = G.size;
-      var gap = n >= 9 ? 2 : (n === 8 ? 3 : 4);
+      var n = G.size || 5;
+      var gap = n >= 9 ? 2 : 3;
       var gaps = (n - 1) * gap;
       var cs = Math.floor(Math.min((w - gaps) / n, (h - gaps) / n));
       cs = Math.max(22, Math.min(60, cs));
@@ -1570,6 +2013,7 @@
     function buildGridDOM() {
       elGrid.innerHTML = '';
       cellMap = {};
+      if (!G) return;
       var n = G.size;
       for (var r = 0; r < n; r++) {
         for (var c = 0; c < n; c++) {
@@ -1594,7 +2038,7 @@
           }
           var lt = document.createElement('span');
           lt.className = 'cell-letter';
-          lt.textContent = D.vals[k] || '';
+          lt.textContent = (D && D.vals && D.vals[k]) ? D.vals[k] : '';
           ce.appendChild(lt);
 
           (function (KEY) {
@@ -1611,10 +2055,12 @@
     }
 
     function syncHighlights() {
-      if (!G) return;
-      var w = G.words[selWordId] || G.words[0];
+      if (!G || !D) return;
+      var w = getActiveWord();
       var inW = {};
-      if (w) for (var i = 0; i < w.cells.length; i++) inW[w.cells[i].k] = 1;
+      if (w && Array.isArray(w.cells)) {
+        for (var i = 0; i < w.cells.length; i++) inW[w.cells[i].k] = 1;
+      }
       for (var k in cellMap) {
         if (!cellMap.hasOwnProperty(k)) continue;
         var ce = cellMap[k].el;
@@ -1624,15 +2070,14 @@
       }
       if (w) {
         $('clue-meta').textContent = w.num + ' • ' + (w.dir === 'H' ? 'По горизонтали' : 'По вертикали');
-        $('clue-text').textContent = w.clue;
+        $('clue-text').textContent = w.clue || '—';
       }
     }
 
     function updateCellText(k) {
       var cm = cellMap[k];
-      if (!cm) return;
+      if (!cm || !D) return;
       cm.letEl.textContent = D.vals[k] || '';
-      cm.el.classList.remove('err');
       cm.el.classList.toggle('locked', !!D.locked[k]);
     }
 
@@ -1651,6 +2096,7 @@
     }
 
     function firstEditableInWord(w) {
+      if (!w || !Array.isArray(w.cells) || !w.cells.length) return null;
       for (var i = 0; i < w.cells.length; i++) {
         var k = w.cells[i].k;
         if (!D.locked[k] && !D.vals[k]) return k;
@@ -1662,6 +2108,7 @@
     }
 
     function onCellTap(k) {
+      if (!G || !G.cellWords) return;
       clearSkipQueue();
       var wids = G.cellWords[k];
       if (!wids || !wids.length) return;
@@ -1676,26 +2123,32 @@
     }
 
     function selectWord(idx) {
+      if (!G || !Array.isArray(G.words) || !G.words.length) return;
       clearSkipQueue();
-      selWordId = (idx + G.words.length) % G.words.length;
+      selWordId = ((idx % G.words.length) + G.words.length) % G.words.length;
       selKey = firstEditableInWord(G.words[selWordId]);
       haptic('select');
       syncHighlights();
     }
 
     function checkWordSolved(w) {
+      if (!w || !Array.isArray(w.cells) || !w.cells.length) return false;
+      var alreadyLocked = true;
       for (var i = 0; i < w.cells.length; i++) {
         var c = w.cells[i];
+        if (!D.locked[c.k]) alreadyLocked = false;
         if (normW(D.vals[c.k]) !== c.ch) return false;
       }
       for (var j = 0; j < w.cells.length; j++) {
         D.locked[w.cells[j].k] = 1;
         updateCellText(w.cells[j].k);
       }
+      if (!alreadyLocked) haptic('success');
       return true;
     }
 
     function checkAllWordsAndWin() {
+      if (!G || !Array.isArray(G.words) || !G.words.length) return false;
       var allDone = true;
       for (var i = 0; i < G.words.length; i++) {
         if (!checkWordSolved(G.words[i])) allDone = false;
@@ -1703,13 +2156,22 @@
       if (allDone) {
         saveDraftNow();
         onLevelWin();
+        return true;
       }
-      return allDone;
+      var allFilled = true;
+      for (var k in cellMap) {
+        if (cellMap.hasOwnProperty(k) && !D.vals[k]) { allFilled = false; break; }
+      }
+      if (allFilled) {
+        haptic('err');
+        toast('В сетке есть неточность');
+      }
+      return false;
     }
 
     function advanceAfterInput() {
-      var w = G.words[selWordId];
-      if (!w) return;
+      var w = getActiveWord();
+      if (!w || !Array.isArray(w.cells)) return;
       var idx = -1;
       for (var i = 0; i < w.cells.length; i++) if (w.cells[i].k === selKey) { idx = i; break; }
       for (var j = idx + 1; j < w.cells.length; j++) {
@@ -1724,6 +2186,7 @@
       }
       for (var step = 1; step <= G.words.length; step++) {
         var nw = G.words[(selWordId + step) % G.words.length];
+        if (!nw || !Array.isArray(nw.cells)) continue;
         var unsolved = false;
         for (var u = 0; u < nw.cells.length; u++) if (!D.locked[nw.cells[u].k]) { unsolved = true; break; }
         if (unsolved) {
@@ -1741,7 +2204,7 @@
     }
 
     function handleLetter(rawCh) {
-      if (!G || curScreen !== 'game') return null;
+      if (!G || !D || curScreen !== 'game') return null;
       var ch = normW(rawCh);
       if (!ch) return null;
 
@@ -1752,10 +2215,10 @@
       }
       clearSkipQueue();
 
-      if (D.locked[selKey]) {
-        var w = G.words[selWordId];
+      if (!selKey || D.locked[selKey]) {
+        var w = getActiveWord();
         var moved = false;
-        if (w) {
+        if (w && Array.isArray(w.cells)) {
           var ci = -1;
           for (var i = 0; i < w.cells.length; i++) if (w.cells[i].k === selKey) { ci = i; break; }
           for (var j = ci + 1; j < w.cells.length; j++) {
@@ -1765,14 +2228,13 @@
         if (!moved) { advanceAfterInput(); return null; }
       }
 
+      if (!selKey || D.locked[selKey]) return null;
       var targetKey = selKey;
       D.vals[targetKey] = ch;
       updateCellText(targetKey);
       scheduleSaveDraft();
 
-      if (!checkAllWordsAndWin()) {
-        advanceAfterInput();
-      }
+      if (!checkAllWordsAndWin()) advanceAfterInput();
       return targetKey;
     }
 
@@ -1787,7 +2249,7 @@
     }
 
     function handleBackspace() {
-      if (!G || curScreen !== 'game') return;
+      if (!G || !D || curScreen !== 'game') return;
       clearSkipQueue();
       if (selKey && !D.locked[selKey] && D.vals[selKey]) {
         delete D.vals[selKey];
@@ -1795,8 +2257,8 @@
         scheduleSaveDraft();
         return;
       }
-      var w = G.words[selWordId];
-      if (!w) return;
+      var w = getActiveWord();
+      if (!w || !Array.isArray(w.cells)) return;
       var idx = -1;
       for (var i = 0; i < w.cells.length; i++) if (w.cells[i].k === selKey) { idx = i; break; }
       for (var j = idx - 1; j >= 0; j--) {
@@ -1812,15 +2274,25 @@
       }
     }
 
-    function openLevel(lvl) {
-      G = getLevel(lvl);
-      D = loadDraft(lvl, G.sig);
+    function launchBoard(board, draft) {
+      if (!board || !Array.isArray(board.words) || !board.words.length) {
+        showErr('Не удалось построить кроссворд');
+        return;
+      }
+      G = board; D = draft || { sig: board.sig, vals: {}, locked: {}, usedHint: false };
       clearSkipQueue();
       var pill = $('game-lvl-pill');
-      pill.innerHTML = G.theme
-        ? (svgIcon(G.theme.ico, 14) + '<span>' + G.theme.name + '</span>')
-        : ('<span>Уровень ' + lvl + '</span>');
-      pill.className = 'lvl-pill' + (G.theme ? ' th' : '');
+      if (G.wager) {
+        pill.innerHTML = svgIcon('flame', 14) + '<span>Ставка: ' + G.wager.stake + ' → ' + G.wager.prize + '</span>';
+        pill.className = 'lvl-pill wg';
+        $('btn-hint').style.display = 'none';
+      } else {
+        pill.innerHTML = G.theme
+          ? (svgIcon(G.theme.ico, 14) + '<span>' + G.theme.name + '</span>')
+          : ('<span>Уровень ' + G.lvl + '</span>');
+        pill.className = 'lvl-pill' + (G.theme ? ' th' : '');
+        $('btn-hint').style.display = 'inline-flex';
+      }
 
       selWordId = 0;
       for (var i = 0; i < G.words.length; i++) {
@@ -1835,6 +2307,38 @@
       syncHighlights();
       updateGridSize();
       requestAnimationFrame(updateGridSize);
+    }
+
+    function openLevel(lvl) {
+      try {
+        var b = getLevel(lvl);
+        launchBoard(b, loadDraft(b.lvl, b.sig));
+      } catch (e) { showErr(e && e.message ? e.message : e); }
+    }
+
+    function startWager(wOpt) {
+      try {
+        if (!wOpt || !spendCoins(wOpt.stake)) return;
+        $('wager-modal').classList.remove('show');
+        var b = buildWagerPuzzle(wOpt);
+        launchBoard(b, { sig: b.sig, vals: {}, locked: {}, usedHint: false });
+        haptic('success');
+      } catch (e) { showErr(e && e.message ? e.message : e); }
+    }
+
+    function requestLeaveGame() {
+      if (G && G.wager) {
+        openConfirm(
+          'flame',
+          'Покинуть вызов?',
+          'Если выйти сейчас, ваша ставка (' + G.wager.stake + ' монет) сгорит.',
+          'Выйти и потерять ставку',
+          true,
+          function () { G = null; switchScreen('map'); }
+        );
+        return;
+      }
+      switchScreen('map');
     }
 
     function switchScreen(name) {
@@ -1891,7 +2395,7 @@
       }
 
       kb.addEventListener('pointerdown', function (e) {
-        var el = e.target.closest('.key');
+        var el = e.target && e.target.closest ? e.target.closest('.key') : null;
         if (!el) return;
         e.preventDefault();
         var key = el.dataset.key;
@@ -1939,20 +2443,18 @@
 
     window.addEventListener('keydown', function (e) {
       if (curScreen !== 'game') return;
-      if ($('win-modal').classList.contains('show') || $('theme-modal').classList.contains('show') || $('adm-modal').classList.contains('show')) return;
+      if ($('win-modal').classList.contains('show') || $('confirm-modal').classList.contains('show') || $('shop-modal').classList.contains('show') || $('adm-modal').classList.contains('show')) return;
       if (e.key === 'Backspace') { e.preventDefault(); handleBackspace(); return; }
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); selectWord(selWordId + 1); return; }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); selectWord(selWordId - 1); return; }
-      if (e.key.length === 1 && /[а-яА-ЯёЁ]/.test(e.key)) {
-        e.preventDefault();
-        handleLetter(e.key);
-      }
+      if (e.key.length === 1 && /[а-яА-ЯёЁ]/.test(e.key)) { e.preventDefault(); handleLetter(e.key); }
     });
 
     /* =========================================================================
-       9. PAID HINTS, FREE CHECK & WIN REWARDS
+       9. PAID HINTS & WIN REWARDS
        ========================================================================= */
     function openHintMenu() {
+      if (G && G.wager) return;
       $('hint-bal').innerHTML = svgIcon('coin', 14) + ' ' + coinText();
       $('cost-letter').innerHTML = H_COST.letter + ' ' + svgIcon('coin', 13);
       $('cost-random3').innerHTML = H_COST.random3 + ' ' + svgIcon('coin', 13);
@@ -1963,19 +2465,6 @@
     function closeHintMenu() {
       $('hint-backdrop').classList.remove('show');
       $('hint-menu').classList.remove('show');
-    }
-
-    function spendCoins(cost) {
-      if (isAdmin() && S.admInf) return true;
-      if (S.coins < cost) {
-        haptic('err');
-        toast('Недостаточно монет (' + S.coins + ' / ' + cost + ')');
-        return false;
-      }
-      S.coins -= cost;
-      saveState();
-      updateCoinsUI(true);
-      return true;
     }
 
     function glowCell(k) {
@@ -1989,22 +2478,25 @@
 
     function applyHint(type) {
       closeHintMenu();
-      if (!G || !D) return;
+      if (!G || !D || G.wager) return;
       var cost = H_COST[type];
 
       if (type === 'letter') {
         var tk = selKey;
         if (!tk || D.locked[tk]) {
-          var w = G.words[selWordId];
+          var w = getActiveWord();
           tk = null;
-          if (w) for (var i = 0; i < w.cells.length; i++) if (!D.locked[w.cells[i].k]) { tk = w.cells[i].k; break; }
+          if (w && Array.isArray(w.cells)) {
+            for (var i = 0; i < w.cells.length; i++) if (!D.locked[w.cells[i].k]) { tk = w.cells[i].k; break; }
+          }
         }
-        if (!tk) { toast('Все буквы слова уже открыты'); return; }
+        if (!tk || !G.cellWords[tk] || !G.cellWords[tk].length) { toast('Все буквы слова уже открыты'); return; }
         if (!spendCoins(cost)) return;
-        var ans = '';
-        var wids = G.cellWords[tk];
-        var fw = G.words[wids[0]];
-        for (var j = 0; j < fw.cells.length; j++) if (fw.cells[j].k === tk) { ans = fw.cells[j].ch; break; }
+        var ans = '', fw = G.words[G.cellWords[tk][0]];
+        if (fw && Array.isArray(fw.cells)) {
+          for (var j = 0; j < fw.cells.length; j++) if (fw.cells[j].k === tk) { ans = fw.cells[j].ch; break; }
+        }
+        if (!ans) return;
         D.vals[tk] = ans; D.locked[tk] = 1; D.usedHint = true;
         updateCellText(tk); glowCell(tk); saveDraftNow();
         haptic('success');
@@ -2013,11 +2505,13 @@
       }
 
       if (type === 'random3') {
-        var open = [];
+        var open = [], seen = {};
         for (var wi = 0; wi < G.words.length; wi++) {
-          for (var ci = 0; ci < G.words[wi].cells.length; ci++) {
-            var c = G.words[wi].cells[ci];
-            if (!D.locked[c.k] && open.every(function (x) { return x.k !== c.k; })) open.push(c);
+          var wordObj = G.words[wi];
+          if (!wordObj || !Array.isArray(wordObj.cells)) continue;
+          for (var ci = 0; ci < wordObj.cells.length; ci++) {
+            var c = wordObj.cells[ci];
+            if (!D.locked[c.k] && !seen[c.k]) { seen[c.k] = 1; open.push(c); }
           }
         }
         if (!open.length) { toast('Все буквы уже открыты'); return; }
@@ -2025,6 +2519,7 @@
         D.usedHint = true;
         for (var k = 0; k < Math.min(3, open.length); k++) {
           var pick = open.splice(Math.floor(Math.random() * open.length), 1)[0];
+          if (!pick) continue;
           D.vals[pick.k] = pick.ch; D.locked[pick.k] = 1;
           updateCellText(pick.k); glowCell(pick.k);
         }
@@ -2034,8 +2529,8 @@
       }
 
       if (type === 'word') {
-        var cw = G.words[selWordId];
-        if (!cw) return;
+        var cw = getActiveWord();
+        if (!cw || !Array.isArray(cw.cells)) return;
         var hasU = false;
         for (var u = 0; u < cw.cells.length; u++) if (!D.locked[cw.cells[u].k]) hasU = true;
         if (!hasU) { toast('Слово уже полностью открыто'); return; }
@@ -2051,28 +2546,27 @@
       }
     }
 
-    function checkErrorsFree() {
-      if (!G || !D) return;
-      var errs = 0;
-      for (var i = 0; i < G.words.length; i++) {
-        for (var j = 0; j < G.words[i].cells.length; j++) {
-          var c = G.words[i].cells[j];
-          if (D.locked[c.k]) continue;
-          var v = normW(D.vals[c.k]);
-          if (v && v !== c.ch) {
-            errs++;
-            if (cellMap[c.k]) cellMap[c.k].el.classList.add('err');
-          }
-        }
-      }
-      if (errs > 0) { haptic('err'); toast('Найдено ошибок: ' + errs); }
-      else { haptic('success'); toast('Ошибок нет!'); }
-    }
-
     function onLevelWin() {
+      if (!G) return;
+      if (G.wager) {
+        var prize = G.wager.prize, szW = G.wager.size;
+        if (!(isAdmin() && S.admInf)) S.coins += prize;
+        saveState(); updateCoinsUI(true); haptic('success');
+        $('win-ico').innerHTML = svgIcon('flame', 34);
+        $('win-t').textContent = 'Вызов выигран!';
+        $('win-s').textContent = 'Ставка удвоена (' + szW + '×' + szW + ' без подсказок)';
+        $('win-rew').innerHTML =
+          '<div class="win-row tot"><span>Выигрыш ×2</span><span>+' + prize + ' ' + svgIcon('coin', 14) + '</span></div>';
+        $('win-next').style.display = 'none';
+        $('win-modal').classList.add('show');
+        G.wager = null;
+        return;
+      }
+
       var lvl = G.lvl, first = S.done.indexOf(lvl) === -1;
       var isClean = !D.usedHint, firstClean = isClean && S.clean.indexOf(lvl) === -1;
-      var base = G.stage.rew, totalGain = 0, rows = '';
+      var st = G.stage || stageOf(lvl);
+      var base = st.rew, cBonus = st.clean, totalGain = 0, rows = '';
 
       if (first) {
         S.done.push(lvl);
@@ -2085,8 +2579,8 @@
       }
       if (firstClean) {
         S.clean.push(lvl);
-        totalGain += 10;
-        rows += '<div class="win-row"><span class="win-row-l"><span style="color:#f5c542">' + svgIcon('star', 13) + '</span><span>Без подсказок</span></span><span>+10 ' + svgIcon('coin', 13) + '</span></div>';
+        totalGain += cBonus;
+        rows += '<div class="win-row"><span class="win-row-l"><span style="color:#f5c542">' + svgIcon('star', 13) + '</span><span>Без подсказок</span></span><span>+' + cBonus + ' ' + svgIcon('coin', 13) + '</span></div>';
       }
       if (totalGain > 0) {
         if (!(isAdmin() && S.admInf)) S.coins += totalGain;
@@ -2105,55 +2599,122 @@
     }
 
     /* =========================================================================
-       10. THEME SHOP & HIDDEN ADMIN PANEL
+       10. STYLE SHOP (3 TABS + SHIELD), WAGER MODAL & HIDDEN ADMIN
        ========================================================================= */
-    function renderThemeShop() {
-      var list = $('th-list');
+    function renderShop() {
+      var shMax = S.shields >= SHIELD_MAX;
+      $('shop-shield-bar').innerHTML =
+        '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
+          '<span style="color:var(--accent)">' + svgIcon('shield', 18) + '</span>' +
+          '<div><div style="font-size:13px;font-weight:800;">Щит серии (' + S.shields + '/' + SHIELD_MAX + ')</div>' +
+          '<div style="font-size:11px;color:var(--muted);">Баланс: ' + coinText() + ' ' + svgIcon('coin', 11) + '</div></div>' +
+        '</div>' +
+        '<button type="button" class="th-btn ' + (shMax ? 'on' : 'buy') + '" id="shop-sh-buy">' +
+          (shMax ? 'Макс.' : (SHIELD_COST + ' ' + svgIcon('coin', 12))) +
+        '</button>';
+      $('shop-sh-buy').onclick = buyShield;
+
+      var tabs = $('shop-tabs').querySelectorAll('.shop-tab');
+      for (var t = 0; t < tabs.length; t++) tabs[t].classList.toggle('act', tabs[t].dataset.tab === shopTab);
+
+      var list = $('shop-list');
       list.innerHTML = '';
-      for (var i = 0; i < PALETTES.length; i++) {
-        var p = PALETTES[i];
-        var owned = S.themes.indexOf(p.id) !== -1;
-        var active = S.theme === p.id;
-        var row = document.createElement('div');
-        row.className = 'th-row' + (active ? ' act' : '');
-        row.innerHTML =
-          '<div class="th-l"><div class="th-sw">' +
-          '<span style="background:' + p.sw[0] + '"></span>' +
-          '<span style="background:' + p.sw[1] + '"></span>' +
-          '<span style="background:' + p.sw[2] + '"></span></div>' +
-          '<div><div class="th-n">' + p.n + '</div><div class="th-d">' + p.d + '</div></div></div>' +
-          '<button type="button" class="th-btn ' + (active ? 'on' : (owned ? '' : 'buy')) + '">' +
-          (active ? 'Выбрана' : (owned ? 'Выбрать' : (p.p + ' ' + svgIcon('coin', 13)))) + '</button>';
-        (function (PAL, OWN, ACT) {
-          row.querySelector('.th-btn').onclick = function () {
-            if (ACT) return;
-            if (!OWN) {
-              if (!spendCoins(PAL.p)) return;
-              S.themes.push(PAL.id);
-              toast('Тема «' + PAL.n + '» открыта!');
-            }
-            applyTheme(PAL.id); saveState(); renderThemeShop(); haptic('select');
-          };
-        })(p, owned, active);
-        list.appendChild(row);
+
+      if (shopTab === 'palettes') {
+        for (var i = 0; i < PALETTES.length; i++) {
+          var p = PALETTES[i], owned = S.themes.indexOf(p.id) !== -1, act = S.theme === p.id;
+          var row = document.createElement('div');
+          row.className = 'th-row' + (act ? ' act' : '');
+          row.innerHTML =
+            '<div class="th-l"><div class="th-sw"><span style="background:' + p.sw[0] + '"></span><span style="background:' + p.sw[1] + '"></span><span style="background:' + p.sw[2] + '"></span></div>' +
+            '<div><div class="th-n">' + p.n + '</div><div class="th-d">' + p.d + '</div></div></div>' +
+            '<button type="button" class="th-btn ' + (act ? 'on' : (owned ? '' : 'buy')) + '">' +
+            (act ? 'Выбрана' : (owned ? 'Выбрать' : (p.p + ' ' + svgIcon('coin', 12)))) + '</button>';
+          (function (IT, OWN, ACT) {
+            row.querySelector('.th-btn').onclick = function () {
+              if (ACT) return;
+              if (!OWN) { if (!spendCoins(IT.p)) return; S.themes.push(IT.id); toast('Палитра «' + IT.n + '» открыта!'); }
+              S.theme = IT.id; applyAppearance(); saveState(); renderShop(); haptic('select');
+            };
+          })(p, owned, act);
+          list.appendChild(row);
+        }
+      } else if (shopTab === 'tiles') {
+        for (var j = 0; j < TILES.length; j++) {
+          var tl = TILES[j], ownT = S.tiles.indexOf(tl.id) !== -1, actT = S.tile === tl.id;
+          var rT = document.createElement('div');
+          rT.className = 'th-row' + (actT ? ' act' : '');
+          rT.innerHTML =
+            '<div class="th-l"><div class="th-prev" style="' + tl.css + '">А</div>' +
+            '<div><div class="th-n">' + tl.n + '</div><div class="th-d">' + tl.d + '</div></div></div>' +
+            '<button type="button" class="th-btn ' + (actT ? 'on' : (ownT ? '' : 'buy')) + '">' +
+            (actT ? 'Выбрано' : (ownT ? 'Выбрать' : (tl.p + ' ' + svgIcon('coin', 12)))) + '</button>';
+          (function (IT, OWN, ACT) {
+            rT.querySelector('.th-btn').onclick = function () {
+              if (ACT) return;
+              if (!OWN) { if (!spendCoins(IT.p)) return; S.tiles.push(IT.id); toast('Плитки «' + IT.n + '» открыты!'); }
+              S.tile = IT.id; applyAppearance(); saveState(); renderShop(); haptic('select');
+            };
+          })(tl, ownT, actT);
+          list.appendChild(rT);
+        }
+      } else {
+        for (var f = 0; f < FONTS.length; f++) {
+          var fn = FONTS[f], ownF = S.fonts.indexOf(fn.id) !== -1, actF = S.font === fn.id;
+          var rF = document.createElement('div');
+          rF.className = 'th-row' + (actF ? ' act' : '');
+          rF.innerHTML =
+            '<div class="th-l"><div class="th-prev" style="font-family:' + fn.ff + '">Я</div>' +
+            '<div><div class="th-n">' + fn.n + '</div><div class="th-d">' + fn.d + '</div></div></div>' +
+            '<button type="button" class="th-btn ' + (actF ? 'on' : (ownF ? '' : 'buy')) + '">' +
+            (actF ? 'Выбран' : (ownF ? 'Выбрать' : (fn.p + ' ' + svgIcon('coin', 12)))) + '</button>';
+          (function (IT, OWN, ACT) {
+            rF.querySelector('.th-btn').onclick = function () {
+              if (ACT) return;
+              if (!OWN) { if (!spendCoins(IT.p)) return; S.fonts.push(IT.id); toast('Шрифт «' + IT.n + '» открыт!'); }
+              S.font = IT.id; applyAppearance(); saveState(); renderShop(); haptic('select');
+            };
+          })(fn, ownF, actF);
+          list.appendChild(rF);
+        }
+      }
+    }
+
+    function renderWagerModal() {
+      var list = $('wager-list');
+      list.innerHTML = '';
+      for (var i = 0; i < WAGERS.length; i++) {
+        var w = WAGERS[i];
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'wager-opt';
+        b.innerHTML =
+          '<div><div class="wager-opt-t">' + w.label + '</div>' +
+          '<div class="wager-opt-s">Ставка: ' + w.stake + ' ' + svgIcon('coin', 11) + ' • Без подсказок</div></div>' +
+          '<span class="wager-prize">Приз ' + w.prize + ' ' + svgIcon('coin', 12) + '</span>';
+        (function (OPT) { b.onclick = function () { startWager(OPT); }; })(w);
+        list.appendChild(b);
       }
     }
 
     var logoTaps = 0, logoTmr = null, resetArm = false;
     function syncAdminUI() {
-      $('adm-inf').textContent = 'Безлимит (∞): ' + (S.admInf ? 'ВКЛ' : 'ВЫКЛ');
+      $('adm-inf').textContent = 'Безлимитные монеты (∞): ' + (S.admInf ? 'ВКЛ' : 'ВЫКЛ');
       $('adm-inf').className = 'adm-btn' + (S.admInf ? ' acc' : '');
       resetArm = false;
-      $('adm-reset').textContent = 'Полный сброс прогресса';
+      $('adm-reset').textContent = 'Полный сброс';
     }
 
     /* =========================================================================
-       11. WIRE EVENTS & INIT
+       11. WIRE EVENTS & SAFE BOOT
        ========================================================================= */
     function initEvents() {
+      $('err-close').onclick = function () { $('err-banner').classList.remove('show'); };
       $('cta-btn').onclick = function () { openLevel(nextOpenLvl()); };
-      $('btn-back').onclick = function () { switchScreen('map'); };
-      $('btn-check').onclick = checkErrorsFree;
+      $('wager-cta').onclick = function () { renderWagerModal(); $('wager-modal').classList.add('show'); };
+      $('wager-close').onclick = function () { $('wager-modal').classList.remove('show'); };
+      $('wager-modal').onclick = function (e) { if (e.target === $('wager-modal')) $('wager-modal').classList.remove('show'); };
+
+      $('btn-back').onclick = requestLeaveGame;
       $('btn-hint').onclick = openHintMenu;
       $('hint-backdrop').onclick = closeHintMenu;
       $('clue-prev').onclick = function () { selectWord(selWordId - 1); };
@@ -2167,25 +2728,35 @@
 
       $('win-next').onclick = function () {
         $('win-modal').classList.remove('show');
-        if (G && G.lvl < TOTAL) openLevel(G.lvl + 1);
+        if (G && G.lvl && G.lvl < TOTAL) openLevel(G.lvl + 1);
       };
       $('win-map').onclick = function () {
         $('win-modal').classList.remove('show');
         switchScreen('map');
       };
 
-      $('btn-themes').onclick = function () { renderThemeShop(); $('theme-modal').classList.add('show'); };
-      $('theme-close').onclick = function () { $('theme-modal').classList.remove('show'); };
-      $('theme-modal').onclick = function (e) { if (e.target === $('theme-modal')) $('theme-modal').classList.remove('show'); };
+      $('cfm-ok').onclick = function () { var fn = confirmCb; closeConfirm(); if (fn) fn(); };
+      $('cfm-cancel').onclick = closeConfirm;
+      $('confirm-modal').onclick = function (e) { if (e.target === $('confirm-modal')) closeConfirm(); };
 
+      $('btn-shop').onclick = function () { renderShop(); $('shop-modal').classList.add('show'); };
+      $('shop-close').onclick = function () { $('shop-modal').classList.remove('show'); };
+      $('shop-modal').onclick = function (e) { if (e.target === $('shop-modal')) $('shop-modal').classList.remove('show'); };
+      var sTabs = $('shop-tabs').querySelectorAll('.shop-tab');
+      for (var t = 0; t < sTabs.length; t++) {
+        (function (TB) {
+          TB.onclick = function () { shopTab = TB.dataset.tab; renderShop(); haptic('select'); };
+        })(sTabs[t]);
+      }
+
+      // Hidden Tester Panel (5 taps on CROSSLY, Telegram ID 1898038424 only)
       $('app-logo').onclick = function () {
         if (!isAdmin()) return;
         logoTaps++;
         clearTimeout(logoTmr);
         logoTmr = setTimeout(function () { logoTaps = 0; }, 2500);
         if (logoTaps >= 5) {
-          logoTaps = 0;
-          syncAdminUI();
+          logoTaps = 0; syncAdminUI();
           $('adm-modal').classList.add('show');
           haptic('success');
         }
@@ -2203,32 +2774,39 @@
         $('adm-modal').classList.remove('show');
         openLevel(v);
       };
-      $('adm-gtimer').onclick = function () { if (!isAdmin()) return; S.dLast = 0; saveState(); renderDaily(); toast('Таймер подарка сброшен'); };
-      $('adm-gstreak').onclick = function () { if (!isAdmin()) return; S.dLast = 0; S.dStreak = 0; saveState(); renderDaily(); toast('Серия подарков сброшена'); };
-      $('adm-rthemes').onclick = function () { if (!isAdmin()) return; S.themes = ['dark','light']; applyTheme('dark'); saveState(); toast('Темы сброшены'); };
+      $('adm-gtimer').onclick = function () { if (!isAdmin()) return; S.dLast = 0; saveState(); renderDaily(); toast('Таймер 24ч сброшен'); };
+      $('adm-gmiss').onclick = function () {
+        if (!isAdmin()) return;
+        S.dLast = Date.now() - 50 * 3600000;
+        if (S.dDay === 0) S.dDay = 2;
+        saveState(); renderDaily();
+      };
+      $('adm-gweek').onclick = function () { if (!isAdmin()) return; S.dLast = 0; S.dDay = 0; S.dWeek = 1; saveState(); renderDaily(); toast('Неделя сброшена'); };
+      $('adm-addsh').onclick = function () { if (!isAdmin()) return; S.shields = Math.min(SHIELD_MAX, S.shields + 1); saveState(); renderDaily(); toast('Щитов: ' + S.shields + '/' + SHIELD_MAX); };
+      $('adm-rshop').onclick = function () {
+        if (!isAdmin()) return;
+        S.themes = ['dark','light']; S.theme = 'dark';
+        S.tiles = ['classic']; S.tile = 'classic';
+        S.fonts = ['sans']; S.font = 'sans';
+        S.stageKeys = []; S.shields = 0;
+        applyAppearance(); saveState(); renderMap(); toast('Покупки и ключи сброшены');
+      };
       $('adm-reset').onclick = function () {
         if (!isAdmin()) return;
-        if (!resetArm) {
-          resetArm = true;
-          $('adm-reset').textContent = 'Нажмите ещё раз для подтверждения';
-          return;
-        }
+        if (!resetArm) { resetArm = true; $('adm-reset').textContent = 'Нажмите ещё раз для сброса'; return; }
         try {
-          localStorage.removeItem(S_KEY);
-          localStorage.removeItem(LEG_KEY);
+          localStorage.removeItem(S_KEY); localStorage.removeItem(LEG_KEY);
           for (var l = 1; l <= TOTAL; l++) localStorage.removeItem(DRAFT_PRE + l);
         } catch (e) {}
-        S = { done: [], clean: [], coins: 50, theme: 'dark', themes: ['dark','light'], dLast: 0, dStreak: 0, admInf: false, admAll: false, ts: Date.now() };
+        S = defaultState(); S.ts = Date.now();
         stageOpenMap = {};
-        applyTheme('dark'); saveState(); updateCoinsUI(false); renderMap();
+        applyAppearance(); saveState(); updateCoinsUI(false); renderMap();
         $('adm-modal').classList.remove('show');
         toast('Прогресс полностью сброшен');
       };
 
       window.addEventListener('resize', updateGridSize);
-      if (typeof ResizeObserver !== 'undefined') {
-        new ResizeObserver(updateGridSize).observe(elGridWrap);
-      }
+      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(updateGridSize).observe(elGridWrap);
       dailyTick = setInterval(function () {
         var el = $('daily-tmr');
         if (!el || curScreen !== 'map') return;
@@ -2244,9 +2822,9 @@
         if (!tg) return;
         tg.ready();
         tg.expand();
-        applyTheme(S.theme);
+        applyAppearance();
         if (tg.BackButton && tg.BackButton.onClick) {
-          tg.BackButton.onClick(function () { if (curScreen === 'game') switchScreen('map'); });
+          tg.BackButton.onClick(function () { if (curScreen === 'game') requestLeaveGame(); });
         }
         if (tg.onEvent) tg.onEvent('viewportChanged', updateGridSize);
         if (tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9')) {
@@ -2264,7 +2842,7 @@
     function boot() {
       try {
         loadState();
-        applyTheme(S.theme);
+        applyAppearance();
         hydrateStaticIcons();
         buildKeyboard();
         initEvents();
