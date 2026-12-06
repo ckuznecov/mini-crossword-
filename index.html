@@ -1,11 +1,9 @@
-```html
 <!DOCTYPE html>
 <html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>CROSSLY — Мини-кроссворды</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     /* =========================================================================
        1. DESIGN TOKENS & THEMES ("Матовый графит" / "Тёплая бумага")
@@ -21,9 +19,12 @@
       --accent-hover: #E5A961;
       --accent-text: #141619;
       --word-tint: #252B36;
-      --solved-bg: #2B4236;
+      --solved-bg: #274434;
       --solved-border: #3F6B54;
       --solved-text: #82C993;
+      --revealed-bg: #2C3A32;
+      --revealed-border: #9E8248;
+      --revealed-text: #E5C17B;
       --error-bg: #3D2126;
       --error-border: #CF6679;
       --error-text: #F2A0AE;
@@ -34,7 +35,9 @@
       --key-pressed: #434955;
       --key-back-bg: #1F2228;
       --locked-card: #171A1F;
-      --shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+      --theme-locked-bg: rgba(217, 155, 82, 0.06);
+      --theme-locked-border: rgba(217, 155, 82, 0.45);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
@@ -43,16 +46,19 @@
       --bg: #F3EFE6;
       --surface: #EAE3D5;
       --cell: #FFFFFF;
-      --border: #D8D0C0;
+      --border: #D1CBBE;
       --text: #2B2A27;
       --muted: #766F62;
-      --accent: #C47E35;
+      --accent: #C4803B;
       --accent-hover: #B5712B;
       --accent-text: #FFFFFF;
       --word-tint: #EAE2D3;
-      --solved-bg: #D8EBDC;
+      --solved-bg: #D5EBD7;
       --solved-border: #7BB086;
-      --solved-text: #255730;
+      --solved-text: #2C5432;
+      --revealed-bg: #EFE7D4;
+      --revealed-border: #C4803B;
+      --revealed-text: #7A4B16;
       --error-bg: #F5D5D8;
       --error-border: #CF6679;
       --error-text: #96242E;
@@ -63,6 +69,8 @@
       --key-pressed: #DFD6C5;
       --key-back-bg: #DAD0BD;
       --locked-card: #EBE4D6;
+      --theme-locked-bg: rgba(196, 128, 59, 0.09);
+      --theme-locked-border: rgba(196, 128, 59, 0.52);
       --shadow: 0 10px 28px rgba(43, 42, 39, 0.16);
     }
 
@@ -77,6 +85,7 @@
 
     html, body {
       width: 100vw;
+      height: 100vh;
       height: 100dvh;
       overflow: hidden;
       background-color: var(--bg);
@@ -138,6 +147,8 @@
       flex-shrink: 0;
       border-bottom: 1px solid var(--border);
       background: var(--bg);
+      position: relative;
+      z-index: 20;
     }
 
     .brand-group {
@@ -202,8 +213,13 @@
       color: var(--accent);
     }
 
+    .icon-btn.menu-open {
+      border-color: var(--accent);
+      background: var(--word-tint);
+    }
+
     /* =========================================================================
-       4. MAP SCREEN (STRICTLY 5 LEVELS PER ROW)
+       4. MAP SCREEN (STAGE PROGRESS + DISTINCT THEMED GOAL CARDS)
        ========================================================================= */
     .continue-bar {
       padding: 12px 14px 8px;
@@ -247,8 +263,9 @@
 
     .stage-head {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
+      gap: 8px;
       margin-bottom: 9px;
       padding: 0 2px;
     }
@@ -261,7 +278,26 @@
 
     .stage-meta {
       font-size: 12px;
+      font-weight: 600;
       color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .stage-prog-active {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .stage-prog-done {
+      color: var(--solved-text);
+      background: var(--solved-bg);
+      border: 1px solid var(--solved-border);
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
     }
 
     .levels-grid {
@@ -281,8 +317,9 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 4px;
+      padding: 3px 2px;
       cursor: pointer;
+      overflow: hidden;
       transition: transform 0.1s ease, border-color 0.15s ease, background-color 0.15s ease;
     }
 
@@ -290,35 +327,63 @@
       transform: scale(0.94);
     }
 
+    .level-card.locked {
+      background: var(--locked-card);
+      color: var(--muted);
+      opacity: 0.44;
+    }
+
+    /* Themed milestone cards stand out clearly even when locked */
     .level-card.themed {
-      border-color: rgba(217, 155, 82, 0.55);
+      border-color: var(--accent);
+    }
+
+    .level-card.themed.locked {
+      background: var(--theme-locked-bg);
+      border-color: var(--theme-locked-border);
+      opacity: 0.82;
+      color: var(--text);
     }
 
     .level-card.current {
       border: 1.5px solid var(--accent);
-      box-shadow: 0 0 0 1px rgba(217, 155, 82, 0.25);
+      box-shadow: 0 0 0 1px rgba(217, 155, 82, 0.28);
     }
 
     .level-card.done {
       background: var(--solved-bg);
       border-color: var(--solved-border);
       color: var(--solved-text);
+      opacity: 1;
     }
 
-    .level-card.locked {
-      background: var(--locked-card);
-      color: var(--muted);
-      opacity: 0.54;
+    .level-card.themed.done {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px rgba(217, 155, 82, 0.25);
+    }
+
+    .lvl-top-row {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      line-height: 1;
+    }
+
+    .lvl-emoji {
+      font-size: 11px;
+      line-height: 1;
     }
 
     .lvl-num {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       line-height: 1;
     }
 
     .lvl-theme-label {
-      margin-top: 4px;
+      margin-top: 3px;
+      padding: 0 3px;
       font-size: 9px;
       font-weight: 700;
       color: var(--accent);
@@ -326,31 +391,32 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      line-height: 1.1;
+      line-height: 1.05;
+      letter-spacing: -0.1px;
     }
 
     .level-card.done .lvl-theme-label {
       color: var(--solved-text);
     }
 
-    .level-card.locked .lvl-theme-label {
-      color: var(--muted);
+    .level-card.themed.locked .lvl-theme-label {
+      color: var(--accent);
     }
 
     .lvl-corner {
       position: absolute;
-      top: 4px;
-      right: 4px;
-      width: 12px;
-      height: 12px;
+      top: 3px;
+      right: 3px;
+      width: 11px;
+      height: 11px;
       display: flex;
       align-items: center;
       justify-content: center;
     }
 
     .lvl-corner svg {
-      width: 11px;
-      height: 11px;
+      width: 10px;
+      height: 10px;
       stroke: currentColor;
       fill: none;
       stroke-width: 2.3;
@@ -358,20 +424,19 @@
       stroke-linejoin: round;
     }
 
-    .lvl-corner.theme-dot svg {
+    .level-card.themed.locked .lvl-corner {
       color: var(--accent);
-      fill: var(--accent);
-      stroke: none;
+      opacity: 0.85;
     }
 
     /* =========================================================================
-       5. GAME SCREEN & FIXED-PIXEL GRID (ZERO CELL JUMPING)
+       5. GAME SCREEN, FLOATING HINT MENU & FIXED-PIXEL GRID
        ========================================================================= */
     .game-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
+      gap: 5px;
+      padding: 6px 11px;
       border-radius: 11px;
       background: var(--cell);
       border: 1px solid var(--border);
@@ -379,15 +444,110 @@
       font-weight: 700;
       min-width: 0;
       overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .game-pill.themed-pill {
+      border-color: var(--theme-locked-border);
     }
 
     .game-pill-theme {
-      font-size: 11px;
-      font-weight: 700;
       color: var(--accent);
-      white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    /* Floating Hint Menu (never shifts grid!) */
+    .hint-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 140;
+      display: none;
+      background: rgba(0, 0, 0, 0.28);
+    }
+
+    .hint-backdrop.show {
+      display: block;
+    }
+
+    .hint-menu {
+      position: fixed;
+      top: calc(var(--safe-top) + 58px);
+      right: 12px;
+      width: min(264px, calc(100vw - 24px));
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: var(--shadow);
+      z-index: 150;
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      transform-origin: top right;
+      animation: hintPop 0.14s ease-out;
+    }
+
+    .hint-menu.show {
+      display: flex;
+    }
+
+    @keyframes hintPop {
+      from { opacity: 0; transform: scale(0.94) translateY(-4px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .hint-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 10px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+
+    .hint-option:active {
+      background: var(--word-tint);
+    }
+
+    .hint-opt-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--cell);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .hint-opt-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .hint-opt-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .hint-opt-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+      line-height: 1.2;
     }
 
     .grid-wrap {
@@ -443,13 +603,20 @@
       border-color: var(--border);
     }
 
-    .cell.locked {
+    .cell.revealed {
+      background: var(--revealed-bg);
+      border-color: var(--revealed-border);
+      color: var(--revealed-text);
+    }
+
+    .cell.correct {
       background: var(--solved-bg);
       border-color: var(--solved-border);
       color: var(--solved-text);
     }
 
-    .cell.locked.in-word {
+    .cell.correct.in-word,
+    .cell.revealed.in-word {
       border-color: var(--accent);
     }
 
@@ -482,8 +649,13 @@
       opacity: 0.8;
     }
 
-    .cell.locked .cell-num {
+    .cell.correct .cell-num {
       color: var(--solved-text);
+      opacity: 0.82;
+    }
+
+    .cell.revealed .cell-num {
+      color: var(--revealed-text);
       opacity: 0.82;
     }
 
@@ -508,6 +680,17 @@
     .cell.pulse-skip {
       animation: pulseSkip 0.28s ease-out;
       z-index: 4;
+    }
+
+    @keyframes pulseReveal {
+      0% { transform: scale(0.88); box-shadow: 0 0 0 0 rgba(217, 155, 82, 0.55); }
+      55% { transform: scale(1.1); box-shadow: 0 0 0 6px rgba(217, 155, 82, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(217, 155, 82, 0); }
+    }
+
+    .cell.pulse-reveal {
+      animation: pulseReveal 0.38s ease-out;
+      z-index: 5;
     }
 
     @keyframes gentleShake {
@@ -625,6 +808,7 @@
     }
 
     .kb-spacer {
+      height: clamp(46px, 6.6vh, 54px);
       height: clamp(46px, 6.6dvh, 54px);
       visibility: hidden;
       pointer-events: none;
@@ -632,6 +816,7 @@
 
     .kb-key {
       position: relative;
+      height: clamp(46px, 6.6vh, 54px);
       height: clamp(46px, 6.6dvh, 54px);
       border-radius: 7px;
       border: 1px solid var(--key-border);
@@ -860,7 +1045,7 @@
   <div id="err-banner" role="alert"></div>
 
   <!-- =========================================================================
-       SCREEN 1: LEVEL MAP (VISIBLE BY DEFAULT)
+       SCREEN 1: LEVEL MAP (VISIBLE IMMEDIATELY, EVEN WITHOUT NETWORK/SDK)
        ========================================================================= -->
   <div id="screen-map" class="screen active">
     <div class="topbar">
@@ -874,7 +1059,7 @@
     </div>
 
     <div class="continue-bar">
-      <button type="button" class="continue-btn" id="continue-btn">Продолжить: Уровень 1</button>
+      <button type="button" class="continue-btn" id="continue-btn">▶ Продолжить: Уровень 1 • 5×5</button>
     </div>
 
     <div class="map-scroll" id="map-scroll"></div>
@@ -889,13 +1074,12 @@
         <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
       </button>
 
-      <div class="game-pill">
+      <div class="game-pill" id="game-pill">
         <span id="game-lvl-label">Уровень 1</span>
-        <span class="game-pill-theme" id="game-theme-label"></span>
       </div>
 
       <div class="topbar-actions">
-        <button type="button" class="icon-btn accent-icon" id="hint-btn" aria-label="Открыть букву">
+        <button type="button" class="icon-btn accent-icon" id="hint-btn" aria-label="Подсказки" aria-expanded="false">
           <svg viewBox="0 0 24 24">
             <path d="M9 18h6"></path>
             <path d="M10 22h4"></path>
@@ -908,7 +1092,6 @@
             <polyline points="8.5 12.5 11 15 16 9.5"></polyline>
           </svg>
         </button>
-        <button type="button" class="icon-btn" id="theme-btn-game" aria-label="Сменить тему"></button>
       </div>
     </div>
 
@@ -930,6 +1113,32 @@
     </div>
 
     <div class="keyboard" id="keyboard"></div>
+  </div>
+
+  <!-- Floating Hint Menu Overlay (3 hint types) -->
+  <div class="hint-backdrop" id="hint-backdrop"></div>
+  <div class="hint-menu" id="hint-menu" role="menu">
+    <button type="button" class="hint-option" id="hint-letter-btn" role="menuitem">
+      <span class="hint-opt-icon">🔤</span>
+      <span class="hint-opt-text">
+        <span class="hint-opt-title">Открыть букву</span>
+        <span class="hint-opt-sub">Текущая клетка</span>
+      </span>
+    </button>
+    <button type="button" class="hint-option" id="hint-word-btn" role="menuitem">
+      <span class="hint-opt-icon">📝</span>
+      <span class="hint-opt-text">
+        <span class="hint-opt-title">Открыть слово</span>
+        <span class="hint-opt-sub">Всё активное слово</span>
+      </span>
+    </button>
+    <button type="button" class="hint-option" id="hint-random3-btn" role="menuitem">
+      <span class="hint-opt-icon">✨</span>
+      <span class="hint-opt-text">
+        <span class="hint-opt-title">3 случайные буквы</span>
+        <span class="hint-opt-sub">По всему кроссворду</span>
+      </span>
+    </button>
   </div>
 
   <!-- Floating key preview popup -->
@@ -1019,11 +1228,6 @@
       '<polyline points="20 6 9 17 4 12"></polyline>' +
       '</svg>';
 
-    var SVG_STAR =
-      '<svg viewBox="0 0 24 24">' +
-      '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>' +
-      '</svg>';
-
     var SVG_BACKSPACE =
       '<svg viewBox="0 0 24 24" aria-hidden="true">' +
       '<path d="M21 5H9l-6 7 6 7h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"></path>' +
@@ -1032,7 +1236,7 @@
       '</svg>';
 
     /* =========================================================================
-       2. LEVEL PROGRESSION & DICTIONARIES (10 RESERVED THEMES + 400+ GENERAL)
+       2. LEVEL PROGRESSION & DICTIONARIES (10 RESERVED THEMES + 420+ GENERAL)
        ========================================================================= */
     var TOTAL_LEVELS = 50;
 
@@ -1043,21 +1247,19 @@
       { id: 4, name: 'Испытание',      from: 36, to: 50, size: 8, minW: 7, maxW: 8 }
     ];
 
-    // 10 dedicated reserved themed word pools (never mixed into normal levels)
     var THEMES = {
-      5:  { name: 'Еда',       raw: 'СУП:Жидкое первое блюдо|СЫР:Молочный продукт с дырками|ХЛЕБ:Выпечка к каждому обеду|КАША:Крупа на молоке или воде|ТОРТ:Сладкий праздничный десерт|ПЛОВ:Рис с мясом и морковью|БЛИН:Тонкая жареная лепешка|БОРЩ:Красный свекольный суп|ОМЛЕТ:Блюдо из взбитых яиц|САЛАТ:Смесь нарезанных овощей|КЕФИР:Кисломолочный напиток|ПИЦЦА:Итальянская лепешка с начинкой|ВАФЛЯ:Хрустящее печенье в клеточку|ЗЕФИР:Воздушное фруктовое лакомство' },
-      10: { name: 'Природа',   raw: 'ЛЕС:Множество деревьев рядом|РЕКА:Большой поток пресной воды|ГОРА:Высокая вершина суши|ОЗЕРО:Замкнутый природный водоем|ТУМАН:Облако у самой земли|ГРОЗА:Дождь с громом и молнией|РОСА:Капли влаги на утренней траве|ВЕТЕР:Движение воздушных масс|РУЧЕЙ:Маленький быстрый поток|БОЛОТО:Топкий сырой участок суши|ПОЛЯНА:Открытое место среди деревьев|ОПУШКА:Край лесного массива|РОДНИК:Бьющий из земли источник|ОВРАГ:Глубокая впадина на склоне' },
-      15: { name: 'Космос',    raw: 'ЛУНА:Естественный спутник Земли|МАРС:Красная планета системы|ЗВЕЗДА:Светящийся газовый шар|КОМЕТА:Небесное тело с хвостом|ОРБИТА:Путь движения планеты|РАКЕТА:Аппарат для полета в небо|САТУРН:Планета с яркими кольцами|ВЕНЕРА:Самая горячая планета|КОСМОС:Бескрайнее пространство|МЕТЕОР:Сгорающий в атмосфере камень|СОЛНЦЕ:Центральное светило системы|НЕПТУН:Далекий синий ледяной гигант|КРАТЕР:Воронка от падения метеорита|ПЛУТОН:Карликовая планета на краю системы' },
-      20: { name: 'Кино',      raw: 'КАДР:Один снимок на кинопленке|РОЛЬ:Образ, играемый артистом|АКТЕР:Исполнитель ролей на экране|ЭКРАН:Поверхность для показа фильма|СЦЕНА:Эпизод фильма или спектакля|СЮЖЕТ:Основа событий в истории|ЖАНР:Категория фильма по стилю|КАМЕРА:Прибор для съемки видео|МОНТАЖ:Склейка отснятых эпизодов|ДУБЛЬ:Повторная съемка одного кадра|ФИЛЬМ:Художественная кинокартина|БОЕВИК:Динамичный фильм с погонями|ТРИЛЛЕР:Напряженный остросюжетный фильм|АФИША:Плакат с анонсом премьеры' },
-      25: { name: 'География', raw: 'КАРТА:Чертеж земной поверхности|МОРЕ:Часть мирового океана|ОСТРОВ:Суша, окруженная водой|ПОЛЮС:Крайняя точка оси планеты|ПУСТЫНЯ:Засушливая область с песком|КОМПАС:Прибор для поиска севера|ГЛОБУС:Объемная модель Земли|СТЕПЬ:Широкая равнина без лесов|ЗАЛИВ:Часть моря, вдающаяся в сушу|ПРОЛИВ:Узкая вода между берегами|МАТЕРИК:Огромный массив суши|ЭКВАТОР:Линия, делящая Землю пополам|ОКЕАН:Крупнейший водный бассейн планеты|ДОЛИНА:Низина вдоль течения реки' },
-      30: { name: 'Спорт',     raw: 'МЯЧ:Снаряд для футбола и тенниса|ГОЛ:Забитый в ворота снаряд|БЕГ:Скоростное движение ногами|БОКС:Поединок на ринге в перчатках|ШАЙБА:Резиновый диск для хоккея|РАКЕТКА:Снаряд для игры в теннис|ФИНИШ:Конечная линия дистанции|СТАРТ:Начало спортивного забега|ТЕННИС:Игра через сетку на корте|ФУТБОЛ:Командная игра ногами|МЕДАЛЬ:Награда за призовое место|ТРЕНЕР:Наставник спортивной команды|ТАЙМ:Половина футбольного матча|МАТЧ:Спортивное состязание команд' },
-      35: { name: 'Музыка',    raw: 'НОТА:Знак музыкального звука|РИТМ:Чередование длительностей|АККОРД:Созвучие нескольких нот|ГИТАРА:Шестиструнный инструмент|РОЯЛЬ:Большой концертный инструмент|ХОР:Коллектив поющих людей|ОПЕРА:Музыкальный спектакль|ВАЛЬС:Плавный танец в три четверти|ФЛЕЙТА:Духовой инструмент|БАРАБАН:Ударный инструмент с мембраной|МЕЛОДИЯ:Главный напев произведения|СКРИПКА:Смычковый инструмент|ГАММА:Последовательность звуков по высоте|ПЕСНЯ:Вокальное произведение со словами' },
-      40: { name: 'Город',     raw: 'УЛИЦА:Дорога между рядами домов|МОСТ:Переправа через реку|ПАРК:Зеленая зона для прогулок|МЕТРО:Подземная железная дорога|ВОКЗАЛ:Станция отправления поездов|СКВЕР:Небольшой городской сад|ПЛОЩАДЬ:Открытое место в центре|ТРАМВАЙ:Рельсовый городской транспорт|АВТОБУС:Пассажирский дорожный транспорт|ТРОТУАР:Дорожка для пешеходов|ФОНАРЬ:Уличный источник света|АПТЕКА:Место продажи лекарств|БУЛЬВАР:Широкая аллея вдоль дороги|КВАРТАЛ:Участок застройки между улицами' },
-      45: { name: 'Дом',       raw: 'ОКНО:Проем в стене для света|ДВЕРЬ:Вход в комнату или жилище|СТОЛ:Мебель для еды и работы|СТУЛ:Мебель для сидения со спинкой|ДИВАН:Мягкая мебель для отдыха|ШКАФ:Мебель для хранения одежды|КОВЕР:Тканое покрытие для пола|ЛАМПА:Домашний светильник|КУХНЯ:Комната для готовки еды|БАЛКОН:Площадка на фасаде здания|КРОВАТЬ:Мебель для ночного сна|ЗЕРКАЛО:Стекло с отражением|КОМНАТА:Отдельное помещение в квартире|ПОТОЛОК:Верхнее перекрытие помещения' },
-      50: { name: 'Техника',   raw: 'ДИСПЛЕЙ:Экран электронного прибора|КАБЕЛЬ:Провод в защитной оболочке|РОБОТ:Автоматическая умная машина|ДАТЧИК:Прибор измерения сигналов|МОТОР:Двигатель механизма|СЕРВЕР:Мощный сетевой компьютер|МОДЕМ:Устройство связи с сетью|ПЛАТА:Основа с микросхемами|КНОПКА:Элемент нажатия на панели|ДИНАМИК:Излучатель звука в приборе|БАТАРЕЯ:Источник питания гаджета|МОНИТОР:Устройство вывода изображения ПК|ПРИНТЕР:Аппарат для печати документов|СКАНЕР:Устройство оцифровки бумаг' }
+      5:  { name: 'Еда',       icon: '🍽️', raw: 'СУП:Жидкое первое блюдо|СЫР:Молочный продукт с дырками|ХЛЕБ:Выпечка к каждому обеду|КАША:Крупа на молоке или воде|ТОРТ:Сладкий праздничный десерт|ПЛОВ:Рис с мясом и морковью|БЛИН:Тонкая жареная лепешка|БОРЩ:Красный свекольный суп|ОМЛЕТ:Блюдо из взбитых яиц|САЛАТ:Смесь нарезанных овощей|КЕФИР:Кисломолочный напиток|ПИЦЦА:Итальянская лепешка с начинкой|ВАФЛЯ:Хрустящее печенье в клеточку|ЗЕФИР:Воздушное фруктовое лакомство' },
+      10: { name: 'Природа',   icon: '🌿', raw: 'ЛЕС:Множество деревьев рядом|РЕКА:Большой поток пресной воды|ГОРА:Высокая вершина суши|ОЗЕРО:Замкнутый природный водоем|ТУМАН:Облако у самой земли|ГРОЗА:Дождь с громом и молнией|РОСА:Капли влаги на утренней траве|ВЕТЕР:Движение воздушных масс|РУЧЕЙ:Маленький быстрый поток|БОЛОТО:Топкий сырой участок суши|ПОЛЯНА:Открытое место среди деревьев|ОПУШКА:Край лесного массива|РОДНИК:Бьющий из земли источник|ОВРАГ:Глубокая впадина на склоне' },
+      15: { name: 'Космос',    icon: '🪐', raw: 'ЛУНА:Естественный спутник Земли|МАРС:Красная планета системы|ЗВЕЗДА:Светящийся газовый шар|КОМЕТА:Небесное тело с хвостом|ОРБИТА:Путь движения планеты|РАКЕТА:Аппарат для полета в небо|САТУРН:Планета с яркими кольцами|ВЕНЕРА:Самая горячая планета|КОСМОС:Бескрайнее пространство|МЕТЕОР:Сгорающий в атмосфере камень|СОЛНЦЕ:Центральное светило системы|НЕПТУН:Далекий синий ледяной гигант|КРАТЕР:Воронка от падения метеорита|ПЛУТОН:Карликовая планета на краю системы' },
+      20: { name: 'Кино',      icon: '🎬', raw: 'КАДР:Один снимок на кинопленке|РОЛЬ:Образ, играемый артистом|АКТЕР:Исполнитель ролей на экране|ЭКРАН:Поверхность для показа фильма|СЦЕНА:Эпизод фильма или спектакля|СЮЖЕТ:Основа событий в истории|ЖАНР:Категория фильма по стилю|КАМЕРА:Прибор для съемки видео|МОНТАЖ:Склейка отснятых эпизодов|ДУБЛЬ:Повторная съемка одного кадра|ФИЛЬМ:Художественная кинокартина|БОЕВИК:Динамичный фильм с погонями|ТРИЛЛЕР:Напряженный остросюжетный фильм|АФИША:Плакат с анонсом премьеры' },
+      25: { name: 'География', icon: '🌍', raw: 'КАРТА:Чертеж земной поверхности|МОРЕ:Часть мирового океана|ОСТРОВ:Суша, окруженная водой|ПОЛЮС:Крайняя точка оси планеты|ПУСТЫНЯ:Засушливая область с песком|КОМПАС:Прибор для поиска севера|ГЛОБУС:Объемная модель Земли|СТЕПЬ:Широкая равнина без лесов|ЗАЛИВ:Часть моря, вдающаяся в сушу|ПРОЛИВ:Узкая вода между берегами|МАТЕРИК:Огромный массив суши|ЭКВАТОР:Линия, делящая Землю пополам|ОКЕАН:Крупнейший водный бассейн планеты|ДОЛИНА:Низина вдоль течения реки' },
+      30: { name: 'Спорт',     icon: '⚽', raw: 'МЯЧ:Снаряд для футбола и тенниса|ГОЛ:Забитый в ворота снаряд|БЕГ:Скоростное движение ногами|БОКС:Поединок на ринге в перчатках|ШАЙБА:Резиновый диск для хоккея|РАКЕТКА:Снаряд для игры в теннис|ФИНИШ:Конечная линия дистанции|СТАРТ:Начало спортивного забега|ТЕННИС:Игра через сетку на корте|ФУТБОЛ:Командная игра ногами|МЕДАЛЬ:Награда за призовое место|ТРЕНЕР:Наставник спортивной команды|ТАЙМ:Половина футбольного матча|МАТЧ:Спортивное состязание команд' },
+      35: { name: 'Музыка',    icon: '🎵', raw: 'НОТА:Знак музыкального звука|РИТМ:Чередование длительностей|АККОРД:Созвучие нескольких нот|ГИТАРА:Шестиструнный инструмент|РОЯЛЬ:Большой концертный инструмент|ХОР:Коллектив поющих людей|ОПЕРА:Музыкальный спектакль|ВАЛЬС:Плавный танец в три четверти|ФЛЕЙТА:Духовой инструмент|БАРАБАН:Ударный инструмент с мембраной|МЕЛОДИЯ:Главный напев произведения|СКРИПКА:Смычковый инструмент|ГАММА:Последовательность звуков по высоте|ПЕСНЯ:Вокальное произведение со словами' },
+      40: { name: 'Город',     icon: '🏙️', raw: 'УЛИЦА:Дорога между рядами домов|МОСТ:Переправа через реку|ПАРК:Зеленая зона для прогулок|МЕТРО:Подземная железная дорога|ВОКЗАЛ:Станция отправления поездов|СКВЕР:Небольшой городской сад|ПЛОЩАДЬ:Открытое место в центре|ТРАМВАЙ:Рельсовый городской транспорт|АВТОБУС:Пассажирский дорожный транспорт|ТРОТУАР:Дорожка для пешеходов|ФОНАРЬ:Уличный источник света|АПТЕКА:Место продажи лекарств|БУЛЬВАР:Широкая аллея вдоль дороги|КВАРТАЛ:Участок застройки между улицами' },
+      45: { name: 'Дом',       icon: '🏠', raw: 'ОКНО:Проем в стене для света|ДВЕРЬ:Вход в комнату или жилище|СТОЛ:Мебель для еды и работы|СТУЛ:Мебель для сидения со спинкой|ДИВАН:Мягкая мебель для отдыха|ШКАФ:Мебель для хранения одежды|КОВЕР:Тканое покрытие для пола|ЛАМПА:Домашний светильник|КУХНЯ:Комната для готовки еды|БАЛКОН:Площадка на фасаде здания|КРОВАТЬ:Мебель для ночного сна|ЗЕРКАЛО:Стекло с отражением|КОМНАТА:Отдельное помещение в квартире|ПОТОЛОК:Верхнее перекрытие помещения' },
+      50: { name: 'Техника',   icon: '⚙️', raw: 'ДИСПЛЕЙ:Экран электронного прибора|КАБЕЛЬ:Провод в защитной оболочке|РОБОТ:Автоматическая умная машина|ДАТЧИК:Прибор измерения сигналов|МОТОР:Двигатель механизма|СЕРВЕР:Мощный сетевой компьютер|МОДЕМ:Устройство связи с сетью|ПЛАТА:Основа с микросхемами|КНОПКА:Элемент нажатия на панели|ДИНАМИК:Излучатель звука в приборе|БАТАРЕЯ:Источник питания гаджета|МОНИТОР:Устройство вывода изображения ПК|ПРИНТЕР:Аппарат для печати документов|СКАНЕР:Устройство оцифровки бумаг' }
     };
 
-    // 410+ authentic Russian singular nouns (3-7 letters, uppercase, Ё -> Е) disjoint from THEMES
     var GENERAL_RAW = [
       'КОТ:Домашний усатый хищник|ПЕС:Верный четвероногий сторож|РАК:Речной обитатель с клешнями|КИТ:Крупнейшее морское животное|ЖУК:Насекомое с твердыми крыльями|ОСА:Полосатое жалящее насекомое|ЛЕВ:Царь зверей с пышной гривой|ВОЛК:Серый лесной хищник|ЛИСА:Рыжая хитрая зверушка|СЛОН:Крупный зверь с хоботом|ТИГР:Полосатая большая кошка|КРОТ:Подземный слепой зверек|ЕНОТ:Полоскун с маской на морде|БЫК:Крупный рогатый самец|КОЗА:Домашнее рогатое животное|ОВЦА:Шерстяное стадное животное|КОНЬ:Верховое благородное животное|ГУСЬ:Крупная водоплавающая птица|УТКА:Птица тихих прудов|СОВА:Ночная хищная птица|ГРАЧ:Весенняя черная птица|ЧИЖ:Маленькая певчая птичка|ЛОСЬ:Крупный лесной зверь с рогами|ОЛЕНЬ:Зверь с ветвистыми рогами|ЗАЯЦ:Длинноухий пугливый бегун|БЕЛКА:Пушистый зверек с орешками|МЫШЬ:Мелкий серый грызун|КРЫСА:Умный хвостатый грызун|БОБР:Строитель речных плотин|ВЫДРА:Ловкий речной хищник|БАРС:Снежный горный хищник|РЫСЬ:Кошка с кисточками на ушах|ПУМА:Быстрая американская кошка|МОРЖ:Северный зверь с клыками|ТЮЛЕНЬ:Ластоногий житель холодных морей|КРАБ:Морской житель, ходящий боком|СКАТ:Плоская хрящевая рыба|СОМ:Крупная усатая речная рыба|ЩУКА:Зубастая хищная речная рыба|КАРП:Крупная прудовая рыба|ОКУНЬ:Полосатая речная рыба|КАРАСЬ:Золотистая озерная рыба|ФОРЕЛЬ:Пятнистая рыба чистых рек|ТУНЕЦ:Быстрая океаническая рыба|ЛОСОСЬ:Ценная красная рыба|ВЕРБЛЮД:Корабль пустыни с горбами|ЖИРАФ:Самое высокое животное планеты|ЗЕБРА:Полосатая африканская лошадь|НОСОРОГ:Крупный зверь с рогом на носу|БЕГЕМОТ:Массивный житель африканских рек|ПАНДА:Бамбуковый черно-белый медведь|КОАЛА:Сумчатый любитель эвкалипта|КЕНГУРУ:Прыгающий зверь с сумкой|ПИНГВИН:Нелетающая птица Антарктиды|ДЕЛЬФИН:Умное морское млекопитающее|АКУЛА:Грозная хищная рыба океана|МЕДУЗА:Прозрачный обитатель моря|ЛЯГУШКА:Зеленая земноводная прыгунья|БАБОЧКА:Насекомое с яркими крыльями|ПЧЕЛА:Трудолюбивый сборщик нектара|МУРАВЕЙ:Сильное лесное насекомое|ПАУК:Мастер плетения тонких сетей|УЛИТКА:Медлительный моллюск с домиком|ОРЕЛ:Гордая крупная хищная птица|СОКОЛ:Стремительная ловчая птица|ЯСТРЕБ:Лесная хищная птица|ВОРОНА:Умная серо-черная птица|СОРОКА:Белобокая любительница блестящего|ВОРОБЕЙ:Маленькая городская птичка|СИНИЦА:Птичка с желтой грудкой|СНЕГИРЬ:Зимняя птица с красной грудкой|ДЯТЕЛ:Лесной доктор деревьев|КУКУШКА:Птица, подбрасывающая яйца|АИСТ:Длинноногая птица на крыше|ЖУРАВЛЬ:Грациозная болотная птица|ЛЕБЕДЬ:Белоснежная птица с длинной шеей|ЧАЙКА:Крик этой птицы слышен у моря|ПЕЛИКАН:Птица с мешком под клювом|ПОПУГАЙ:Яркая птица, умеющая говорить|ПАВЛИН:Птица с роскошным хвостом|СТРАУС:Крупная нелетающая птица|КОБРА:Ядовитая змея с капюшоном|ПИТОН:Крупная неядовитая змея|ГАДЮКА:Ядовитая лесная змея|УДАВ:Мощная змея, сжимающая добычу',
       'ДУБ:Могучее лиственное дерево|ИВА:Плакучее дерево у воды|ЕЛЬ:Хвойное новогоднее дерево|КЛЕН:Дерево с резным осенним листом|ЛИПА:Ароматное медоносное дерево|ТОПОЛЬ:Дерево с белым летним пухом|ОСИНА:Дерево с дрожащими листьями|СОСНА:Стройное хвойное дерево|КЕДР:Сибирское дерево с орешками|БЕРЕЗА:Белоствольное русское дерево|РЯБИНА:Дерево с красными гроздьями|ЯСЕНЬ:Высокое дерево с перистыми листьями|ОЛЬХА:Дерево, любящее сырые берега|ПАЛЬМА:Южное дерево с веерной кроной|РОЗА:Цветок с шипами на стебле|ИРИС:Садовый цветок и тягучая конфета|ПИОН:Пышный весенний садовый цветок|ЛИЛИЯ:Благоухающий белый цветок|АСТРА:Осенний лучистый цветок|МАК:Ярко-красный полевой цветок|ЛОТОС:Священный цветок на воде|ТЮЛЬПАН:Весенний цветок в форме бокала|ФИАЛКА:Нежный фиолетовый цветок|СИРЕНЬ:Ароматный майский кустарник|МОХ:Мягкий зеленый ковер в лесу|ГРИБ:Лесной плод со шляпкой|ОРЕХ:Плод в твердой скорлупе|ЛУК:Острый овощ для готовки|СЛИВА:Синий косточковый фрукт|ГРУША:Сладкий плод в форме лампочки|ДЫНЯ:Ароматная желтая бахчевая|АРБУЗ:Большая полосатая ягода|ЛИМОН:Кислый желтый цитрус|ЛАЙМ:Зеленый кислый цитрус|КИВИ:Мохнатый зеленый фрукт|МАНГО:Сладкий тропический плод|ФИНИК:Сладкий плод южной пальмы|ИЗЮМ:Высушенный сладкий виноград|ЯБЛОКО:Популярный садовый фрукт|ВИШНЯ:Кисло-сладкая красная ягода|МАЛИНА:Душистая садовая ягода|КЛЮКВА:Кислая красная болотная ягода|ЧЕРНИКА:Темная лесная ягода для зрения|ТЫКВА:Крупный оранжевый осенний плод|РЕДИС:Хрустящий ранний корнеплод|СВЕКЛА:Бордовый сладкий корнеплод|МОРКОВЬ:Оранжевый хрустящий овощ|КАПУСТА:Овощ из множества листьев|ОГУРЕЦ:Зеленый хрустящий овощ|ТОМАТ:Сочный красный плод для салата|ЧЕСНОК:Острый ароматный овощ дольками|УКРОП:Ароматная пряная зелень|КАМЫШ:Высокое прибрежное растение|БАМБУК:Быстрорастущий тропический злак|КАКТУС:Колючее растение засушливых мест|КЛЕВЕР:Луговая трава с тройным листом|РОМАШКА:Полевой цветок с белыми лепестками|ВАСИЛЕК:Ярко-синий цветок ржаного поля|ЛАНДЫШ:Душистый весенний цветок колокольчиком|ЖАСМИН:Кустарник с ароматными белыми цветами',
@@ -1090,7 +1292,7 @@
         var word = normWord(entries[i].slice(0, sep));
         var clue = entries[i].slice(sep + 1).trim();
         var cNorm = normClue(clue);
-        if (word.length < 3 || word.length > 7) continue;
+        if (word.length < 3 || word.length > 8) continue;
         if (!/^[А-Я]+$/.test(word)) continue;
         if (!cNorm) continue;
         if (seenWords.has(word) || seenClues.has(cNorm)) continue;
@@ -1191,7 +1393,6 @@
     }
 
     function checkMatrixForPinwheelOrSwastika(mat, rows, cols) {
-      // 1) Sliding 5x5 canonical + loose + short-arm templates (both handednesses)
       for (var r0 = 0; r0 <= rows - 5; r0++) {
         for (var c0 = 0; c0 <= cols - 5; c0++) {
           var coreEmpty = 0;
@@ -1202,7 +1403,6 @@
           }
           if (coreEmpty < 3) continue;
 
-          // Clockwise checks
           var cwOuterEmpty = 0;
           for (var co = 0; co < 4; co++) {
             if (!mat[r0 + SWASTIKA_CW_OUTER[co][0]][c0 + SWASTIKA_CW_OUTER[co][1]]) {
@@ -1225,7 +1425,6 @@
             }
           }
 
-          // Counter-clockwise checks
           var ccwOuterEmpty = 0;
           for (var cco = 0; cco < 4; cco++) {
             if (!mat[r0 + SWASTIKA_CCW_OUTER[cco][0]][c0 + SWASTIKA_CCW_OUTER[cco][1]]) {
@@ -1250,7 +1449,6 @@
         }
       }
 
-      // 2) General 4-quadrant pinwheel detection around every interior cross center
       for (var r = 1; r < rows - 1; r++) {
         for (var c = 1; c < cols - 1; c++) {
           if (!mat[r][c]) continue;
@@ -1278,7 +1476,6 @@
             }
             if (armLen < 2) continue;
 
-            // Screen coords (r down, c right): CW perp = (dc, -dr), CCW perp = (-dc, dr)
             var cwDr = dc;
             var cwDc = -dr;
             var ccwDr = -dc;
@@ -1339,15 +1536,10 @@
       }
 
       if (maxR < minR) return false;
-
-      // Full-grid chiral C4 symmetry check
       if (isChiralC4Matrix(filled, size)) return true;
-
-      // Check both active tiles AND negative-space voids
       if (checkMatrixForPinwheelOrSwastika(filled, size, size)) return true;
       if (checkMatrixForPinwheelOrSwastika(empty, size, size)) return true;
 
-      // Check trimmed bounding box for chiral C4 symmetry and localized pinwheels
       var boxH = maxR - minR + 1;
       var boxW = maxC - minC + 1;
       if (boxH >= 5 && boxW >= 5 && (boxH < size || boxW < size)) {
@@ -1416,8 +1608,6 @@
       return a;
     }
 
-    // Strict placement validator:
-    // bit 1 = across, bit 2 = down. Returns crossing count or -1 if invalid.
     function canPlaceWord(grid, dirGrid, size, word, r, c, dir) {
       var len = word.length;
       var dr = dir === 'down' ? 1 : 0;
@@ -1428,7 +1618,6 @@
         return -1;
       }
 
-      // Must have empty cell immediately before start and after end
       var br = r - dr;
       var bc = c - dc;
       if (br >= 0 && bc >= 0 && grid[br][bc] !== null) return -1;
@@ -1448,7 +1637,6 @@
           if (dirGrid[cr][cc] & bit) return -1;
           crossings++;
         } else {
-          // Never touch parallel adjacent filled cells without a valid crossing
           if (dir === 'across') {
             if (cr > 0 && grid[cr - 1][cc] !== null) return -1;
             if (cr + 1 < size && grid[cr + 1][cc] !== null) return -1;
@@ -1489,6 +1677,7 @@
                   level: levelNum,
                   size: size,
                   theme: themeInfo ? themeInfo.name : null,
+                  themeIcon: themeInfo ? themeInfo.icon : null,
                   words: [
                     { dir: 'across', row: r1, col: c1, answer: w1.word, clue: w1.clue, cNorm: w1.cNorm, isThematic: w1.isThematic },
                     { dir: 'down', row: r2, col: c2, answer: w2.word, clue: w2.clue, cNorm: w2.cNorm, isThematic: w2.isThematic }
@@ -1506,6 +1695,7 @@
         level: levelNum,
         size: size,
         theme: themeInfo ? themeInfo.name : null,
+        themeIcon: themeInfo ? themeInfo.icon : null,
         words: [
           { dir: 'across', row: Math.floor(size / 2), col: 0, answer: fallbackWord.word.slice(0, size), clue: fallbackWord.clue, cNorm: fallbackWord.cNorm, isThematic: fallbackWord.isThematic }
         ]
@@ -1533,7 +1723,6 @@
       var best = null;
       var bestScore = -1;
       var MAX_ATTEMPTS = 42;
-      // Distinct seed offset for Level 8 (in addition to universal shape filtering across all 50 levels)
       var levelSeedOffset = (levelNum === 8) ? 79193 : 0;
 
       for (var attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
@@ -1563,7 +1752,6 @@
         }
         if (!starter) starter = candidates[0];
 
-        // Vary starter orientation and slight offset across attempts for organic non-pinwheel layouts
         var startDir = (attempt % 3 === 1) ? 'down' : 'across';
         var shift = (attempt % 3 === 0) ? 0 : ((attempt % 2 === 0) ? -1 : 1);
         var r0, c0;
@@ -1612,7 +1800,6 @@
                   if (cr < 1) continue;
                   var sc = cr * 32 + (entry.isThematic ? 60 : 0) + entry.word.length * 2 + rng();
                   if (sc > bestMoveScore) {
-                    // Reject any incremental placement that creates a swastika/pinwheel shape
                     if (placed.length >= 3 && moveCreatesForbiddenShape(grid, size, entry.word, rr, cc, dir)) {
                       continue;
                     }
@@ -1648,7 +1835,6 @@
           if (!addedAny) break;
         }
 
-        // Hard final gate: discard any layout that violates anti-swastika / pinwheel rules
         if (hasForbiddenShape(grid, size)) {
           continue;
         }
@@ -1669,6 +1855,7 @@
             level: levelNum,
             size: size,
             theme: themeInfo ? themeInfo.name : null,
+            themeIcon: themeInfo ? themeInfo.icon : null,
             words: placed
           };
         }
@@ -1703,9 +1890,97 @@
     }
 
     /* =========================================================================
-       5. MAIN APPLICATION INITIALIZATION
+       5. MAIN APPLICATION INITIALIZATION (NON-BLOCKING FOR iOS WITHOUT VPN)
        ========================================================================= */
+    var tg = null;
+    var tgInitialized = false;
+    var appStarted = false;
+    var onCloudMergedCallback = null;
+    var onViewportChangedCallback = null;
+    var onBackClickedCallback = null;
+    var getActiveThemeCallback = function () { return 'dark'; };
+    var getCurrentScreenCallback = function () { return 'map'; };
+
+    function safeTg(fn) {
+      if (!tg) return;
+      try { fn(tg); } catch (_) {}
+    }
+
+    function syncTgThemeColors(theme) {
+      safeTg(function (w) {
+        var bg = theme === 'light' ? '#F3EFE6' : '#141619';
+        if (typeof w.setHeaderColor === 'function') w.setHeaderColor(bg);
+        if (typeof w.setBackgroundColor === 'function') w.setBackgroundColor(bg);
+      });
+    }
+
+    function haptic(kind) {
+      safeTg(function (w) {
+        if (!w.HapticFeedback) return;
+        if (kind === 'light') w.HapticFeedback.impactOccurred('light');
+        else if (kind === 'medium') w.HapticFeedback.impactOccurred('medium');
+        else if (kind === 'success') w.HapticFeedback.notificationOccurred('success');
+        else if (kind === 'error') w.HapticFeedback.notificationOccurred('error');
+        else if (kind === 'select') w.HapticFeedback.selectionChanged();
+      });
+    }
+
+    // Global async callback invoked when telegram-web-app.js finishes loading (if reachable)
+    window.initTelegramSDK = function () {
+      if (tgInitialized) return;
+      try {
+        if (!window.Telegram || !window.Telegram.WebApp) return;
+        tg = window.Telegram.WebApp;
+        tgInitialized = true;
+
+        if (typeof tg.ready === 'function') tg.ready();
+        if (typeof tg.expand === 'function') tg.expand();
+
+        var topInset = 0;
+        var bottomInset = 0;
+        if (tg.safeAreaInset && typeof tg.safeAreaInset.top === 'number') {
+          topInset = Math.max(topInset, tg.safeAreaInset.top);
+        }
+        if (tg.contentSafeAreaInset && typeof tg.contentSafeAreaInset.top === 'number') {
+          topInset = Math.max(topInset, tg.contentSafeAreaInset.top);
+        }
+        if (tg.safeAreaInset && typeof tg.safeAreaInset.bottom === 'number') {
+          bottomInset = Math.max(bottomInset, tg.safeAreaInset.bottom);
+        }
+        if (topInset > 0) {
+          document.documentElement.style.setProperty('--safe-top', topInset + 'px');
+        }
+        if (bottomInset > 0) {
+          document.documentElement.style.setProperty('--safe-bottom', bottomInset + 'px');
+        }
+
+        syncTgThemeColors(getActiveThemeCallback());
+
+        if (tg.BackButton) {
+          if (typeof tg.BackButton.onClick === 'function') {
+            tg.BackButton.onClick(function () {
+              if (typeof onBackClickedCallback === 'function') onBackClickedCallback();
+            });
+          }
+          if (getCurrentScreenCallback() === 'game') tg.BackButton.show();
+          else tg.BackButton.hide();
+        }
+
+        if (typeof tg.onEvent === 'function') {
+          tg.onEvent('viewportChanged', function () {
+            if (typeof onViewportChangedCallback === 'function') onViewportChangedCallback();
+          });
+        }
+
+        if (typeof onCloudMergedCallback === 'function') {
+          onCloudMergedCallback();
+        }
+      } catch (_) {}
+    };
+
     function init() {
+      if (appStarted) return;
+      appStarted = true;
       try {
         startApp();
       } catch (e) {
@@ -1714,61 +1989,6 @@
     }
 
     function startApp() {
-      /* --- Telegram WebApp Integration --- */
-      var tg = null;
-      try {
-        tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
-      } catch (_) {
-        tg = null;
-      }
-
-      function safeTg(fn) {
-        if (!tg) return;
-        try { fn(tg); } catch (_) {}
-      }
-
-      safeTg(function (w) {
-        if (typeof w.ready === 'function') w.ready();
-        if (typeof w.expand === 'function') w.expand();
-
-        var topInset = 0;
-        var bottomInset = 0;
-        if (w.safeAreaInset && typeof w.safeAreaInset.top === 'number') {
-          topInset = Math.max(topInset, w.safeAreaInset.top);
-        }
-        if (w.contentSafeAreaInset && typeof w.contentSafeAreaInset.top === 'number') {
-          topInset = Math.max(topInset, w.contentSafeAreaInset.top);
-        }
-        if (w.safeAreaInset && typeof w.safeAreaInset.bottom === 'number') {
-          bottomInset = Math.max(bottomInset, w.safeAreaInset.bottom);
-        }
-        if (topInset > 0) {
-          document.documentElement.style.setProperty('--safe-top', topInset + 'px');
-        }
-        if (bottomInset > 0) {
-          document.documentElement.style.setProperty('--safe-bottom', bottomInset + 'px');
-        }
-      });
-
-      function haptic(kind) {
-        safeTg(function (w) {
-          if (!w.HapticFeedback) return;
-          if (kind === 'light') w.HapticFeedback.impactOccurred('light');
-          else if (kind === 'medium') w.HapticFeedback.impactOccurred('medium');
-          else if (kind === 'success') w.HapticFeedback.notificationOccurred('success');
-          else if (kind === 'error') w.HapticFeedback.notificationOccurred('error');
-          else if (kind === 'select') w.HapticFeedback.selectionChanged();
-        });
-      }
-
-      function syncTgThemeColors(theme) {
-        safeTg(function (w) {
-          var bg = theme === 'light' ? '#F3EFE6' : '#141619';
-          if (typeof w.setHeaderColor === 'function') w.setHeaderColor(bg);
-          if (typeof w.setBackgroundColor === 'function') w.setBackgroundColor(bg);
-        });
-      }
-
       /* --- Storage (localStorage + legacy migration + background CloudStorage) --- */
       var STORAGE_KEY = 'crossly_v1_state';
       var LEGACY_STORAGE_KEY = 'crossly_state';
@@ -1814,7 +2034,6 @@
           }
         } catch (_) {}
 
-        // Migrate/merge progress from legacy `crossly_state` key so players never lose progress
         try {
           var legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
           if (legacyRaw) {
@@ -1834,9 +2053,7 @@
           }
         } catch (_) {}
 
-        if (migrated) {
-          saveLocalState();
-        }
+        if (migrated) saveLocalState();
       }
 
       function saveLocalState() {
@@ -1860,7 +2077,7 @@
         }
       }
 
-      function syncCloudReadBackground(onMerged) {
+      function syncCloudReadBackground() {
         if (!isCloudSupported()) return;
         var timedOut = false;
         var timer = setTimeout(function () { timedOut = true; }, 1000);
@@ -1904,7 +2121,8 @@
 
             if (changed) {
               saveLocalState();
-              if (typeof onMerged === 'function') onMerged();
+              applyTheme(appState.theme, false);
+              if (currentScreen === 'map') renderMap();
             }
           });
         } catch (_) {
@@ -1939,9 +2157,11 @@
       var continueBtn = document.getElementById('continue-btn');
       var mapScroll = document.getElementById('map-scroll');
       var themeBtnMap = document.getElementById('theme-btn-map');
-      var themeBtnGame = document.getElementById('theme-btn-game');
+      var gamePill = document.getElementById('game-pill');
       var gameLvlLabel = document.getElementById('game-lvl-label');
-      var gameThemeLabel = document.getElementById('game-theme-label');
+      var hintBtn = document.getElementById('hint-btn');
+      var hintBackdrop = document.getElementById('hint-backdrop');
+      var hintMenu = document.getElementById('hint-menu');
       var gridWrap = document.getElementById('grid-wrap');
       var gridEl = document.getElementById('grid');
       var clueMeta = document.getElementById('clue-meta');
@@ -1962,10 +2182,27 @@
       var model = null;
       var activeKey = null;
       var activeWordIdx = 0;
-      var skippedLockedQueue = []; // [{ char, r, c }]
+      var skippedLockedQueue = [];
       var skipExpiryTimer = null;
       var errorClearTimer = null;
       var toastTimer = null;
+
+      getActiveThemeCallback = function () { return appState.theme; };
+      getCurrentScreenCallback = function () { return currentScreen; };
+      onCloudMergedCallback = syncCloudReadBackground;
+      onBackClickedCallback = function () {
+        if (hintMenu.classList.contains('show')) {
+          closeHintMenu();
+          return;
+        }
+        if (currentScreen === 'game') exitToMap();
+      };
+      onViewportChangedCallback = function () {
+        if (currentScreen === 'game' && model) {
+          updateGridSize();
+          requestAnimationFrame(updateGridSize);
+        }
+      };
 
       function showToast(msg) {
         toastEl.textContent = msg;
@@ -1995,9 +2232,7 @@
       function applyTheme(theme, persist) {
         appState.theme = theme === 'light' ? 'light' : 'dark';
         document.documentElement.setAttribute('data-theme', appState.theme);
-        var svg = appState.theme === 'dark' ? SVG_SUN : SVG_MOON;
-        themeBtnMap.innerHTML = svg;
-        themeBtnGame.innerHTML = svg;
+        themeBtnMap.innerHTML = appState.theme === 'dark' ? SVG_SUN : SVG_MOON;
         syncTgThemeColors(appState.theme);
         if (persist) {
           saveLocalState();
@@ -2012,6 +2247,7 @@
 
       function switchScreen(name) {
         currentScreen = name;
+        closeHintMenu();
         screenMap.classList.toggle('active', name === 'map');
         screenGame.classList.toggle('active', name === 'game');
         safeTg(function (w) {
@@ -2022,29 +2258,51 @@
       }
 
       /* =======================================================================
-         6. MAP RENDERER (4 STAGES, STRICTLY 5 LEVELS PER ROW)
+         6. MAP RENDERER (STAGE PROGRESS HEADERS & THEMED MILESTONE GOALS)
          ======================================================================= */
       function renderMap() {
         var doneCount = appState.completedLevels.length;
         var maxUnlocked = getMaxUnlockedLevel();
+        var nextStage = getStageForLevel(maxUnlocked);
 
         mapProgress.textContent = 'Пройдено: ' + doneCount + ' / ' + TOTAL_LEVELS;
         continueBtn.textContent = doneCount >= TOTAL_LEVELS
-          ? 'Все 50 уровней пройдены! Уровень 50'
-          : 'Продолжить: Уровень ' + maxUnlocked;
+          ? '🎉 Все 50 уровней пройдены!'
+          : '▶ Продолжить: Уровень ' + maxUnlocked + ' • ' + nextStage.size + '×' + nextStage.size;
 
         mapScroll.innerHTML = '';
 
         for (var s = 0; s < STAGES.length; s++) {
           var stage = STAGES[s];
+          var totalInStage = stage.to - stage.from + 1;
+          var doneInStage = 0;
+          for (var l = stage.from; l <= stage.to; l++) {
+            if (appState.completedLevels.indexOf(l) !== -1) doneInStage++;
+          }
+
           var block = document.createElement('div');
           block.className = 'stage-block';
 
           var head = document.createElement('div');
           head.className = 'stage-head';
+
+          var progressHtml;
+          if (doneInStage === totalInStage) {
+            progressHtml =
+              '<span>' + stage.size + '×' + stage.size + '</span>' +
+              '<span>•</span>' +
+              '<span class="stage-prog-done">✓ ' + doneInStage + ' / ' + totalInStage + '</span>';
+          } else {
+            var numClass = doneInStage > 0 ? 'stage-prog-active' : '';
+            progressHtml =
+              '<span>' + stage.size + '×' + stage.size + '</span>' +
+              '<span>•</span>' +
+              '<span class="' + numClass + '">' + doneInStage + ' / ' + totalInStage + '</span>';
+          }
+
           head.innerHTML =
             '<span class="stage-name">' + stage.name + '</span>' +
-            '<span class="stage-meta">' + stage.size + '×' + stage.size + ' • ур. ' + stage.from + '–' + stage.to + '</span>';
+            '<span class="stage-meta">' + progressHtml + '</span>';
           block.appendChild(head);
 
           var grid = document.createElement('div');
@@ -2069,14 +2327,21 @@
               cornerHtml = '<span class="lvl-corner">' + SVG_CHECK + '</span>';
             } else if (!isUnlocked) {
               cornerHtml = '<span class="lvl-corner">' + SVG_LOCK + '</span>';
-            } else if (themeInfo) {
-              cornerHtml = '<span class="lvl-corner theme-dot">' + SVG_STAR + '</span>';
             }
 
-            card.innerHTML =
-              cornerHtml +
-              '<span class="lvl-num">' + lvl + '</span>' +
-              (themeInfo ? '<span class="lvl-theme-label">' + themeInfo.name + '</span>' : '');
+            if (themeInfo) {
+              card.innerHTML =
+                cornerHtml +
+                '<span class="lvl-top-row">' +
+                  '<span class="lvl-emoji">' + themeInfo.icon + '</span>' +
+                  '<span class="lvl-num">' + lvl + '</span>' +
+                '</span>' +
+                '<span class="lvl-theme-label">' + themeInfo.name + '</span>';
+            } else {
+              card.innerHTML =
+                cornerHtml +
+                '<span class="lvl-num">' + lvl + '</span>';
+            }
 
             (function (targetLevel, unlockedFlag, neededLevel) {
               card.addEventListener('click', function () {
@@ -2138,6 +2403,8 @@
                 solution: w.answer[i],
                 value: '',
                 locked: false,
+                revealed: false,
+                solvedWord: false,
                 error: false,
                 num: null,
                 words: []
@@ -2159,7 +2426,6 @@
           });
         }
 
-        // Restore saved draft ONLY if its layout signature matches the current grid
         var draft = appState.drafts[String(levelNum)];
         var hintsUsed = 0;
         if (draft && typeof draft === 'object') {
@@ -2178,6 +2444,7 @@
                 var lk = draft.locked[l];
                 if (cells[lk]) {
                   cells[lk].locked = true;
+                  cells[lk].revealed = true;
                   cells[lk].value = cells[lk].solution;
                 }
               }
@@ -2186,7 +2453,6 @@
               hintsUsed = draft.hintsUsed;
             }
           } else {
-            // Stale draft from an older grid layout (e.g. pre-fix Level 8): discard safely
             delete appState.drafts[String(levelNum)];
             saveLocalState();
           }
@@ -2197,6 +2463,7 @@
           size: size,
           sig: sig,
           theme: def.theme,
+          themeIcon: def.themeIcon,
           cells: cells,
           words: words,
           hintsUsed: hintsUsed,
@@ -2243,7 +2510,7 @@
         var gap = 3;
         var totalGap = gap * (n - 1);
         var raw = Math.floor(Math.min((availW - totalGap) / n, (availH - totalGap) / n));
-        var cellSize = Math.max(28, Math.min(62, raw));
+        var cellSize = Math.max(26, Math.min(62, raw));
         var gridPx = n * cellSize + totalGap;
 
         gridEl.style.gap = gap + 'px';
@@ -2292,17 +2559,23 @@
         activeKey = targetKey || word.cells[0];
 
         var leading = collectLeadingLocked(word, activeKey);
-        var combined = (prefixSkipped || []).concat(leading);
-        setSkipQueue(combined);
+        setSkipQueue((prefixSkipped || []).concat(leading));
       }
 
       function openLevel(levelNum) {
         clearErrors();
         clearSkipQueue();
+        closeHintMenu();
         model = buildLevelModel(levelNum);
 
-        gameLvlLabel.textContent = 'Уровень ' + levelNum;
-        gameThemeLabel.textContent = model.theme ? ('• ' + model.theme) : '';
+        if (model.theme) {
+          gamePill.classList.add('themed-pill');
+          gameLvlLabel.innerHTML =
+            '<span class="game-pill-theme">' + (model.themeIcon || '') + ' ' + model.theme + '</span> • ' + levelNum;
+        } else {
+          gamePill.classList.remove('themed-pill');
+          gameLvlLabel.textContent = 'Уровень ' + levelNum;
+        }
 
         var firstUnsolvedIdx = 0;
         for (var i = 0; i < model.words.length; i++) {
@@ -2318,22 +2591,25 @@
         renderClue();
         updateGridSize();
         requestAnimationFrame(updateGridSize);
+        setTimeout(updateGridSize, 60);
       }
 
-      function pulseCell(r, c) {
+      function pulseCell(r, c, cls) {
         var el = gridEl.querySelector('.cell[data-key="' + r + ',' + c + '"]');
         if (!el) return;
-        el.classList.remove('pulse-skip');
+        var animCls = cls || 'pulse-skip';
+        el.classList.remove('pulse-skip', 'pulse-reveal');
         void el.offsetWidth;
-        el.classList.add('pulse-skip');
+        el.classList.add(animCls);
       }
 
-      function pulseCellByKey(k) {
+      function pulseCellByKey(k, cls) {
         var el = gridEl.querySelector('.cell[data-key="' + k + '"]');
         if (!el) return;
-        el.classList.remove('pulse-skip');
+        var animCls = cls || 'pulse-skip';
+        el.classList.remove('pulse-skip', 'pulse-reveal');
         void el.offsetWidth;
-        el.classList.add('pulse-skip');
+        el.classList.add(animCls);
       }
 
       function renderGrid() {
@@ -2352,9 +2628,13 @@
             if (!cell) {
               div.className = 'cell-void';
             } else {
+              var stateCls = '';
+              if (cell.solvedWord) stateCls = ' correct';
+              else if (cell.revealed) stateCls = ' revealed';
+
               div.className = 'cell' +
                 (inWord.has(k) ? ' in-word' : '') +
-                (cell.locked ? ' locked' : '') +
+                stateCls +
                 (k === activeKey ? ' active' : '') +
                 (cell.error ? ' error' : '');
               div.dataset.key = k;
@@ -2392,7 +2672,7 @@
       }
 
       /* =======================================================================
-         8. INTERACTION, SMART TYPING & SKIPPING SOLVED/LOCKED LETTERS
+         8. INTERACTION, SMART TYPING, SKIPPING & 3 HINT TYPES
          ======================================================================= */
       function clearErrors() {
         clearTimeout(errorClearTimer);
@@ -2405,6 +2685,7 @@
 
       function handleCellClick(k) {
         if (!model) return;
+        closeHintMenu();
         clearErrors();
         haptic('select');
 
@@ -2460,6 +2741,7 @@
 
       function handleKeyPress(rawChar) {
         if (!model || model.completed || !activeKey) return;
+        closeHintMenu();
         clearErrors();
 
         var ch = String(rawChar || '').toUpperCase().replace(/Ё/g, 'Е');
@@ -2470,7 +2752,7 @@
           var skipped = skippedLockedQueue.shift();
           if (skippedLockedQueue.length === 0) clearTimeout(skipExpiryTimer);
           haptic('light');
-          pulseCell(skipped.r, skipped.c);
+          pulseCell(skipped.r, skipped.c, 'pulse-skip');
           return;
         }
 
@@ -2517,7 +2799,7 @@
           goToNextUnsolvedWord(trailingLocked);
           renderGrid();
           renderClue();
-          newlySolvedKeys.forEach(pulseCellByKey);
+          newlySolvedKeys.forEach(function (k) { pulseCellByKey(k, 'pulse-skip'); });
           return;
         }
 
@@ -2549,11 +2831,12 @@
         }
 
         renderGrid();
-        newlySolvedKeys.forEach(pulseCellByKey);
+        newlySolvedKeys.forEach(function (k) { pulseCellByKey(k, 'pulse-skip'); });
       }
 
       function handleBackspace() {
         if (!model || model.completed || !activeKey) return;
+        closeHintMenu();
         clearErrors();
         clearSkipQueue();
 
@@ -2605,6 +2888,7 @@
             for (var k = 0; k < w.cells.length; k++) {
               var ck = w.cells[k];
               m.cells[ck].locked = true;
+              m.cells[ck].solvedWord = true;
               newlySolvedCells.add(ck);
             }
           }
@@ -2628,6 +2912,7 @@
 
       function navigateClue(delta) {
         if (!model) return;
+        closeHintMenu();
         clearErrors();
         haptic('select');
         var total = model.words.length;
@@ -2637,7 +2922,62 @@
         renderClue();
       }
 
-      function handleHint() {
+      /* --- Floating Hint Menu & 3 Hint Implementations --- */
+      function openHintMenu() {
+        if (!model || model.completed) return;
+        hintBackdrop.classList.add('show');
+        hintMenu.classList.add('show');
+        hintBtn.classList.add('menu-open');
+        hintBtn.setAttribute('aria-expanded', 'true');
+      }
+
+      function closeHintMenu() {
+        hintBackdrop.classList.remove('show');
+        hintMenu.classList.remove('show');
+        hintBtn.classList.remove('menu-open');
+        hintBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      function toggleHintMenu() {
+        if (hintMenu.classList.contains('show')) {
+          closeHintMenu();
+        } else {
+          haptic('light');
+          openHintMenu();
+        }
+      }
+
+      function finalizeHintReveal(revealedKeys, toastMsg) {
+        if (!model || revealedKeys.length === 0) return;
+
+        model.hintsUsed += 1;
+        haptic('medium');
+        checkSolvedWords(model, true);
+        persistDraft();
+
+        if (model.words.every(function (w) { return w.solved; })) {
+          handleVictory();
+          return;
+        }
+
+        var word = model.words[activeWordIdx];
+        if (word && word.solved) {
+          goToNextUnsolvedWord([]);
+        } else if (activeKey && model.cells[activeKey] && model.cells[activeKey].locked) {
+          focusWord(activeWordIdx, []);
+        }
+
+        renderGrid();
+        renderClue();
+        for (var i = 0; i < revealedKeys.length; i++) {
+          pulseCellByKey(revealedKeys[i], 'pulse-reveal');
+        }
+        if (toastMsg) showToast(toastMsg);
+      }
+
+      // Hint 1: Reveal current cell (or first unlocked cell in active word)
+      function handleHintLetter() {
+        closeHintMenu();
         if (!model || model.completed || !activeKey) return;
         clearErrors();
         clearSkipQueue();
@@ -2647,42 +2987,100 @@
 
         if (!target || target.locked) {
           var freeKey = null;
-          for (var i = 0; i < word.cells.length; i++) {
-            if (!model.cells[word.cells[i]].locked) {
-              freeKey = word.cells[i];
-              break;
+          if (word) {
+            for (var i = 0; i < word.cells.length; i++) {
+              if (!model.cells[word.cells[i]].locked) {
+                freeKey = word.cells[i];
+                break;
+              }
             }
           }
-          if (!freeKey) return;
+          if (!freeKey) {
+            showToast('В этом слове уже открыты все буквы');
+            return;
+          }
           activeKey = freeKey;
           target = model.cells[freeKey];
         }
 
         target.value = target.solution;
         target.locked = true;
-        model.hintsUsed += 1;
-        haptic('medium');
+        target.revealed = true;
+        finalizeHintReveal([target.key], null);
+      }
 
-        checkSolvedWords(model, true);
-        persistDraft();
+      // Hint 2: Reveal entire active word
+      function handleHintWord() {
+        closeHintMenu();
+        if (!model || model.completed) return;
+        clearErrors();
+        clearSkipQueue();
 
-        if (model.words.every(function (w) { return w.solved; })) {
-          handleVictory();
+        var word = model.words[activeWordIdx];
+        if (!word) return;
+
+        var revealedKeys = [];
+        for (var i = 0; i < word.cells.length; i++) {
+          var ck = word.cells[i];
+          var cell = model.cells[ck];
+          if (!cell.locked) {
+            cell.value = cell.solution;
+            cell.locked = true;
+            cell.revealed = true;
+            revealedKeys.push(ck);
+          }
+        }
+
+        if (revealedKeys.length === 0) {
+          showToast('Это слово уже отгадано');
           return;
         }
 
-        if (word.solved) {
-          goToNextUnsolvedWord([]);
-        } else {
-          focusWord(activeWordIdx, []);
+        finalizeHintReveal(revealedKeys, 'Слово открыто');
+      }
+
+      // Hint 3: Reveal up to 3 random unlocked cells across the entire grid
+      function handleHintRandom3() {
+        closeHintMenu();
+        if (!model || model.completed) return;
+        clearErrors();
+        clearSkipQueue();
+
+        var pool = [];
+        var keys = Object.keys(model.cells);
+        for (var i = 0; i < keys.length; i++) {
+          var c = model.cells[keys[i]];
+          if (!c.locked) pool.push(keys[i]);
         }
 
-        renderGrid();
-        renderClue();
-        pulseCellByKey(target.key);
+        if (pool.length === 0) {
+          showToast('Все буквы уже открыты');
+          return;
+        }
+
+        // Fisher-Yates shuffle with Math.random()
+        for (var j = pool.length - 1; j > 0; j--) {
+          var swapIdx = Math.floor(Math.random() * (j + 1));
+          var tmp = pool[j];
+          pool[j] = pool[swapIdx];
+          pool[swapIdx] = tmp;
+        }
+
+        var count = Math.min(3, pool.length);
+        var chosen = pool.slice(0, count);
+        for (var r = 0; r < chosen.length; r++) {
+          var cell = model.cells[chosen[r]];
+          cell.value = cell.solution;
+          cell.locked = true;
+          cell.revealed = true;
+        }
+
+        var label = count === 1 ? 'Открыта 1 буква' : ('Открыто случайных букв: ' + count);
+        finalizeHintReveal(chosen, label);
       }
 
       function handleCheckErrors() {
+        closeHintMenu();
         if (!model || model.completed) return;
         clearErrors();
 
@@ -2720,6 +3118,7 @@
       function handleVictory() {
         model.completed = true;
         clearSkipQueue();
+        closeHintMenu();
         renderGrid();
         haptic('success');
 
@@ -2738,7 +3137,7 @@
         if (model.level < TOTAL_LEVELS) {
           var nextTheme = THEMES[model.level + 1];
           winSub.textContent = nextTheme
-            ? ('Открыт тематический уровень: ' + nextTheme.name)
+            ? ('Открыт тематический уровень: ' + nextTheme.icon + ' ' + nextTheme.name)
             : ('Открыт Уровень ' + (model.level + 1));
           nextLvlBtn.textContent = 'Следующий уровень';
           nextLvlBtn.style.display = 'block';
@@ -2943,6 +3342,10 @@
 
       window.addEventListener('keydown', function (e) {
         if (currentScreen !== 'game' || winModal.classList.contains('show')) return;
+        if (e.key === 'Escape' && hintMenu.classList.contains('show')) {
+          closeHintMenu();
+          return;
+        }
         if (e.key === 'Backspace') {
           e.preventDefault();
           handleBackspace();
@@ -2970,6 +3373,7 @@
          ======================================================================= */
       function exitToMap() {
         winModal.classList.remove('show');
+        closeHintMenu();
         clearErrors();
         clearSkipQueue();
         renderMap();
@@ -2977,7 +3381,6 @@
       }
 
       themeBtnMap.addEventListener('click', toggleTheme);
-      themeBtnGame.addEventListener('click', toggleTheme);
 
       continueBtn.addEventListener('click', function () {
         haptic('light');
@@ -2989,7 +3392,12 @@
         exitToMap();
       });
 
-      document.getElementById('hint-btn').addEventListener('click', handleHint);
+      hintBtn.addEventListener('click', toggleHintMenu);
+      hintBackdrop.addEventListener('click', closeHintMenu);
+      document.getElementById('hint-letter-btn').addEventListener('click', handleHintLetter);
+      document.getElementById('hint-word-btn').addEventListener('click', handleHintWord);
+      document.getElementById('hint-random3-btn').addEventListener('click', handleHintRandom3);
+
       document.getElementById('check-btn').addEventListener('click', handleCheckErrors);
       document.getElementById('prev-clue-btn').addEventListener('click', function () { navigateClue(-1); });
       document.getElementById('next-clue-btn').addEventListener('click', function () { navigateClue(1); });
@@ -3009,22 +3417,6 @@
       document.getElementById('to-map-btn').addEventListener('click', function () {
         haptic('light');
         exitToMap();
-      });
-
-      safeTg(function (w) {
-        if (w.BackButton && typeof w.BackButton.onClick === 'function') {
-          w.BackButton.onClick(function () {
-            if (currentScreen === 'game') exitToMap();
-          });
-        }
-        if (typeof w.onEvent === 'function') {
-          w.onEvent('viewportChanged', function () {
-            if (currentScreen === 'game' && model) {
-              updateGridSize();
-              requestAnimationFrame(updateGridSize);
-            }
-          });
-        }
       });
 
       try {
@@ -3048,10 +3440,10 @@
       buildKeyboard();
       renderMap();
 
-      syncCloudReadBackground(function () {
-        applyTheme(appState.theme, false);
-        if (currentScreen === 'map') renderMap();
-      });
+      // If Telegram SDK is already loaded synchronously or cached, initialize it now
+      if (window.Telegram && window.Telegram.WebApp) {
+        window.initTelegramSDK();
+      }
     }
 
     if (document.readyState === 'loading') {
@@ -3061,6 +3453,8 @@
     }
   })();
   </script>
+
+  <!-- Async non-blocking Telegram SDK at the very end of body for iPhone/iOS without VPN -->
+  <script src="https://telegram.org/js/telegram-web-app.js" async onload="window.initTelegramSDK && window.initTelegramSDK()"></script>
 </body>
 </html>
-```
