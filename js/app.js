@@ -7,6 +7,7 @@
   var Generator = window.CROSSLY.Generator;
   var State = window.CROSSLY.State;
   var Achievements = window.CROSSLY.Achievements;
+  var AudioFX = window.CROSSLY.Audio;
 
   function $(id) { return document.getElementById(id); }
 
@@ -20,6 +21,14 @@
   var logoTapResetId = null;
   var adminResetArmed = false;
   var lastRenderedDateKey = '';
+
+  // Onboarding state
+  var onboardStep = 0;
+  var onboardTouchX = 0;
+
+  // Confetti state
+  var confettiRaf = null;
+  var confettiParticles = [];
 
   // Active game state
   var currentPuzzle = null;
@@ -74,12 +83,22 @@
 
   function haptic(type) {
     try {
+      var set = State.getSettings ? State.getSettings() : null;
+      if (set && set.haptic === false) return;
       var tg = window.Telegram && window.Telegram.WebApp;
       if (!tg || !tg.HapticFeedback) return;
       if (type === 'light') tg.HapticFeedback.impactOccurred('light');
       else if (type === 'medium') tg.HapticFeedback.impactOccurred('medium');
       else if (type === 'ok') tg.HapticFeedback.notificationOccurred('success');
       else if (type === 'err') tg.HapticFeedback.notificationOccurred('error');
+    } catch (e) {}
+  }
+
+  function playSfx(method, arg) {
+    try {
+      if (AudioFX && typeof AudioFX[method] === 'function') {
+        AudioFX[method](arg);
+      }
     } catch (e) {}
   }
 
@@ -140,11 +159,240 @@
   function closeModal(id) {
     var el = $(id);
     if (el) el.classList.remove('open');
+    if (id === 'modal-win') stopConfetti();
   }
 
   function closeHintMenu() {
     var hm = $('hint-menu');
     if (hm) hm.classList.remove('open');
+  }
+
+  // ==================== CONFETTI ENGINE (CANVAS, ZERO DEPS) ====================
+  function stopConfetti() {
+    if (confettiRaf) {
+      cancelAnimationFrame(confettiRaf);
+      confettiRaf = null;
+    }
+    confettiParticles = [];
+    var cv = $('confetti-canvas');
+    if (cv) {
+      var ctx = cv.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
+      cv.style.display = 'none';
+    }
+  }
+
+  function launchConfetti(isSpecial) {
+    stopConfetti();
+    var cv = $('confetti-canvas');
+    if (!cv) return;
+    var ctx = cv.getContext('2d');
+    if (!ctx) return;
+
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var w = window.innerWidth || 380;
+    var h = window.innerHeight || 720;
+    cv.width = Math.floor(w * dpr);
+    cv.height = Math.floor(h * dpr);
+    cv.style.display = 'block';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    var cs = getComputedStyle(document.documentElement);
+    var colAccent = cs.getPropertyValue('--accent').trim() || '#e6a84c';
+    var colOk = cs.getPropertyValue('--ok').trim() || '#3ea86f';
+    var palette = isSpecial
+      ? [colAccent, '#FFE380', '#FFF4C6', colOk, '#F59E0B', '#FFFFFF']
+      : [colAccent, colOk, '#FFE380', '#FFFFFF'];
+
+    var count = isSpecial ? 92 : 44;
+    confettiParticles = [];
+
+    for (var i = 0; i < count; i++) {
+      var fromLeft = isSpecial && (i % 2 === 0);
+      var x, y, vx, vy;
+      if (isSpecial) {
+        x = fromLeft ? w * 0.14 : w * 0.86;
+        y = h * 0.42 + (Math.random() - 0.5) * 60;
+        var angle = fromLeft
+          ? (-Math.PI * 0.42 + (Math.random() - 0.5) * 0.72)
+          : (-Math.PI * 0.58 + (Math.random() - 0.5) * 0.72);
+        var speed = 5.5 + Math.random() * 6.5;
+        vx = Math.cos(angle) * speed;
+        vy = Math.sin(angle) * speed - 1.5;
+      } else {
+        x = w * 0.5 + (Math.random() - 0.5) * (w * 0.45);
+        y = h * 0.24 + (Math.random() - 0.5) * 40;
+        vx = (Math.random() - 0.5) * 5.2;
+        vy = -3.2 - Math.random() * 4.5;
+      }
+
+      confettiParticles.push({
+        x: x,
+        y: y,
+        vx: vx,
+        vy: vy,
+        size: (isSpecial ? 5.5 : 4.5) + Math.random() * 4.5,
+        aspect: 0.45 + Math.random() * 0.45,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.24,
+        wobble: Math.random() * Math.PI * 2,
+        vwobble: 0.08 + Math.random() * 0.08,
+        color: palette[i % palette.length],
+        circle: (i % 5 === 0),
+        life: 0,
+        maxLife: (isSpecial ? 135 : 95) + Math.floor(Math.random() * 40)
+      });
+    }
+
+    function frame() {
+      ctx.clearRect(0, 0, w, h);
+      var alive = 0;
+      for (var i = 0; i < confettiParticles.length; i++) {
+        var p = confettiParticles[i];
+        p.life++;
+        if (p.life >= p.maxLife || p.y > h + 30) continue;
+        alive++;
+        p.vy += 0.16;
+        p.vx *= 0.985;
+        p.wobble += p.vwobble;
+        p.x += p.vx + Math.sin(p.wobble) * 0.55;
+        p.y += p.vy;
+        p.rot += p.vrot;
+
+        var fade = p.life > p.maxLife * 0.65
+          ? Math.max(0, 1 - (p.life - p.maxLife * 0.65) / (p.maxLife * 0.35))
+          : 1;
+
+        ctx.save();
+        ctx.globalAlpha = fade * 0.92;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        if (p.circle) {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          var rw = p.size;
+          var rh = p.size * p.aspect * (0.4 + 0.6 * Math.abs(Math.cos(p.wobble)));
+          ctx.fillRect(-rw * 0.5, -rh * 0.5, rw, rh);
+        }
+        ctx.restore();
+      }
+
+      if (alive > 0) {
+        confettiRaf = requestAnimationFrame(frame);
+      } else {
+        stopConfetti();
+      }
+    }
+
+    confettiRaf = requestAnimationFrame(frame);
+  }
+
+  // ==================== SETTINGS MODAL ====================
+  function renderSettingsModal() {
+    var set = State.getSettings();
+    var soundOn = set.sound !== false;
+    var hapticOn = set.haptic !== false;
+
+    $('settings-body').innerHTML =
+      '<div class="settings-row">' +
+        '<div class="settings-left">' +
+          '<div class="settings-ico">' + Icons.svgIcon(soundOn ? 'volumeOn' : 'volumeOff', 18) + '</div>' +
+          '<div>' +
+            '<div class="settings-title">Звуковые эффекты</div>' +
+            '<div class="settings-sub">Мягкие клики, аккорд слова и победа</div>' +
+          '</div>' +
+        '</div>' +
+        '<button type="button" class="switch-btn' + (soundOn ? ' on' : '') + '" data-toggle-setting="sound" role="switch" aria-checked="' + soundOn + '" aria-label="Звуковые эффекты"></button>' +
+      '</div>' +
+      '<div class="settings-row">' +
+        '<div class="settings-left">' +
+          '<div class="settings-ico">' + Icons.svgIcon('vibrate', 18) + '</div>' +
+          '<div>' +
+            '<div class="settings-title">Вибрация</div>' +
+            '<div class="settings-sub">Тактильный отклик клавиш и побед</div>' +
+          '</div>' +
+        '</div>' +
+        '<button type="button" class="switch-btn' + (hapticOn ? ' on' : '') + '" data-toggle-setting="haptic" role="switch" aria-checked="' + hapticOn + '" aria-label="Вибрация"></button>' +
+      '</div>' +
+      '<button type="button" class="btn-secondary" data-replay-onboard="1">' +
+        Icons.svgIcon('help', 16) + ' Показать обучение' +
+      '</button>' +
+      '<div class="settings-footer">CROSSLY · v3</div>';
+  }
+
+  // ==================== ONBOARDING (3 QUICK CARDS) ====================
+  function getOnboardingSlides() {
+    return [
+      {
+        title: 'Слова фиксируются сами',
+        desc: 'Никакой кнопки проверки: как только слово введено верно, его клетки плавно вспыхнут зелёным и закрепятся.',
+        visual:
+          '<div class="ob-demo-tiles">' +
+            '<div class="ob-tile" style="--ob-d:0ms">И</div>' +
+            '<div class="ob-tile" style="--ob-d:70ms">Г</div>' +
+            '<div class="ob-tile" style="--ob-d:140ms">Р</div>' +
+            '<div class="ob-tile" style="--ob-d:210ms">А</div>' +
+          '</div>'
+      },
+      {
+        title: 'Звезда за чистую победу',
+        desc: 'Проходите уровни без подсказок, чтобы получать золотую звезду и бонусные монеты для палитр, плиток и шрифтов.',
+        visual:
+          '<div class="ob-demo-badges">' +
+            '<div class="ob-badge-box">' + Icons.svgIcon('star', 18) + ' Чисто</div>' +
+            '<div class="ob-badge-box">+Бонус ' + Icons.coinSVG(17) + '</div>' +
+          '</div>'
+      },
+      {
+        title: 'Вызовы каждый день',
+        desc: 'Решайте общий Кроссворд дня и делитесь временем с друзьями, собирайте 7-дневный календарь и удваивайте монеты на ставках.',
+        visual:
+          '<div class="ob-demo-badges">' +
+            '<div class="ob-badge-box">' + Icons.svgIcon('calendar', 18) + ' 7×7</div>' +
+            '<div class="ob-badge-box">' + Icons.svgIcon('flame', 18) + ' Ставка ×2</div>' +
+          '</div>'
+      }
+    ];
+  }
+
+  function renderOnboarding() {
+    var slides = getOnboardingSlides();
+    var idx = Math.max(0, Math.min(slides.length - 1, onboardStep));
+    var slide = slides[idx];
+    var isLast = idx === slides.length - 1;
+
+    var dotsHtml = '';
+    for (var i = 0; i < slides.length; i++) {
+      dotsHtml += '<span class="ob-dot' + (i === idx ? ' active' : '') + '"></span>';
+    }
+
+    $('onboarding-body').innerHTML =
+      '<div class="onboard-card" id="onboard-swipe-zone">' +
+        '<div class="onboard-visual">' + slide.visual + '</div>' +
+        '<h2 class="ob-title">' + slide.title + '</h2>' +
+        '<p class="ob-desc">' + slide.desc + '</p>' +
+        '<div class="ob-dots">' + dotsHtml + '</div>' +
+        '<div class="ob-actions">' +
+          (!isLast ? '<button type="button" class="btn-secondary" data-ob-skip="1">Пропустить</button>' : '') +
+          '<button type="button" class="btn-cta" data-ob-next="1">' + (isLast ? 'Начать игру' : 'Далее') + '</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function openOnboarding(step) {
+    onboardStep = step || 0;
+    renderOnboarding();
+    openModal('modal-onboarding');
+  }
+
+  function finishOnboarding() {
+    State.setOnboardingSeen(true);
+    closeModal('modal-onboarding');
+    playSfx('playToggle', false);
+    haptic('light');
   }
 
   // ==================== SHARE HELPERS (SPOILER-FREE) ====================
@@ -180,6 +428,7 @@
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       navigator.clipboard.writeText(text).then(function () {
         haptic('ok');
+        playSfx('playToggle');
         showToast('Результат скопирован! Вставьте в любой чат');
       }, function () {
         fallbackCopyText(text);
@@ -201,6 +450,7 @@
       document.execCommand('copy');
       document.body.removeChild(ta);
       haptic('ok');
+      playSfx('playToggle');
       showToast('Результат скопирован! Вставьте в любой чат');
     } catch (e) {
       showToast('Не удалось скопировать текст');
@@ -293,6 +543,7 @@
         var res = State.claimDailyReward();
         if (!res) return;
         haptic('ok');
+        playSfx('playCoin');
         updateCoinDisplays('pop');
         renderDailyCard();
         if (res.finishedWeek) {
@@ -309,11 +560,13 @@
         var r = State.buyShield();
         if (r.ok) {
           haptic('ok');
+          playSfx('playCoin');
           updateCoinDisplays('pop');
           renderDailyCard();
           showToast('Щит серии куплен! Сохранит календарь при пропуске');
         } else if (r.reason === 'coins') {
           haptic('err');
+          playSfx('playError');
           updateCoinDisplays('shake');
           showToast('Недостаточно монет (нужно ' + State.ECONOMY.shieldCost + ')');
         }
@@ -417,14 +670,12 @@
       var mapScreen = $('screen-map');
       var mapVisible = mapScreen && mapScreen.style.display !== 'none';
 
-      // Midnight rollover check
       if (lastRenderedDateKey && today !== lastRenderedDateKey && mapVisible) {
         renderDailyPuzzleCard();
         updateWagerButton();
       }
 
       if (mapVisible) {
-        // Daily gift timer
         var st = State.getDailyStatus();
         var subEl = $('daily-sub-text');
         if (!st.canClaim && subEl) {
@@ -433,18 +684,15 @@
           renderDailyCard();
         }
 
-        // Daily crossword midnight countdown
         var dpTimer = $('dp-next-timer');
         if (dpTimer) {
           var dp = State.getDailyPuzzleStatus();
           dpTimer.textContent = formatHMS(dp.msUntilNext);
         }
 
-        // Wager button live status
         updateWagerButton();
       }
 
-      // Wager modal live countdown if open
       var wagerModal = $('modal-wager');
       if (wagerModal && wagerModal.classList.contains('open')) {
         var ws = State.getWagerStatus();
@@ -569,7 +817,6 @@
       if (allAch[i].claimed) claimedCount++;
     }
 
-    // Sort: claimable first, then in-progress, then claimed
     allAch.sort(function (a, b) {
       var rankA = a.canClaim ? 0 : (a.claimed ? 2 : 1);
       var rankB = b.canClaim ? 0 : (b.claimed ? 2 : 1);
@@ -772,6 +1019,7 @@
     $('screen-game').style.display = name === 'game' ? 'flex' : 'none';
     if (name === 'map') {
       stopDailyTick();
+      stopConfetti();
       closeHintMenu();
       renderMap();
     }
@@ -796,6 +1044,7 @@
     var ws = State.getWagerStatus();
     if (!ws.canPlay) {
       haptic('err');
+      playSfx('playError');
       if (ws.reason === 'cooldown') {
         showToast('Следующий вызов будет доступен через ' + formatHMS(ws.waitMs));
       } else {
@@ -813,6 +1062,7 @@
     if (!tier) return;
     if (!State.spendCoins(tier.stake)) {
       haptic('err');
+      playSfx('playError');
       updateCoinDisplays('shake');
       showToast('Недостаточно монет для ставки (' + tier.stake + ')');
       return;
@@ -820,6 +1070,7 @@
 
     State.consumeWagerAttempt();
     haptic('medium');
+    playSfx('playToggle');
     updateCoinDisplays('pop');
     updateWagerButton();
     closeModal('modal-wager');
@@ -837,6 +1088,7 @@
     countedWords = {};
     dailyElapsedSec = 0;
     stopDailyTick();
+    stopConfetti();
     closeHintMenu();
 
     var sz = puzzle.size;
@@ -851,7 +1103,6 @@
       }
     }
 
-    // Load saved draft for campaign or daily puzzle
     var draft = null;
     if (puzzle.isDaily && puzzle.dailyDate) {
       draft = State.loadDailyDraft(puzzle.dailyDate, puzzle.sig);
@@ -879,7 +1130,6 @@
       }
     }
 
-    // Header badge
     var pill = $('game-level-pill');
     pill.className = 'level-pill' + ((puzzle.isWager || puzzle.isDaily || puzzle.isThematic) ? ' thematic' : '');
     if (puzzle.isWager) {
@@ -898,7 +1148,6 @@
     buildGridDOM();
     syncLockedWords(false, false);
 
-    // Mark already-solved words from restored draft as counted so we never double-count
     for (var ci = 0; ci < puzzle.words.length; ci++) {
       if (isWordLocked(puzzle.words[ci])) {
         countedWords[puzzle.words[ci].id] = true;
@@ -996,11 +1245,34 @@
     return true;
   }
 
+  function triggerWordWave(wObj) {
+    if (!wObj || !wObj.cells) return;
+    for (var i = 0; i < wObj.cells.length; i++) {
+      var rc = wObj.cells[i];
+      var ref = cellEls[rc[0] + ',' + rc[1]];
+      if (!ref) continue;
+      var delay = i * 48;
+      (function (el, ms) {
+        el.classList.remove('cell-word-wave');
+        el.style.setProperty('--wave-delay', ms + 'ms');
+        void el.offsetWidth;
+        el.classList.add('cell-word-wave');
+        setTimeout(function () {
+          el.classList.remove('cell-word-wave');
+          el.style.removeProperty('--wave-delay');
+        }, ms + 520);
+      })(ref.root, delay);
+    }
+  }
+
   function syncLockedWords(animateNew, recordStats) {
     var newlyLockedCells = 0;
     var newlySolvedWords = 0;
+    var waveWords = [];
+
     for (var i = 0; i < currentPuzzle.words.length; i++) {
       var wObj = currentPuzzle.words[i];
+      var wasLockedBefore = isWordLocked(wObj);
       var match = true;
       for (var k = 0; k < wObj.cells.length; k++) {
         var r = wObj.cells[k][0];
@@ -1015,6 +1287,7 @@
           countedWords[wObj.id] = true;
           newlySolvedWords++;
         }
+        var hadUnlocked = !wasLockedBefore;
         for (var j = 0; j < wObj.cells.length; j++) {
           var lr = wObj.cells[j][0];
           var lc = wObj.cells[j][1];
@@ -1025,13 +1298,22 @@
           var ref = cellEls[lr + ',' + lc];
           if (ref) ref.root.classList.add('locked');
         }
+        if (animateNew && hadUnlocked) {
+          waveWords.push(wObj);
+        }
       }
     }
+
     if (newlySolvedWords > 0) {
       State.recordWordsSolved(newlySolvedWords);
     }
-    if (animateNew && newlyLockedCells > 0) haptic('ok');
-    return newlyLockedCells;
+    if (animateNew && waveWords.length > 0) {
+      haptic('ok');
+      for (var w = 0; w < waveWords.length; w++) {
+        triggerWordWave(waveWords[w]);
+      }
+    }
+    return { lockedCells: newlyLockedCells, completedWords: waveWords.length };
   }
 
   function updateHighlightsAndClue() {
@@ -1237,6 +1519,7 @@
       var skipped = skippedLockedQueue.shift();
       triggerPulseSkip(skipped.r, skipped.c);
       haptic('light');
+      playSfx('playKey');
       return;
     }
     skippedLockedQueue = [];
@@ -1254,11 +1537,15 @@
     var ref = cellEls[r + ',' + c];
     if (ref) ref.letter.textContent = ch;
     haptic('light');
+    playSfx('playKey');
 
-    syncLockedWords(true, true);
+    var lockRes = syncLockedWords(true, true);
     scheduleDraftSave();
 
     if (checkBoardCompletion(true)) return;
+    if (lockRes.completedWords > 0) {
+      playSfx('playWordLock');
+    }
     advanceCursorAfterInput();
   }
 
@@ -1273,6 +1560,7 @@
       var ref = cellEls[r + ',' + c];
       if (ref) ref.letter.textContent = '';
       haptic('light');
+      playSfx('playBackspace');
       scheduleDraftSave();
       return;
     }
@@ -1296,6 +1584,7 @@
         if (pRef) pRef.letter.textContent = '';
       }
       haptic('light');
+      playSfx('playBackspace');
       updateHighlightsAndClue();
       scheduleDraftSave();
       return;
@@ -1324,6 +1613,7 @@
     }
     if (allFilled && notifyError) {
       haptic('err');
+      playSfx('playError');
       showToast('В сетке есть неточность');
     }
     return false;
@@ -1334,6 +1624,9 @@
     stopDailyTick();
     closeHintMenu();
     haptic('ok');
+
+    var isSpecial = !!(currentPuzzle.isThematic || currentPuzzle.isWager || currentPuzzle.isDaily);
+    playSfx('playWin', isSpecial);
 
     var rowsHtml = '';
     var titleText = '';
@@ -1422,7 +1715,11 @@
         '<button type="button" id="btn-win-map" class="btn-secondary">К карте уровней</button>' +
       '</div>';
 
-    openModal('modal-win');
+    // Let the final word wave flash briefly before presenting the Win modal + confetti
+    setTimeout(function () {
+      openModal('modal-win');
+      launchConfetti(isSpecial);
+    }, 280);
 
     var shareBtn = $('btn-win-share');
     if (shareBtn && shareTextToUse) {
@@ -1566,6 +1863,7 @@
 
     if (!State.spendCoins(cost)) {
       haptic('err');
+      playSfx('playError');
       updateCoinDisplays('shake');
       showToast('Недостаточно монет (нужно ' + cost + ')');
       return;
@@ -1576,6 +1874,7 @@
     closeHintMenu();
     updateCoinDisplays('pop');
     haptic('medium');
+    playSfx('playHint');
 
     for (var t = 0; t < targets.length; t++) {
       revealCellWithGlow(targets[t][0], targets[t][1]);
@@ -1713,7 +2012,8 @@
         '<button type="button" class="admin-btn" data-adm="resetWeek">Сброс недели</button>' +
         '<button type="button" class="admin-btn" data-adm="resetWager">Сброс лимита ставок</button>' +
         '<button type="button" class="admin-btn" data-adm="resetDailyPuz">Сброс Кроссворда дня</button>' +
-        '<button type="button" class="admin-btn full" data-adm="resetAch">Сбросить достижения</button>' +
+        '<button type="button" class="admin-btn" data-adm="resetAch">Сбросить достижения</button>' +
+        '<button type="button" class="admin-btn" data-adm="showOnboard">Показать обучение</button>' +
         '<button type="button" class="admin-btn full" data-adm="resetShop">Сбросить покупки и ключи</button>' +
         '<button type="button" class="admin-btn full" data-adm="audit">Проверить ' + Dict.TOTAL_LEVELS + ' ур. (повторы/темы/фигуры)</button>' +
         '<button type="button" class="admin-btn full danger" id="btn-adm-fullreset" data-adm="fullReset">Полный сброс прогресса</button>' +
@@ -1730,10 +2030,12 @@
     if (act === 'add1000') {
       State.addCoins(1000);
       updateCoinDisplays('pop');
+      playSfx('playCoin');
       showToast('+1000 монет');
     } else if (act === 'add100') {
       State.addCoins(100);
       updateCoinDisplays('pop');
+      playSfx('playCoin');
       showToast('+100 монет');
     } else if (act === 'zero') {
       s.coins = 0;
@@ -1796,6 +2098,10 @@
       State.save();
       updateProfileBadge();
       showToast('Полученные достижения сброшены');
+    } else if (act === 'showOnboard') {
+      State.setOnboardingSeen(false);
+      closeModal('modal-admin');
+      openOnboarding(0);
     } else if (act === 'resetShop') {
       s.palette = 'graphite';
       s.ownedPalettes = ['graphite', 'paper'];
@@ -1853,13 +2159,15 @@
 
   // ==================== EVENT BINDINGS ====================
   function bindStaticIcons() {
-    $('profile-ico').innerHTML = Icons.svgIcon('award', 19);
-    $('btn-open-shop').innerHTML = Icons.svgIcon('palette', 19);
+    $('profile-ico').innerHTML = Icons.svgIcon('award', 18);
+    $('btn-open-shop').innerHTML = Icons.svgIcon('palette', 18);
+    $('btn-open-settings').innerHTML = Icons.svgIcon('settings', 18);
     $('btn-back').innerHTML = Icons.svgIcon('back', 20);
     $('game-coin-ico').innerHTML = Icons.coinSVG(16);
     $('btn-hint-toggle').innerHTML = Icons.svgIcon('bulb', 19);
     $('btn-clue-prev').innerHTML = Icons.svgIcon('prev', 20);
     $('btn-clue-next').innerHTML = Icons.svgIcon('next', 20);
+    $('settings-title-ico').innerHTML = Icons.svgIcon('settings', 18);
     $('profile-title-ico').innerHTML = Icons.svgIcon('award', 18);
     $('shop-title-ico').innerHTML = Icons.svgIcon('palette', 18);
     $('wager-title-ico').innerHTML = Icons.svgIcon('flame', 18);
@@ -1882,6 +2190,68 @@
       openModal('modal-shop');
     };
 
+    $('btn-open-settings').onclick = function () {
+      renderSettingsModal();
+      openModal('modal-settings');
+    };
+
+    // Settings toggles & replay onboarding
+    $('settings-body').addEventListener('click', function (e) {
+      var tog = e.target.closest('[data-toggle-setting]');
+      if (tog) {
+        var key = tog.getAttribute('data-toggle-setting');
+        var cur = State.getSettings()[key] !== false;
+        var nextVal = !cur;
+        State.setSetting(key, nextVal);
+        renderSettingsModal();
+        if (key === 'sound' && nextVal) playSfx('playToggle', true);
+        if (key === 'haptic' && nextVal) haptic('medium');
+        return;
+      }
+      var rep = e.target.closest('[data-replay-onboard]');
+      if (rep) {
+        closeModal('modal-settings');
+        openOnboarding(0);
+      }
+    });
+
+    // Onboarding controls & swipe
+    var obBody = $('onboarding-body');
+    obBody.addEventListener('click', function (e) {
+      if (e.target.closest('[data-ob-skip]')) {
+        finishOnboarding();
+        return;
+      }
+      if (e.target.closest('[data-ob-next]')) {
+        var total = getOnboardingSlides().length;
+        if (onboardStep < total - 1) {
+          onboardStep += 1;
+          playSfx('playToggle');
+          haptic('light');
+          renderOnboarding();
+        } else {
+          finishOnboarding();
+        }
+      }
+    });
+    obBody.addEventListener('touchstart', function (e) {
+      if (e.touches && e.touches[0]) onboardTouchX = e.touches[0].clientX;
+    }, { passive: true });
+    obBody.addEventListener('touchend', function (e) {
+      if (!e.changedTouches || !e.changedTouches[0]) return;
+      var dx = e.changedTouches[0].clientX - onboardTouchX;
+      var total = getOnboardingSlides().length;
+      if (dx < -45 && onboardStep < total - 1) {
+        onboardStep += 1;
+        playSfx('playToggle');
+        renderOnboarding();
+      } else if (dx > 45 && onboardStep > 0) {
+        onboardStep -= 1;
+        playSfx('playToggle');
+        renderOnboarding();
+      }
+    }, { passive: true });
+
     // Claim achievement reward
     $('profile-body').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-claim-ach]');
@@ -1890,6 +2260,7 @@
       var res = Achievements.claim(id);
       if (res.ok) {
         haptic('ok');
+        playSfx('playCoin');
         updateCoinDisplays('pop');
         updateProfileBadge();
         renderProfileModal();
@@ -1903,7 +2274,11 @@
         closeModal(closeBtn.getAttribute('data-close-modal'));
         return;
       }
-      if (e.target.classList.contains('modal-backdrop') && e.target.id !== 'modal-win') {
+      if (
+        e.target.classList.contains('modal-backdrop') &&
+        e.target.id !== 'modal-win' &&
+        e.target.id !== 'modal-onboarding'
+      ) {
         e.target.classList.remove('open');
         return;
       }
@@ -1924,12 +2299,14 @@
         var r = State.unlockStageEarly(stId);
         if (r.ok) {
           haptic('ok');
+          playSfx('playCoin');
           collapsedStages[stId] = false;
           updateCoinDisplays('pop');
           renderMap();
           showToast('Этап ' + stId + ' открыт досрочно!');
         } else if (r.reason === 'coins') {
           haptic('err');
+          playSfx('playError');
           updateCoinDisplays('shake');
           showToast('Недостаточно монет для открытия этапа');
         }
@@ -1954,6 +2331,7 @@
         var lvl = Number(lvlBtn.getAttribute('data-level'));
         if (!State.isLevelUnlocked(lvl)) {
           haptic('err');
+          playSfx('playError');
           showToast('Пройдите предыдущий уровень или откройте этап ключом');
           return;
         }
@@ -1980,6 +2358,7 @@
         applyVisualStyle();
         renderShopModal();
         haptic('light');
+        playSfx('playToggle');
         return;
       }
       var buy = e.target.closest('[data-shop-buy]');
@@ -1988,6 +2367,7 @@
         var kind = bp[0], itemId = bp[1], price = Number(bp[2]);
         if (!State.spendCoins(price)) {
           haptic('err');
+          playSfx('playError');
           updateCoinDisplays('shake');
           showToast('Недостаточно монет (нужно ' + price + ')');
           return;
@@ -2009,6 +2389,7 @@
         updateProfileBadge();
         renderShopModal();
         haptic('ok');
+        playSfx('playCoin');
         showToast('Куплено и применено!');
       }
     });
@@ -2024,6 +2405,7 @@
         if (now - wagerExitArmed > 3000) {
           wagerExitArmed = now;
           haptic('medium');
+          playSfx('playError');
           showToast('Нажмите ещё раз, чтобы сдаться (ставка сгорит)', 2800);
           return;
         }
@@ -2128,6 +2510,10 @@
         setTimeout(function () {
           showToast('Щит серии сработал и сохранил ваш 7-дневный календарь!', 3200);
         }, 450);
+      }
+
+      if (!State.isOnboardingSeen() && State.get().completed.length === 0) {
+        setTimeout(function () { openOnboarding(0); }, 220);
       }
 
       if (window.Telegram && window.Telegram.WebApp) {

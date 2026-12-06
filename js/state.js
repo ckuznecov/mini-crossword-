@@ -147,7 +147,12 @@
         usedToday: 0,
         lastStartTs: 0
       },
-      claimedAchievements: []
+      claimedAchievements: [],
+      settings: {
+        sound: true,
+        haptic: true
+      },
+      onboardingSeen: false
     };
   }
 
@@ -194,6 +199,8 @@
     var rawStats = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
     var rawDP = raw.dailyPuzzle && typeof raw.dailyPuzzle === 'object' ? raw.dailyPuzzle : {};
     var rawWager = raw.wager && typeof raw.wager === 'object' ? raw.wager : {};
+    var rawSet = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+    var compList = uniqSortedNums(raw.completed || raw.completedLevels);
 
     var dpHistory = uniqStrings(rawDP.history, []);
     if (dpHistory.length > 60) dpHistory = dpHistory.slice(dpHistory.length - 60);
@@ -237,7 +244,12 @@
         usedToday: Math.min(ECONOMY.wagerMaxPerDay, nonNegInt(rawWager.usedToday, 0)),
         lastStartTs: nonNegInt(rawWager.lastStartTs, 0)
       },
-      claimedAchievements: uniqStrings(raw.claimedAchievements, [])
+      claimedAchievements: uniqStrings(raw.claimedAchievements, []),
+      settings: {
+        sound: rawSet.sound !== false,
+        haptic: rawSet.haptic !== false
+      },
+      onboardingSeen: typeof raw.onboardingSeen === 'boolean' ? raw.onboardingSeen : (compList.length > 0)
     };
 
     if (s.ownedPalettes.indexOf(s.palette) === -1) s.palette = 'graphite';
@@ -317,6 +329,7 @@
           merged.ownedTiles = uniqStrings(merged.ownedTiles, remote.ownedTiles);
           merged.ownedFonts = uniqStrings(merged.ownedFonts, remote.ownedFonts);
           merged.claimedAchievements = uniqStrings(merged.claimedAchievements, remote.claimedAchievements);
+          if (remote.onboardingSeen) merged.onboardingSeen = true;
 
           merged.stats.wordsSolved = Math.max(merged.stats.wordsSolved, remote.stats.wordsSolved);
           merged.stats.bestCleanStreak = Math.max(merged.stats.bestCleanStreak, remote.stats.bestCleanStreak);
@@ -813,6 +826,17 @@
     loadDailyDraft: loadDailyDraft,
     saveDailyDraft: saveDailyDraft,
     clearDailyDraft: clearDailyDraft,
+    getSettings: function () { return data.settings; },
+    setSetting: function (key, val) {
+      if (!data.settings) data.settings = { sound: true, haptic: true };
+      data.settings[key] = !!val;
+      save();
+    },
+    isOnboardingSeen: function () { return !!data.onboardingSeen; },
+    setOnboardingSeen: function (val) {
+      data.onboardingSeen = !!val;
+      save();
+    },
     fullReset: fullReset,
     DAY_MS: DAY_MS
   };
