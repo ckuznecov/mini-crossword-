@@ -159,9 +159,13 @@
     .cell.selected { background:var(--sel-bg); border-color:var(--sel-bg); color:var(--sel-ink); }
     .cell.err { background:var(--err-bg); border-color:var(--err-bd); color:var(--err-ink); }
     .cell.pulse-skip { animation:pulseSkip .3s ease; }
-    .cell.hint-pop { animation:hintPop .36s ease; }
+    .cell.cell-hint-glow { animation:cellHintGlow .5s ease; }
     @keyframes pulseSkip { 0%{transform:scale(1)} 45%{transform:scale(1.13)} 100%{transform:scale(1)} }
-    @keyframes hintPop { 0%{transform:scale(.84)} 55%{transform:scale(1.1)} 100%{transform:scale(1)} }
+    @keyframes cellHintGlow {
+      0% { transform:scale(.86); box-shadow:0 0 0 0 rgba(224,161,82,0); }
+      45% { transform:scale(1.08); box-shadow:0 0 14px 2px var(--accent-bd); }
+      100% { transform:scale(1); box-shadow:0 0 0 0 rgba(224,161,82,0); }
+    }
     .cell-num { position:absolute; top:2px; left:4px; font-size:max(8px,calc(var(--cell-size) * .21)); font-weight:700; line-height:1; opacity:.58; pointer-events:none; }
     .cell-letter { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:calc(var(--cell-size) * .48); font-weight:800; line-height:1; text-transform:uppercase; pointer-events:none; }
 
@@ -193,8 +197,8 @@
        ========================================================================= */
     .hint-bg { display:none; position:fixed; inset:0; z-index:2500; background:rgba(0,0,0,.35); }
     .hint-bg.show { display:block; }
-    .hint-pop { display:none; position:fixed; left:50%; transform:translateX(-50%); bottom:calc(176px + var(--sb)); width:calc(100% - 28px); max-width:360px; z-index:2600; background:var(--card); border:1px solid var(--border); border-radius:16px; padding:12px; box-shadow:var(--shadow); }
-    .hint-pop.show { display:block; animation:popIn .15s ease; }
+    .hint-menu { display:none; position:fixed; left:50%; transform:translateX(-50%); bottom:calc(176px + var(--sb)); width:calc(100% - 28px); max-width:360px; z-index:2600; background:var(--card); border:1px solid var(--border); border-radius:16px; padding:12px; box-shadow:var(--shadow); }
+    .hint-menu.show { display:block; animation:popIn .15s ease; }
     @keyframes popIn { from{opacity:0;transform:translate(-50%,8px) scale(.97)} to{opacity:1;transform:translate(-50%,0) scale(1)} }
     .hint-hd { display:flex; align-items:center; justify-content:space-between; font-size:13px; font-weight:800; margin-bottom:10px; padding:0 2px; }
     .hint-bal { color:var(--accent); display:inline-flex; align-items:center; gap:4px; font-variant-numeric:tabular-nums; }
@@ -324,7 +328,7 @@
 
   <!-- FLOATING HINT POPOVER -->
   <div class="hint-bg" id="hint-bg"></div>
-  <div class="hint-pop" id="hint-pop" role="menu">
+  <div class="hint-menu" id="hint-menu" role="menu">
     <div class="hint-hd">
       <span>Подсказки</span>
       <span class="hint-bal"><span class="cslot" data-sz="14"></span><span id="coins-hint-val">50</span></span>
@@ -1154,7 +1158,7 @@
     var $ = function (id) { return document.getElementById(id); };
     var elMap = $('screen-map'), elGame = $('screen-game'), elToast = $('toast');
     var elGridWrap = $('grid-wrap'), elGrid = $('grid'), elKb = $('keyboard'), elKbPop = $('kb-popup');
-    var elHintBg = $('hint-bg'), elHintPop = $('hint-pop');
+    var elHintBg = $('hint-bg'), elHintMenu = $('hint-menu');
     var elWin = $('win-modal'), elShop = $('shop-modal'), elAdm = $('adm-modal');
 
     var curScreen = 'map', G = null, selKey = null, selWordId = 0, cellEls = {};
@@ -1203,7 +1207,7 @@
       S.coins = Math.max(0, S.coins + d);
       saveState(); syncCoins(true);
     }
-    function closeHints() { elHintBg.classList.remove('show'); elHintPop.classList.remove('show'); }
+    function closeHints() { elHintBg.classList.remove('show'); elHintMenu.classList.remove('show'); }
     function showScreen(name) {
       curScreen = name;
       closeHints(); elShop.classList.remove('show'); elAdm.classList.remove('show'); elWin.classList.remove('show');
@@ -1216,7 +1220,7 @@
     function onBackAction() {
       if (elAdm.classList.contains('show')) { elAdm.classList.remove('show'); return; }
       if (elShop.classList.contains('show')) { elShop.classList.remove('show'); return; }
-      if (elHintPop.classList.contains('show')) { closeHints(); return; }
+      if (elHintMenu.classList.contains('show')) { closeHints(); return; }
       if (elWin.classList.contains('show')) { elWin.classList.remove('show'); showScreen('map'); return; }
       if (curScreen === 'game') showScreen('map');
     }
@@ -1421,15 +1425,15 @@
 
       var pill = $('lvl-pill');
       if (data.theme) { pill.textContent = data.theme.ico + ' ' + data.theme.name; pill.classList.add('themed'); }
-      else { pill.textContent = 'Уровень ' + lvl; pill.classList.remove('themed'); }
-
-      /* Build static DOM cells */
+      /* Build static DOM cells with explicit grid coordinates */
       elGrid.innerHTML = '';
       cellEls = {};
       for (var r = 0; r < data.size; r++) {
         for (var c2 = 0; c2 < data.size; c2++) {
           var key = r + ',' + c2;
           var div = document.createElement('div');
+          div.style.gridRow = String(r + 1);
+          div.style.gridColumn = String(c2 + 1);
           if (!cells[key]) {
             div.className = 'cell-void';
           } else {
@@ -1554,7 +1558,12 @@
     function popHintCell(k) {
       var el = cellEls[k];
       if (!el) return;
-      el.classList.remove('hint-pop'); void el.offsetWidth; el.classList.add('hint-pop');
+      el.classList.remove('cell-hint-glow');
+      void el.offsetWidth;
+      el.classList.add('cell-hint-glow');
+      setTimeout(function () {
+        if (el) el.classList.remove('cell-hint-glow');
+      }, 550);
     }
 
     function nextUnsolvedWord(fromId) {
@@ -1999,7 +2008,7 @@
         haptic('light');
         syncCoins(false);
         elHintBg.classList.add('show');
-        elHintPop.classList.add('show');
+        elHintMenu.classList.add('show');
       };
       elHintBg.onclick = closeHints;
       $('h-letter').onclick = function () { useHint('letter'); };
