@@ -6,9 +6,10 @@
   <title>CROSSLY — Мини-кроссворды</title>
   <style>
     /* =========================================================================
-       1. DESIGN TOKENS & THEMES ("Матовый графит" / "Тёплая бумага")
+       1. DESIGN TOKENS & 5 EYE-FRIENDLY COLOR PALETTES
        ========================================================================= */
-    :root {
+    :root,
+    html[data-theme="dark"] {
       --bg: #141619;
       --surface: #1A1D22;
       --cell: #1E2126;
@@ -18,25 +19,28 @@
       --accent: #D99B52;
       --accent-hover: #E5A961;
       --accent-text: #141619;
+      --accent-soft: rgba(217, 155, 82, 0.12);
+      --accent-border: rgba(217, 155, 82, 0.45);
       --word-tint: #252B36;
-      --solved-bg: #274434;
-      --solved-border: #3F6B54;
-      --solved-text: #82C993;
-      --revealed-bg: #2C3A32;
-      --revealed-border: #9E8248;
-      --revealed-text: #E5C17B;
+      --solved-bg: #263C2F;
+      --solved-border: #3E664E;
+      --solved-text: #7EC894;
+      --revealed-bg: #2D352B;
+      --revealed-border: #9F8146;
+      --revealed-text: #E7C47D;
       --error-bg: #3D2126;
       --error-border: #CF6679;
       --error-text: #F2A0AE;
-      --kb-bg: #101215;
+      --star-color: #F2C14E;
+      --kb-bg: #0F1114;
       --key-bg: #2B2F37;
       --key-border: #383D47;
       --key-text: #ECEEF2;
       --key-pressed: #434955;
-      --key-back-bg: #1F2228;
+      --key-back-bg: #1E2127;
       --locked-card: #171A1F;
       --theme-locked-bg: rgba(217, 155, 82, 0.06);
-      --theme-locked-border: rgba(217, 155, 82, 0.45);
+      --theme-locked-border: rgba(217, 155, 82, 0.46);
       --shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -52,7 +56,9 @@
       --accent: #C4803B;
       --accent-hover: #B5712B;
       --accent-text: #FFFFFF;
-      --word-tint: #EAE2D3;
+      --accent-soft: rgba(196, 128, 59, 0.12);
+      --accent-border: rgba(196, 128, 59, 0.52);
+      --word-tint: #ECE4D6;
       --solved-bg: #D5EBD7;
       --solved-border: #7BB086;
       --solved-text: #2C5432;
@@ -62,16 +68,122 @@
       --error-bg: #F5D5D8;
       --error-border: #CF6679;
       --error-text: #96242E;
+      --star-color: #D99216;
       --kb-bg: #E6DFD1;
       --key-bg: #FFFFFF;
       --key-border: #D3C9B6;
       --key-text: #2B2A27;
       --key-pressed: #DFD6C5;
-      --key-back-bg: #DAD0BD;
+      --key-back-bg: #D9CFBC;
       --locked-card: #EBE4D6;
       --theme-locked-bg: rgba(196, 128, 59, 0.09);
       --theme-locked-border: rgba(196, 128, 59, 0.52);
       --shadow: 0 10px 28px rgba(43, 42, 39, 0.16);
+    }
+
+    html[data-theme="emerald"] {
+      --bg: #0E1714;
+      --surface: #13201B;
+      --cell: #16241F;
+      --border: #243830;
+      --text: #E2EFE8;
+      --muted: #84A093;
+      --accent: #D6B25E;
+      --accent-hover: #E2C070;
+      --accent-text: #0E1714;
+      --accent-soft: rgba(214, 178, 94, 0.12);
+      --accent-border: rgba(214, 178, 94, 0.45);
+      --word-tint: #1E312A;
+      --solved-bg: #1E4635;
+      --solved-border: #377259;
+      --solved-text: #85D6A6;
+      --revealed-bg: #27392E;
+      --revealed-border: #A68B46;
+      --revealed-text: #E8CB80;
+      --error-bg: #3D1F24;
+      --error-border: #CF6679;
+      --error-text: #F2A0AE;
+      --star-color: #F2C963;
+      --kb-bg: #09100E;
+      --key-bg: #1F322B;
+      --key-border: #2C443B;
+      --key-text: #E6F2EC;
+      --key-pressed: #314C42;
+      --key-back-bg: #15231E;
+      --locked-card: #121D19;
+      --theme-locked-bg: rgba(214, 178, 94, 0.07);
+      --theme-locked-border: rgba(214, 178, 94, 0.45);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.56);
+    }
+
+    html[data-theme="midnight"] {
+      --bg: #0D121F;
+      --surface: #12192A;
+      --cell: #151D30;
+      --border: #24304A;
+      --text: #E3E9F5;
+      --muted: #8492B0;
+      --accent: #E0B060;
+      --accent-hover: #EBBE72;
+      --accent-text: #0D121F;
+      --accent-soft: rgba(224, 176, 96, 0.12);
+      --accent-border: rgba(224, 176, 96, 0.45);
+      --word-tint: #1E2942;
+      --solved-bg: #1C3D42;
+      --solved-border: #326A73;
+      --solved-text: #7AD0CF;
+      --revealed-bg: #242E42;
+      --revealed-border: #A88447;
+      --revealed-text: #ECC57F;
+      --error-bg: #3D1E2A;
+      --error-border: #CF6679;
+      --error-text: #F2A0AE;
+      --star-color: #F4C862;
+      --kb-bg: #080C15;
+      --key-bg: #1E2840;
+      --key-border: #2C3A59;
+      --key-text: #E8EEF9;
+      --key-pressed: #314063;
+      --key-back-bg: #141C2E;
+      --locked-card: #111726;
+      --theme-locked-bg: rgba(224, 176, 96, 0.07);
+      --theme-locked-border: rgba(224, 176, 96, 0.46);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.58);
+    }
+
+    html[data-theme="amethyst"] {
+      --bg: #16121D;
+      --surface: #1C1726;
+      --cell: #211B2B;
+      --border: #342B44;
+      --text: #EAE5F3;
+      --muted: #988CAE;
+      --accent: #CFA0E8;
+      --accent-hover: #DDB5F2;
+      --accent-text: #16121D;
+      --accent-soft: rgba(207, 160, 232, 0.12);
+      --accent-border: rgba(207, 160, 232, 0.48);
+      --word-tint: #2C243A;
+      --solved-bg: #274038;
+      --solved-border: #406B5D;
+      --solved-text: #85CCAE;
+      --revealed-bg: #322640;
+      --revealed-border: #9D76B5;
+      --revealed-text: #DFBAF2;
+      --error-bg: #401E2B;
+      --error-border: #D96B84;
+      --error-text: #F5A4B6;
+      --star-color: #F2C963;
+      --kb-bg: #0E0B14;
+      --key-bg: #2C243B;
+      --key-border: #3E3352;
+      --key-text: #EFEAF7;
+      --key-pressed: #433759;
+      --key-back-bg: #1F192A;
+      --locked-card: #1A1522;
+      --theme-locked-bg: rgba(207, 160, 232, 0.07);
+      --theme-locked-border: rgba(207, 160, 232, 0.46);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.58);
     }
 
     * {
@@ -136,19 +248,28 @@
     }
 
     /* =========================================================================
-       3. TOP BAR & BUTTONS
+       3. TOP BAR, RANK PROGRESS BAR, COIN PILL & ICON BUTTONS
        ========================================================================= */
+    .map-top-wrap {
+      flex-shrink: 0;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       padding: 10px 14px;
       flex-shrink: 0;
-      border-bottom: 1px solid var(--border);
       background: var(--bg);
       position: relative;
       z-index: 20;
+    }
+
+    #screen-game .topbar {
+      border-bottom: 1px solid var(--border);
     }
 
     .brand-group {
@@ -158,7 +279,7 @@
     }
 
     .brand-title {
-      font-size: 21px;
+      font-size: 20px;
       font-weight: 800;
       letter-spacing: 0.8px;
       color: var(--accent);
@@ -167,9 +288,31 @@
 
     .brand-sub {
       font-size: 12px;
-      font-weight: 500;
+      font-weight: 600;
       color: var(--muted);
       margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rank-accent {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .header-progress-track {
+      width: 100%;
+      height: 3px;
+      background: var(--border);
+      overflow: hidden;
+    }
+
+    .header-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.35s ease;
     }
 
     .topbar-actions {
@@ -179,9 +322,41 @@
       flex-shrink: 0;
     }
 
+    .coin-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 38px;
+      padding: 0 10px;
+      border-radius: 11px;
+      border: 1px solid var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease;
+    }
+
+    .coin-pill-val {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    @keyframes coinPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.16); }
+      100% { transform: scale(1); }
+    }
+
+    .coin-pill.pop {
+      animation: coinPop 0.3s ease-out;
+    }
+
     .icon-btn {
-      width: 40px;
-      height: 40px;
+      width: 38px;
+      height: 38px;
       border-radius: 11px;
       border: 1px solid var(--border);
       background: var(--cell);
@@ -191,12 +366,13 @@
       justify-content: center;
       cursor: pointer;
       flex-shrink: 0;
+      font-size: 17px;
       transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
     }
 
     .icon-btn svg {
-      width: 20px;
-      height: 20px;
+      width: 19px;
+      height: 19px;
       stroke: currentColor;
       fill: none;
       stroke-width: 2;
@@ -219,16 +395,101 @@
     }
 
     /* =========================================================================
-       4. MAP SCREEN (STAGE PROGRESS + DISTINCT THEMED GOAL CARDS)
+       4. MAP SCREEN: DAILY GIFT BANNER, CONTINUE BUTTON & STAGE GRID
        ========================================================================= */
-    .continue-bar {
-      padding: 12px 14px 8px;
-      flex-shrink: 0;
+    .map-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 12px 14px 28px;
+      -webkit-overflow-scrolling: touch;
     }
 
+    /* Daily Gift Card */
+    .daily-card {
+      width: 100%;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .daily-card.ready {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .daily-card.claimed {
+      padding: 8px 12px;
+      background: var(--surface);
+      border-color: var(--border);
+    }
+
+    .daily-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      gap: 2px;
+    }
+
+    .daily-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .daily-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .daily-claim-btn {
+      flex-shrink: 0;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 12px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+
+    .daily-claim-btn:active {
+      transform: scale(0.95);
+      background: var(--accent-hover);
+    }
+
+    .daily-streak-pill {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--cell);
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* Continue Button */
     .continue-btn {
       width: 100%;
-      padding: 14px 16px;
+      padding: 13px 16px;
+      margin-bottom: 18px;
       border-radius: 13px;
       border: none;
       background: var(--accent);
@@ -249,14 +510,7 @@
       background: var(--accent-hover);
     }
 
-    .map-scroll {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      padding: 6px 14px 28px;
-      -webkit-overflow-scrolling: touch;
-    }
-
+    /* Stages & Level Cards */
     .stage-block {
       margin-bottom: 20px;
     }
@@ -330,10 +584,9 @@
     .level-card.locked {
       background: var(--locked-card);
       color: var(--muted);
-      opacity: 0.44;
+      opacity: 0.45;
     }
 
-    /* Themed milestone cards stand out clearly even when locked */
     .level-card.themed {
       border-color: var(--accent);
     }
@@ -341,13 +594,13 @@
     .level-card.themed.locked {
       background: var(--theme-locked-bg);
       border-color: var(--theme-locked-border);
-      opacity: 0.82;
+      opacity: 0.84;
       color: var(--text);
     }
 
     .level-card.current {
       border: 1.5px solid var(--accent);
-      box-shadow: 0 0 0 1px rgba(217, 155, 82, 0.28);
+      box-shadow: 0 0 0 1px var(--accent-soft);
     }
 
     .level-card.done {
@@ -359,7 +612,6 @@
 
     .level-card.themed.done {
       border-color: var(--accent);
-      box-shadow: inset 0 0 0 1px rgba(217, 155, 82, 0.25);
     }
 
     .lvl-top-row {
@@ -407,11 +659,13 @@
       position: absolute;
       top: 3px;
       right: 3px;
-      width: 11px;
-      height: 11px;
+      width: 13px;
+      height: 13px;
       display: flex;
       align-items: center;
       justify-content: center;
+      font-size: 11px;
+      line-height: 1;
     }
 
     .lvl-corner svg {
@@ -424,19 +678,42 @@
       stroke-linejoin: round;
     }
 
+    .lvl-corner.star {
+      color: var(--star-color);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
     .level-card.themed.locked .lvl-corner {
       color: var(--accent);
       opacity: 0.85;
     }
 
+    @keyframes cardShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-3px); }
+      75% { transform: translateX(3px); }
+    }
+
+    .level-card.shake-card {
+      animation: cardShake 0.24s ease-in-out;
+    }
+
     /* =========================================================================
-       5. GAME SCREEN, FLOATING HINT MENU & FIXED-PIXEL GRID
+       5. GAME SCREEN, PAID HINTS POPOVER & FIXED-PIXEL GRID (ZERO JUMPING)
        ========================================================================= */
+    .game-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
     .game-pill {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 6px 11px;
+      gap: 4px;
+      padding: 6px 10px;
       border-radius: 11px;
       background: var(--cell);
       border: 1px solid var(--border);
@@ -445,10 +722,11 @@
       min-width: 0;
       overflow: hidden;
       white-space: nowrap;
+      text-overflow: ellipsis;
     }
 
     .game-pill.themed-pill {
-      border-color: var(--theme-locked-border);
+      border-color: var(--accent-border);
     }
 
     .game-pill-theme {
@@ -457,13 +735,13 @@
       text-overflow: ellipsis;
     }
 
-    /* Floating Hint Menu (never shifts grid!) */
+    /* Floating Paid Hint Menu (never shifts grid!) */
     .hint-backdrop {
       position: fixed;
       inset: 0;
       z-index: 140;
       display: none;
-      background: rgba(0, 0, 0, 0.28);
+      background: rgba(0, 0, 0, 0.32);
     }
 
     .hint-backdrop.show {
@@ -472,13 +750,13 @@
 
     .hint-menu {
       position: fixed;
-      top: calc(var(--safe-top) + 58px);
+      top: calc(var(--safe-top) + 56px);
       right: 12px;
-      width: min(264px, calc(100vw - 24px));
+      width: min(286px, calc(100vw - 24px));
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 6px;
+      border-radius: 15px;
+      padding: 8px;
       box-shadow: var(--shadow);
       z-index: 150;
       display: none;
@@ -493,27 +771,56 @@
     }
 
     @keyframes hintPop {
-      from { opacity: 0; transform: scale(0.94) translateY(-4px); }
-      to { opacity: 1; transform: scale(1) translateY(0); }
+      from { opacity: 0; transform: scale(0.94); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .hint-menu-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 2px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .hint-menu-bal {
+      color: var(--accent);
+      font-weight: 800;
     }
 
     .hint-option {
       width: 100%;
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 10px 10px;
-      border: none;
-      border-radius: 10px;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 8px;
+      border: 1px solid transparent;
+      border-radius: 11px;
       background: transparent;
       color: var(--text);
       text-align: left;
       cursor: pointer;
-      transition: background-color 0.12s ease;
+      transition: background-color 0.12s ease, opacity 0.12s ease;
     }
 
     .hint-option:active {
       background: var(--word-tint);
+    }
+
+    .hint-option.insufficient {
+      opacity: 0.48;
+    }
+
+    .hint-opt-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
     }
 
     .hint-opt-icon {
@@ -537,7 +844,7 @@
     }
 
     .hint-opt-title {
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 700;
       color: var(--text);
       line-height: 1.2;
@@ -547,9 +854,28 @@
       font-size: 11px;
       color: var(--muted);
       margin-top: 2px;
-      line-height: 1.2;
+      line-height: 1.15;
     }
 
+    .hint-price {
+      flex-shrink: 0;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .hint-option.insufficient .hint-price {
+      background: var(--cell);
+      border-color: var(--border);
+      color: var(--muted);
+    }
+
+    /* Fixed Pixel Grid */
     .grid-wrap {
       flex: 1;
       min-height: 0;
@@ -671,6 +997,7 @@
       pointer-events: none;
     }
 
+    /* Transform-only cell animations to guarantee zero layout shift */
     @keyframes pulseSkip {
       0% { transform: scale(1); }
       45% { transform: scale(1.13); }
@@ -682,25 +1009,25 @@
       z-index: 4;
     }
 
-    @keyframes pulseReveal {
-      0% { transform: scale(0.88); box-shadow: 0 0 0 0 rgba(217, 155, 82, 0.55); }
-      55% { transform: scale(1.1); box-shadow: 0 0 0 6px rgba(217, 155, 82, 0); }
-      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(217, 155, 82, 0); }
+    @keyframes hintFlash {
+      0% { transform: scale(0.86); }
+      50% { transform: scale(1.14); }
+      100% { transform: scale(1); }
     }
 
-    .cell.pulse-reveal {
-      animation: pulseReveal 0.38s ease-out;
+    .cell.hint-flash {
+      animation: hintFlash 0.36s ease-out;
       z-index: 5;
     }
 
-    @keyframes gentleShake {
+    @keyframes shake {
       0%, 100% { transform: translateX(0); }
       25% { transform: translateX(-3px); }
       75% { transform: translateX(3px); }
     }
 
     .cell.shake {
-      animation: gentleShake 0.26s ease-in-out;
+      animation: shake 0.26s ease-in-out;
     }
 
     /* =========================================================================
@@ -883,7 +1210,7 @@
     }
 
     /* =========================================================================
-       8. TOAST & VICTORY MODAL
+       8. TOAST, VICTORY MODAL & COLOR PALETTE SHOP MODAL
        ========================================================================= */
     #toast {
       position: fixed;
@@ -901,7 +1228,7 @@
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.18s ease, transform 0.18s ease;
-      z-index: 500;
+      z-index: 800;
       white-space: nowrap;
       max-width: calc(100vw - 24px);
       overflow: hidden;
@@ -916,11 +1243,11 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.68);
+      background: rgba(0, 0, 0, 0.7);
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 18px;
       z-index: 600;
     }
 
@@ -930,24 +1257,26 @@
 
     .modal-card {
       width: 100%;
-      max-width: 320px;
+      max-width: 344px;
+      max-height: calc(100dvh - 36px);
+      overflow-y: auto;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 18px;
-      padding: 24px 20px 20px;
+      padding: 22px 18px 18px;
       text-align: center;
       box-shadow: var(--shadow);
-      animation: modalIn 0.22s ease-out;
+      animation: modalIn 0.2s ease-out;
     }
 
     @keyframes modalIn {
-      from { transform: scale(0.92); opacity: 0; }
+      from { transform: scale(0.93); opacity: 0; }
       to { transform: scale(1); opacity: 1; }
     }
 
     .modal-badge {
-      width: 56px;
-      height: 56px;
+      width: 54px;
+      height: 54px;
       border-radius: 16px;
       background: var(--solved-bg);
       border: 1px solid var(--solved-border);
@@ -955,7 +1284,14 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
+      font-size: 26px;
+    }
+
+    .modal-badge.star-badge {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--star-color);
     }
 
     .modal-badge svg {
@@ -978,34 +1314,66 @@
     .modal-sub {
       font-size: 13px;
       color: var(--muted);
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
-    .modal-stats {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-      margin-bottom: 18px;
-    }
-
-    .stat-box {
+    .reward-card {
       background: var(--cell);
       border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 10px 8px;
+      border-radius: 13px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      text-align: left;
     }
 
-    .stat-val {
-      font-size: 18px;
+    .reward-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--text);
+      padding: 4px 0;
+    }
+
+    .reward-row-muted {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+      padding: 4px 0;
+    }
+
+    .reward-val {
       font-weight: 800;
       color: var(--accent);
-      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
     }
 
-    .stat-lbl {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 2px;
+    .reward-val.star-val {
+      color: var(--star-color);
+    }
+
+    .reward-total {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .rank-up-pill {
+      display: inline-block;
+      margin-bottom: 12px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
     }
 
     .modal-actions {
@@ -1037,6 +1405,122 @@
       font-weight: 600;
       cursor: pointer;
     }
+
+    /* Palette Shop Modal */
+    .shop-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      text-align: left;
+    }
+
+    .shop-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .shop-bal {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 5px 10px;
+      border-radius: 10px;
+    }
+
+    .palette-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .palette-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 13px;
+      background: var(--cell);
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .palette-item.active-theme {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .palette-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .swatches {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+
+    .swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .palette-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .palette-desc {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .palette-btn {
+      flex-shrink: 0;
+      padding: 7px 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .palette-btn.buy {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .palette-btn.buy.dimmed {
+      opacity: 0.48;
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--muted);
+    }
+
+    .palette-btn.selected-badge {
+      background: var(--solved-bg);
+      border-color: var(--solved-border);
+      color: var(--solved-text);
+      cursor: default;
+    }
   </style>
 </head>
 <body>
@@ -1045,24 +1529,32 @@
   <div id="err-banner" role="alert"></div>
 
   <!-- =========================================================================
-       SCREEN 1: LEVEL MAP (VISIBLE IMMEDIATELY, EVEN WITHOUT NETWORK/SDK)
+       SCREEN 1: LEVEL MAP (VISIBLE IMMEDIATELY WITHOUT NETWORK OR SDK)
        ========================================================================= -->
   <div id="screen-map" class="screen active">
-    <div class="topbar">
-      <div class="brand-group">
-        <div class="brand-title">CROSSLY</div>
-        <div class="brand-sub" id="map-progress">Пройдено: 0 / 50</div>
+    <div class="map-top-wrap">
+      <div class="topbar">
+        <div class="brand-group">
+          <div class="brand-title">CROSSLY</div>
+          <div class="brand-sub" id="map-progress">Пройдено: 0 / 50 • <span class="rank-accent">Новичок</span></div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="coin-pill" id="coins-map-pill" aria-label="Баланс монет">
+            <span>🪙</span><span class="coin-pill-val" id="coins-map-val">50</span>
+          </button>
+          <button type="button" class="icon-btn" id="shop-btn" aria-label="Палитры игры">🎨</button>
+        </div>
       </div>
-      <div class="topbar-actions">
-        <button type="button" class="icon-btn" id="theme-btn-map" aria-label="Сменить тему"></button>
+      <div class="header-progress-track">
+        <div class="header-progress-fill" id="header-progress-fill"></div>
       </div>
     </div>
 
-    <div class="continue-bar">
+    <div class="map-scroll" id="map-scroll">
+      <div id="daily-slot"></div>
       <button type="button" class="continue-btn" id="continue-btn">▶ Продолжить: Уровень 1 • 5×5</button>
+      <div id="stages-container"></div>
     </div>
-
-    <div class="map-scroll" id="map-scroll"></div>
   </div>
 
   <!-- =========================================================================
@@ -1070,15 +1562,19 @@
        ========================================================================= -->
   <div id="screen-game" class="screen">
     <div class="topbar">
-      <button type="button" class="icon-btn" id="back-btn" aria-label="К карте уровней">
-        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
-      </button>
-
-      <div class="game-pill" id="game-pill">
-        <span id="game-lvl-label">Уровень 1</span>
+      <div class="game-left">
+        <button type="button" class="icon-btn" id="back-btn" aria-label="К карте уровней">
+          <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <div class="game-pill" id="game-pill">
+          <span id="game-lvl-label">Уровень 1</span>
+        </div>
       </div>
 
       <div class="topbar-actions">
+        <div class="coin-pill" id="coins-game-pill" aria-label="Баланс монет">
+          <span>🪙</span><span class="coin-pill-val" id="coins-game-val">50</span>
+        </div>
         <button type="button" class="icon-btn accent-icon" id="hint-btn" aria-label="Подсказки" aria-expanded="false">
           <svg viewBox="0 0 24 24">
             <path d="M9 18h6"></path>
@@ -1086,7 +1582,7 @@
             <path d="M12 2a7 7 0 0 0-4 12.74V16a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-1.26A7 7 0 0 0 12 2z"></path>
           </svg>
         </button>
-        <button type="button" class="icon-btn" id="check-btn" aria-label="Проверить ошибки">
+        <button type="button" class="icon-btn" id="check-btn" aria-label="Проверить ошибки бесплатно">
           <svg viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="9"></circle>
             <polyline points="8.5 12.5 11 15 16 9.5"></polyline>
@@ -1115,29 +1611,42 @@
     <div class="keyboard" id="keyboard"></div>
   </div>
 
-  <!-- Floating Hint Menu Overlay (3 hint types) -->
+  <!-- Floating Paid Hints Popover Menu -->
   <div class="hint-backdrop" id="hint-backdrop"></div>
   <div class="hint-menu" id="hint-menu" role="menu">
-    <button type="button" class="hint-option" id="hint-letter-btn" role="menuitem">
-      <span class="hint-opt-icon">🔤</span>
-      <span class="hint-opt-text">
-        <span class="hint-opt-title">Открыть букву</span>
-        <span class="hint-opt-sub">Текущая клетка</span>
+    <div class="hint-menu-head">
+      <span>Подсказки</span>
+      <span class="hint-menu-bal">Баланс: 🪙 <span id="coins-hint-val">50</span></span>
+    </div>
+    <button type="button" class="hint-option" id="hint-letter-btn" data-cost="15" role="menuitem">
+      <span class="hint-opt-left">
+        <span class="hint-opt-icon">🔤</span>
+        <span class="hint-opt-text">
+          <span class="hint-opt-title">Открыть букву</span>
+          <span class="hint-opt-sub">Текущая клетка</span>
+        </span>
       </span>
+      <span class="hint-price">15 🪙</span>
     </button>
-    <button type="button" class="hint-option" id="hint-word-btn" role="menuitem">
-      <span class="hint-opt-icon">📝</span>
-      <span class="hint-opt-text">
-        <span class="hint-opt-title">Открыть слово</span>
-        <span class="hint-opt-sub">Всё активное слово</span>
+    <button type="button" class="hint-option" id="hint-random3-btn" data-cost="35" role="menuitem">
+      <span class="hint-opt-left">
+        <span class="hint-opt-icon">✨</span>
+        <span class="hint-opt-text">
+          <span class="hint-opt-title">3 случайные буквы</span>
+          <span class="hint-opt-sub">По всему кроссворду</span>
+        </span>
       </span>
+      <span class="hint-price">35 🪙</span>
     </button>
-    <button type="button" class="hint-option" id="hint-random3-btn" role="menuitem">
-      <span class="hint-opt-icon">✨</span>
-      <span class="hint-opt-text">
-        <span class="hint-opt-title">3 случайные буквы</span>
-        <span class="hint-opt-sub">По всему кроссворду</span>
+    <button type="button" class="hint-option" id="hint-word-btn" data-cost="50" role="menuitem">
+      <span class="hint-opt-left">
+        <span class="hint-opt-icon">📝</span>
+        <span class="hint-opt-text">
+          <span class="hint-opt-title">Открыть слово</span>
+          <span class="hint-opt-sub">Всё активное слово</span>
+        </span>
       </span>
+      <span class="hint-price">50 🪙</span>
     </button>
   </div>
 
@@ -1147,28 +1656,32 @@
   <!-- Non-blocking in-app toast -->
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <!-- Victory modal -->
+  <!-- Victory Modal with Itemized Coin Rewards -->
   <div class="modal-backdrop" id="win-modal">
     <div class="modal-card">
-      <div class="modal-badge">
+      <div class="modal-badge" id="win-badge">
         <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
       </div>
       <div class="modal-title" id="win-title">Уровень пройден!</div>
       <div class="modal-sub" id="win-sub">Открыт следующий уровень</div>
-      <div class="modal-stats">
-        <div class="stat-box">
-          <div class="stat-val" id="stat-words">0</div>
-          <div class="stat-lbl">Слов отгадано</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="stat-hints">0</div>
-          <div class="stat-lbl">Подсказок</div>
-        </div>
-      </div>
+      <div id="win-rank-up" class="rank-up-pill" style="display:none;"></div>
+      <div class="reward-card" id="win-rewards"></div>
       <div class="modal-actions">
         <button type="button" class="btn-primary" id="next-lvl-btn">Следующий уровень</button>
         <button type="button" class="btn-secondary" id="to-map-btn">К карте уровней</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Color Palette Shop Modal -->
+  <div class="modal-backdrop" id="shop-modal">
+    <div class="modal-card">
+      <div class="shop-header">
+        <div class="shop-title">Палитры игры</div>
+        <div class="shop-bal">🪙 <span id="coins-shop-val">50</span></div>
+      </div>
+      <div class="palette-list" id="palette-list"></div>
+      <button type="button" class="btn-secondary" id="close-shop-btn">Закрыть</button>
     </div>
   </div>
 
@@ -1177,7 +1690,7 @@
     'use strict';
 
     /* =========================================================================
-       0. RUNTIME ERROR HANDLER (HIDDEN UNLESS AN ERROR OCCURS)
+       0. RUNTIME ERROR HANDLER (HIDDEN UNLESS AN ERROR FIRES)
        ========================================================================= */
     function showErrorBanner(err) {
       var el = document.getElementById('err-banner');
@@ -1197,25 +1710,40 @@
     };
 
     /* =========================================================================
-       1. INLINE SVG ICON ASSETS
+       1. CONSTANTS, PALETTES, RANKS, REWARDS & INLINE SVG ASSETS
        ========================================================================= */
-    var SVG_SUN =
-      '<svg viewBox="0 0 24 24">' +
-      '<circle cx="12" cy="12" r="4"></circle>' +
-      '<line x1="12" y1="2" x2="12" y2="4.5"></line>' +
-      '<line x1="12" y1="19.5" x2="12" y2="22"></line>' +
-      '<line x1="4.93" y1="4.93" x2="6.7" y2="6.7"></line>' +
-      '<line x1="17.3" y1="17.3" x2="19.07" y2="19.07"></line>' +
-      '<line x1="2" y1="12" x2="4.5" y2="12"></line>' +
-      '<line x1="19.5" y1="12" x2="22" y2="12"></line>' +
-      '<line x1="4.93" y1="19.07" x2="6.7" y2="17.3"></line>' +
-      '<line x1="17.3" y1="6.7" x2="19.07" y2="4.93"></line>' +
-      '</svg>';
+    var TOTAL_LEVELS = 50;
+    var STORAGE_KEY = 'crossly_v1_state';
+    var LEGACY_STORAGE_KEY = 'crossly_state';
+    var CLOUD_KEY = 'crossly_v1_state';
+    var DRAFT_PREFIX = 'crossly_draft_';
 
-    var SVG_MOON =
-      '<svg viewBox="0 0 24 24">' +
-      '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>' +
-      '</svg>';
+    var HINT_COSTS = {
+      letter: 15,
+      random3: 35,
+      word: 50
+    };
+
+    var DAILY_REWARDS = [15, 20, 25, 35, 50];
+    var DAY_MS = 24 * 60 * 60 * 1000;
+    var STREAK_RESET_MS = 48 * 60 * 60 * 1000;
+
+    var PALETTES = [
+      { id: 'dark',     name: 'Графит',     desc: 'Матовый тёмный',     price: 0,   bg: '#141619', swatches: ['#141619', '#D99B52', '#263C2F'] },
+      { id: 'light',    name: 'Бумага',     desc: 'Тёплый светлый',     price: 0,   bg: '#F3EFE6', swatches: ['#F3EFE6', '#C4803B', '#D5EBD7'] },
+      { id: 'emerald',  name: 'Изумруд',    desc: 'Глубокий хвойный',   price: 100, bg: '#0E1714', swatches: ['#0E1714', '#D6B25E', '#1E4635'] },
+      { id: 'midnight', name: 'Полуночный', desc: 'Спокойный сапфир',   price: 120, bg: '#0D121F', swatches: ['#0D121F', '#E0B060', '#1C3D42'] },
+      { id: 'amethyst', name: 'Аметист',    desc: 'Сливовый графит',    price: 150, bg: '#16121D', swatches: ['#16121D', '#CFA0E8', '#274038'] }
+    ];
+
+    var VALID_THEME_IDS = PALETTES.map(function (p) { return p.id; });
+
+    var STAGES = [
+      { id: 1, name: 'Разминка',       from: 1,  to: 5,  size: 5, minW: 4, maxW: 5, baseReward: 10 },
+      { id: 2, name: 'Втягивание',     from: 6,  to: 15, size: 6, minW: 5, maxW: 6, baseReward: 15 },
+      { id: 3, name: 'Основной режим', from: 16, to: 35, size: 7, minW: 6, maxW: 7, baseReward: 20 },
+      { id: 4, name: 'Испытание',      from: 36, to: 50, size: 8, minW: 7, maxW: 8, baseReward: 25 }
+    ];
 
     var SVG_LOCK =
       '<svg viewBox="0 0 24 24">' +
@@ -1235,18 +1763,30 @@
       '<line x1="12" y1="9.5" x2="17" y2="14.5"></line>' +
       '</svg>';
 
+    function getRankName(solvedCount) {
+      if (solvedCount >= 35) return 'Мастер слов';
+      if (solvedCount >= 15) return 'Эрудит';
+      if (solvedCount >= 5) return 'Знаток';
+      return 'Новичок';
+    }
+
+    function getStageForLevel(levelNum) {
+      for (var i = 0; i < STAGES.length; i++) {
+        if (levelNum >= STAGES[i].from && levelNum <= STAGES[i].to) return STAGES[i];
+      }
+      return STAGES[STAGES.length - 1];
+    }
+
+    function getPaletteById(id) {
+      for (var i = 0; i < PALETTES.length; i++) {
+        if (PALETTES[i].id === id) return PALETTES[i];
+      }
+      return PALETTES[0];
+    }
+
     /* =========================================================================
-       2. LEVEL PROGRESSION & DICTIONARIES (10 RESERVED THEMES + 420+ GENERAL)
+       2. DICTIONARIES (10 RESERVED THEMES + 430+ DEDUPLICATED SINGULAR NOUNS)
        ========================================================================= */
-    var TOTAL_LEVELS = 50;
-
-    var STAGES = [
-      { id: 1, name: 'Разминка',       from: 1,  to: 5,  size: 5, minW: 4, maxW: 5 },
-      { id: 2, name: 'Втягивание',     from: 6,  to: 15, size: 6, minW: 5, maxW: 6 },
-      { id: 3, name: 'Основной режим', from: 16, to: 35, size: 7, minW: 6, maxW: 7 },
-      { id: 4, name: 'Испытание',      from: 36, to: 50, size: 8, minW: 7, maxW: 8 }
-    ];
-
     var THEMES = {
       5:  { name: 'Еда',       icon: '🍽️', raw: 'СУП:Жидкое первое блюдо|СЫР:Молочный продукт с дырками|ХЛЕБ:Выпечка к каждому обеду|КАША:Крупа на молоке или воде|ТОРТ:Сладкий праздничный десерт|ПЛОВ:Рис с мясом и морковью|БЛИН:Тонкая жареная лепешка|БОРЩ:Красный свекольный суп|ОМЛЕТ:Блюдо из взбитых яиц|САЛАТ:Смесь нарезанных овощей|КЕФИР:Кисломолочный напиток|ПИЦЦА:Итальянская лепешка с начинкой|ВАФЛЯ:Хрустящее печенье в клеточку|ЗЕФИР:Воздушное фруктовое лакомство' },
       10: { name: 'Природа',   icon: '🌿', raw: 'ЛЕС:Множество деревьев рядом|РЕКА:Большой поток пресной воды|ГОРА:Высокая вершина суши|ОЗЕРО:Замкнутый природный водоем|ТУМАН:Облако у самой земли|ГРОЗА:Дождь с громом и молнией|РОСА:Капли влаги на утренней траве|ВЕТЕР:Движение воздушных масс|РУЧЕЙ:Маленький быстрый поток|БОЛОТО:Топкий сырой участок суши|ПОЛЯНА:Открытое место среди деревьев|ОПУШКА:Край лесного массива|РОДНИК:Бьющий из земли источник|ОВРАГ:Глубокая впадина на склоне' },
@@ -1292,7 +1832,7 @@
         var word = normWord(entries[i].slice(0, sep));
         var clue = entries[i].slice(sep + 1).trim();
         var cNorm = normClue(clue);
-        if (word.length < 3 || word.length > 8) continue;
+        if (word.length < 3 || word.length > 7) continue;
         if (!/^[А-Я]+$/.test(word)) continue;
         if (!cNorm) continue;
         if (seenWords.has(word) || seenClues.has(cNorm)) continue;
@@ -1313,16 +1853,8 @@
         var k = themeKeys[i];
         THEMATIC_POOLS[k] = parsePool(THEMES[k].raw, seenWords, seenClues, true);
       }
-
       GENERAL_POOL = parsePool(GENERAL_RAW, seenWords, seenClues, false);
       dictionaryReady = true;
-    }
-
-    function getStageForLevel(levelNum) {
-      for (var i = 0; i < STAGES.length; i++) {
-        if (levelNum >= STAGES[i].from && levelNum <= STAGES[i].to) return STAGES[i];
-      }
-      return STAGES[STAGES.length - 1];
     }
 
     /* =========================================================================
@@ -1491,12 +2023,8 @@
               var ccwr = br + ccwDr;
               var ccwc = bc + ccwDc;
 
-              if (cwr >= 0 && cwr < rows && cwc >= 0 && cwc < cols && mat[cwr][cwc]) {
-                hasCW = true;
-              }
-              if (ccwr >= 0 && ccwr < rows && ccwc >= 0 && ccwc < cols && mat[ccwr][ccwc]) {
-                hasCCW = true;
-              }
+              if (cwr >= 0 && cwr < rows && cwc >= 0 && cwc < cols && mat[cwr][cwc]) hasCW = true;
+              if (ccwr >= 0 && ccwr < rows && ccwc >= 0 && ccwc < cols && mat[ccwr][ccwc]) hasCCW = true;
             }
 
             if (hasCW && !hasCCW) cwArms++;
@@ -1584,7 +2112,7 @@
     }
 
     /* =========================================================================
-       4. DETERMINISTIC SEQUENTIAL CROSSWORD GENERATOR (ZERO REPEATED WORDS/CLUES)
+       4. DETERMINISTIC SEQUENTIAL CROSSWORD GENERATOR (50 UNIQUE LEVELS)
        ========================================================================= */
     function mulberry32(seed) {
       var a = seed >>> 0;
@@ -1890,12 +2418,12 @@
     }
 
     /* =========================================================================
-       5. MAIN APPLICATION INITIALIZATION (NON-BLOCKING FOR iOS WITHOUT VPN)
+       5. NON-BLOCKING TELEGRAM SDK BRIDGE (SAFE FOR iOS WITHOUT VPN)
        ========================================================================= */
     var tg = null;
     var tgInitialized = false;
     var appStarted = false;
-    var onCloudMergedCallback = null;
+    var onCloudReadyCallback = null;
     var onViewportChangedCallback = null;
     var onBackClickedCallback = null;
     var getActiveThemeCallback = function () { return 'dark'; };
@@ -1906,11 +2434,11 @@
       try { fn(tg); } catch (_) {}
     }
 
-    function syncTgThemeColors(theme) {
+    function syncTgThemeColors(themeId) {
       safeTg(function (w) {
-        var bg = theme === 'light' ? '#F3EFE6' : '#141619';
-        if (typeof w.setHeaderColor === 'function') w.setHeaderColor(bg);
-        if (typeof w.setBackgroundColor === 'function') w.setBackgroundColor(bg);
+        var pal = getPaletteById(themeId);
+        if (typeof w.setHeaderColor === 'function') w.setHeaderColor(pal.bg);
+        if (typeof w.setBackgroundColor === 'function') w.setBackgroundColor(pal.bg);
       });
     }
 
@@ -1925,7 +2453,6 @@
       });
     }
 
-    // Global async callback invoked when telegram-web-app.js finishes loading (if reachable)
     window.initTelegramSDK = function () {
       if (tgInitialized) return;
       try {
@@ -1947,12 +2474,8 @@
         if (tg.safeAreaInset && typeof tg.safeAreaInset.bottom === 'number') {
           bottomInset = Math.max(bottomInset, tg.safeAreaInset.bottom);
         }
-        if (topInset > 0) {
-          document.documentElement.style.setProperty('--safe-top', topInset + 'px');
-        }
-        if (bottomInset > 0) {
-          document.documentElement.style.setProperty('--safe-bottom', bottomInset + 'px');
-        }
+        if (topInset > 0) document.documentElement.style.setProperty('--safe-top', topInset + 'px');
+        if (bottomInset > 0) document.documentElement.style.setProperty('--safe-bottom', bottomInset + 'px');
 
         syncTgThemeColors(getActiveThemeCallback());
 
@@ -1972,12 +2495,15 @@
           });
         }
 
-        if (typeof onCloudMergedCallback === 'function') {
-          onCloudMergedCallback();
+        if (typeof onCloudReadyCallback === 'function') {
+          onCloudReadyCallback();
         }
       } catch (_) {}
     };
 
+    /* =========================================================================
+       6. MAIN APPLICATION CONTROLLER
+       ========================================================================= */
     function init() {
       if (appStarted) return;
       appStarted = true;
@@ -1989,33 +2515,40 @@
     }
 
     function startApp() {
-      /* --- Storage (localStorage + legacy migration + background CloudStorage) --- */
-      var STORAGE_KEY = 'crossly_v1_state';
-      var LEGACY_STORAGE_KEY = 'crossly_state';
-      var CLOUD_COMPLETED_KEY = 'crossly_v1_completed';
-      var CLOUD_THEME_KEY = 'crossly_v1_theme';
-
+      /* --- Persistent State & Legacy Migration --- */
       var appState = {
         completedLevels: [],
+        perfectLevels: [],
+        coins: 50,
         theme: 'dark',
-        drafts: {}
+        unlockedThemes: ['dark', 'light'],
+        dailyStreak: 0,
+        lastDailyClaim: null
       };
 
-      function sanitizeCompletedArray(arr) {
+      function sanitizeLevelList(arr) {
         if (!Array.isArray(arr)) return [];
         var set = new Set();
         for (var i = 0; i < arr.length; i++) {
           var n = Number(arr[i]);
-          if (Number.isInteger(n) && n >= 1 && n <= TOTAL_LEVELS) {
-            set.add(n);
-          }
+          if (Number.isInteger(n) && n >= 1 && n <= TOTAL_LEVELS) set.add(n);
         }
         return Array.from(set).sort(function (a, b) { return a - b; });
       }
 
+      function sanitizeUnlockedThemes(arr) {
+        var set = new Set(['dark', 'light']);
+        if (Array.isArray(arr)) {
+          for (var i = 0; i < arr.length; i++) {
+            if (VALID_THEME_IDS.indexOf(arr[i]) !== -1) set.add(arr[i]);
+          }
+        }
+        return Array.from(set);
+      }
+
       function loadLocalState() {
-        var migrated = false;
         var hasV1 = false;
+        var needsSave = false;
 
         try {
           var raw = window.localStorage.getItem(STORAGE_KEY);
@@ -2023,42 +2556,64 @@
             hasV1 = true;
             var parsed = JSON.parse(raw);
             if (parsed && typeof parsed === 'object') {
-              appState.completedLevels = sanitizeCompletedArray(parsed.completedLevels);
-              if (parsed.theme === 'light' || parsed.theme === 'dark') {
+              appState.completedLevels = sanitizeLevelList(parsed.completedLevels);
+              appState.perfectLevels = sanitizeLevelList(parsed.perfectLevels);
+              if (typeof parsed.coins === 'number' && isFinite(parsed.coins) && parsed.coins >= 0) {
+                appState.coins = Math.floor(parsed.coins);
+              }
+              appState.unlockedThemes = sanitizeUnlockedThemes(parsed.unlockedThemes);
+              if (VALID_THEME_IDS.indexOf(parsed.theme) !== -1 && appState.unlockedThemes.indexOf(parsed.theme) !== -1) {
                 appState.theme = parsed.theme;
               }
-              if (parsed.drafts && typeof parsed.drafts === 'object' && !Array.isArray(parsed.drafts)) {
-                appState.drafts = parsed.drafts;
+              if (typeof parsed.dailyStreak === 'number' && isFinite(parsed.dailyStreak) && parsed.dailyStreak >= 0) {
+                appState.dailyStreak = Math.floor(parsed.dailyStreak);
+              }
+              if (typeof parsed.lastDailyClaim === 'number' && isFinite(parsed.lastDailyClaim) && parsed.lastDailyClaim > 0) {
+                appState.lastDailyClaim = parsed.lastDailyClaim;
               }
             }
           }
         } catch (_) {}
 
-        try {
-          var legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
-          if (legacyRaw) {
-            var legacy = JSON.parse(legacyRaw);
-            if (legacy && typeof legacy === 'object') {
-              var legacyDone = sanitizeCompletedArray(legacy.completedLevels);
-              var mergedDone = sanitizeCompletedArray(appState.completedLevels.concat(legacyDone));
-              if (mergedDone.length > appState.completedLevels.length) {
-                appState.completedLevels = mergedDone;
-                migrated = true;
-              }
-              if (!hasV1 && (legacy.theme === 'light' || legacy.theme === 'dark')) {
-                appState.theme = legacy.theme;
-                migrated = true;
+        // Migrate completedLevels/theme from legacy crossly_state if crossly_v1_state did not exist
+        if (!hasV1) {
+          try {
+            var legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+            if (legacyRaw) {
+              var legacy = JSON.parse(legacyRaw);
+              if (legacy && typeof legacy === 'object') {
+                var legacyDone = sanitizeLevelList(legacy.completedLevels);
+                if (legacyDone.length > 0) {
+                  appState.completedLevels = legacyDone;
+                  needsSave = true;
+                }
+                if (legacy.theme === 'light' || legacy.theme === 'dark') {
+                  appState.theme = legacy.theme;
+                  needsSave = true;
+                }
               }
             }
-          }
-        } catch (_) {}
+          } catch (_) {}
+        }
 
-        if (migrated) saveLocalState();
+        if (needsSave || !hasV1) saveLocalState();
+      }
+
+      function serializeState() {
+        return JSON.stringify({
+          completedLevels: appState.completedLevels,
+          perfectLevels: appState.perfectLevels,
+          coins: appState.coins,
+          theme: appState.theme,
+          unlockedThemes: appState.unlockedThemes,
+          dailyStreak: appState.dailyStreak,
+          lastDailyClaim: appState.lastDailyClaim
+        });
       }
 
       function saveLocalState() {
         try {
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+          window.localStorage.setItem(STORAGE_KEY, serializeState());
         } catch (_) {}
       }
 
@@ -2067,7 +2622,7 @@
           return Boolean(
             tg &&
             tg.CloudStorage &&
-            typeof tg.CloudStorage.getItems === 'function' &&
+            typeof tg.CloudStorage.getItem === 'function' &&
             typeof tg.CloudStorage.setItem === 'function' &&
             typeof tg.isVersionAtLeast === 'function' &&
             tg.isVersionAtLeast('6.9')
@@ -2081,49 +2636,71 @@
         if (!isCloudSupported()) return;
         var timedOut = false;
         var timer = setTimeout(function () { timedOut = true; }, 1000);
+
         try {
-          tg.CloudStorage.getItems([CLOUD_COMPLETED_KEY, CLOUD_THEME_KEY, LEGACY_STORAGE_KEY], function (err, values) {
+          tg.CloudStorage.getItem(CLOUD_KEY, function (err, value) {
             clearTimeout(timer);
-            if (timedOut || err || !values || typeof values !== 'object') return;
+            if (timedOut || err || !value) return;
 
-            var changed = false;
-            var cloudPool = [];
+            try {
+              var cloud = JSON.parse(value);
+              if (!cloud || typeof cloud !== 'object') return;
 
-            if (values[CLOUD_COMPLETED_KEY]) {
-              try {
-                cloudPool = cloudPool.concat(sanitizeCompletedArray(JSON.parse(values[CLOUD_COMPLETED_KEY])));
-              } catch (_) {}
-            }
+              var changed = false;
+              var cloudCompleted = sanitizeLevelList(cloud.completedLevels);
+              var cloudPerfect = sanitizeLevelList(cloud.perfectLevels);
+              var cloudThemes = sanitizeUnlockedThemes(cloud.unlockedThemes);
 
-            if (values[LEGACY_STORAGE_KEY]) {
-              try {
-                var legacyCloud = JSON.parse(values[LEGACY_STORAGE_KEY]);
-                if (legacyCloud && legacyCloud.completedLevels) {
-                  cloudPool = cloudPool.concat(sanitizeCompletedArray(legacyCloud.completedLevels));
+              var mergedCompleted = sanitizeLevelList(appState.completedLevels.concat(cloudCompleted));
+              if (mergedCompleted.length > appState.completedLevels.length) {
+                appState.completedLevels = mergedCompleted;
+                changed = true;
+              }
+
+              var mergedPerfect = sanitizeLevelList(appState.perfectLevels.concat(cloudPerfect));
+              if (mergedPerfect.length > appState.perfectLevels.length) {
+                appState.perfectLevels = mergedPerfect;
+                changed = true;
+              }
+
+              var mergedThemes = sanitizeUnlockedThemes(appState.unlockedThemes.concat(cloudThemes));
+              if (mergedThemes.length > appState.unlockedThemes.length) {
+                appState.unlockedThemes = mergedThemes;
+                changed = true;
+              }
+
+              if (typeof cloud.coins === 'number' && isFinite(cloud.coins)) {
+                var cCoins = Math.floor(cloud.coins);
+                if (cloudCompleted.length > appState.completedLevels.length || cCoins > appState.coins) {
+                  appState.coins = cCoins;
+                  changed = true;
                 }
-              } catch (_) {}
-            }
-
-            if (cloudPool.length > 0) {
-              var merged = sanitizeCompletedArray(appState.completedLevels.concat(cloudPool));
-              if (merged.length !== appState.completedLevels.length) {
-                appState.completedLevels = merged;
-                changed = true;
               }
-            }
 
-            if (values[CLOUD_THEME_KEY] === 'light' || values[CLOUD_THEME_KEY] === 'dark') {
-              if (values[CLOUD_THEME_KEY] !== appState.theme) {
-                appState.theme = values[CLOUD_THEME_KEY];
-                changed = true;
+              if (typeof cloud.lastDailyClaim === 'number' && isFinite(cloud.lastDailyClaim)) {
+                if (!appState.lastDailyClaim || cloud.lastDailyClaim > appState.lastDailyClaim) {
+                  appState.lastDailyClaim = cloud.lastDailyClaim;
+                  if (typeof cloud.dailyStreak === 'number' && cloud.dailyStreak >= 0) {
+                    appState.dailyStreak = Math.floor(cloud.dailyStreak);
+                  }
+                  changed = true;
+                }
               }
-            }
 
-            if (changed) {
-              saveLocalState();
-              applyTheme(appState.theme, false);
-              if (currentScreen === 'map') renderMap();
-            }
+              if (VALID_THEME_IDS.indexOf(cloud.theme) !== -1 && appState.unlockedThemes.indexOf(cloud.theme) !== -1) {
+                if (appState.theme === 'dark' && cloud.theme !== 'dark' && cloudCompleted.length >= appState.completedLevels.length) {
+                  appState.theme = cloud.theme;
+                  changed = true;
+                }
+              }
+
+              if (changed) {
+                saveLocalState();
+                applyTheme(appState.theme, false);
+                updateCoinDisplays(false);
+                if (currentScreen === 'map') renderMap();
+              }
+            } catch (_) {}
           });
         } catch (_) {
           clearTimeout(timer);
@@ -2133,8 +2710,35 @@
       function syncCloudWriteBackground() {
         if (!isCloudSupported()) return;
         try {
-          tg.CloudStorage.setItem(CLOUD_COMPLETED_KEY, JSON.stringify(appState.completedLevels));
-          tg.CloudStorage.setItem(CLOUD_THEME_KEY, appState.theme);
+          tg.CloudStorage.setItem(CLOUD_KEY, serializeState());
+        } catch (_) {}
+      }
+
+      function persistState() {
+        saveLocalState();
+        syncCloudWriteBackground();
+      }
+
+      function loadLevelDraft(levelNum) {
+        try {
+          var raw = window.localStorage.getItem(DRAFT_PREFIX + levelNum);
+          if (!raw) return null;
+          var parsed = JSON.parse(raw);
+          return (parsed && typeof parsed === 'object') ? parsed : null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function saveLevelDraft(levelNum, payload) {
+        try {
+          window.localStorage.setItem(DRAFT_PREFIX + levelNum, JSON.stringify(payload));
+        } catch (_) {}
+      }
+
+      function clearLevelDraft(levelNum) {
+        try {
+          window.localStorage.removeItem(DRAFT_PREFIX + levelNum);
         } catch (_) {}
       }
 
@@ -2154,14 +2758,25 @@
       var screenMap = document.getElementById('screen-map');
       var screenGame = document.getElementById('screen-game');
       var mapProgress = document.getElementById('map-progress');
+      var headerProgressFill = document.getElementById('header-progress-fill');
+      var coinsMapPill = document.getElementById('coins-map-pill');
+      var coinsMapVal = document.getElementById('coins-map-val');
+      var coinsGamePill = document.getElementById('coins-game-pill');
+      var coinsGameVal = document.getElementById('coins-game-val');
+      var coinsHintVal = document.getElementById('coins-hint-val');
+      var coinsShopVal = document.getElementById('coins-shop-val');
+      var shopBtn = document.getElementById('shop-btn');
+      var dailySlot = document.getElementById('daily-slot');
       var continueBtn = document.getElementById('continue-btn');
-      var mapScroll = document.getElementById('map-scroll');
-      var themeBtnMap = document.getElementById('theme-btn-map');
+      var stagesContainer = document.getElementById('stages-container');
       var gamePill = document.getElementById('game-pill');
       var gameLvlLabel = document.getElementById('game-lvl-label');
       var hintBtn = document.getElementById('hint-btn');
       var hintBackdrop = document.getElementById('hint-backdrop');
       var hintMenu = document.getElementById('hint-menu');
+      var hintLetterBtn = document.getElementById('hint-letter-btn');
+      var hintRandom3Btn = document.getElementById('hint-random3-btn');
+      var hintWordBtn = document.getElementById('hint-word-btn');
       var gridWrap = document.getElementById('grid-wrap');
       var gridEl = document.getElementById('grid');
       var clueMeta = document.getElementById('clue-meta');
@@ -2170,11 +2785,14 @@
       var popupEl = document.getElementById('kb-popup');
       var toastEl = document.getElementById('toast');
       var winModal = document.getElementById('win-modal');
+      var winBadge = document.getElementById('win-badge');
       var winTitle = document.getElementById('win-title');
       var winSub = document.getElementById('win-sub');
-      var statWords = document.getElementById('stat-words');
-      var statHints = document.getElementById('stat-hints');
+      var winRankUp = document.getElementById('win-rank-up');
+      var winRewards = document.getElementById('win-rewards');
       var nextLvlBtn = document.getElementById('next-lvl-btn');
+      var shopModal = document.getElementById('shop-modal');
+      var paletteList = document.getElementById('palette-list');
 
       /* --- Runtime Game State --- */
       var SKIP_TTL_MS = 2500;
@@ -2186,11 +2804,16 @@
       var skipExpiryTimer = null;
       var errorClearTimer = null;
       var toastTimer = null;
+      var dailyCountdownTimer = null;
 
       getActiveThemeCallback = function () { return appState.theme; };
       getCurrentScreenCallback = function () { return currentScreen; };
-      onCloudMergedCallback = syncCloudReadBackground;
+      onCloudReadyCallback = syncCloudReadBackground;
       onBackClickedCallback = function () {
+        if (shopModal.classList.contains('show')) {
+          closeShopModal();
+          return;
+        }
         if (hintMenu.classList.contains('show')) {
           closeHintMenu();
           return;
@@ -2213,6 +2836,30 @@
         }, 2100);
       }
 
+      function updateCoinDisplays(animate) {
+        var val = String(appState.coins);
+        coinsMapVal.textContent = val;
+        coinsGameVal.textContent = val;
+        coinsHintVal.textContent = val;
+        coinsShopVal.textContent = val;
+        refreshHintMenuAffordability();
+
+        if (animate) {
+          var pills = [coinsMapPill, coinsGamePill];
+          for (var i = 0; i < pills.length; i++) {
+            pills[i].classList.remove('pop');
+            void pills[i].offsetWidth;
+            pills[i].classList.add('pop');
+          }
+        }
+      }
+
+      function changeCoins(delta) {
+        appState.coins = Math.max(0, appState.coins + delta);
+        persistState();
+        updateCoinDisplays(true);
+      }
+
       function clearSkipQueue() {
         skippedLockedQueue = [];
         clearTimeout(skipExpiryTimer);
@@ -2229,25 +2876,20 @@
         }
       }
 
-      function applyTheme(theme, persist) {
-        appState.theme = theme === 'light' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-theme', appState.theme);
-        themeBtnMap.innerHTML = appState.theme === 'dark' ? SVG_SUN : SVG_MOON;
-        syncTgThemeColors(appState.theme);
-        if (persist) {
-          saveLocalState();
-          syncCloudWriteBackground();
-        }
-      }
-
-      function toggleTheme() {
-        haptic('light');
-        applyTheme(appState.theme === 'dark' ? 'light' : 'dark', true);
+      function applyTheme(themeId, persist) {
+        var resolved = (VALID_THEME_IDS.indexOf(themeId) !== -1 && appState.unlockedThemes.indexOf(themeId) !== -1)
+          ? themeId
+          : 'dark';
+        appState.theme = resolved;
+        document.documentElement.setAttribute('data-theme', resolved);
+        syncTgThemeColors(resolved);
+        if (persist) persistState();
       }
 
       function switchScreen(name) {
         currentScreen = name;
         closeHintMenu();
+        closeShopModal();
         screenMap.classList.toggle('active', name === 'map');
         screenGame.classList.toggle('active', name === 'game');
         safeTg(function (w) {
@@ -2255,22 +2897,208 @@
           if (name === 'game') w.BackButton.show();
           else w.BackButton.hide();
         });
+        if (name === 'map') startDailyTimer();
+        else stopDailyTimer();
       }
 
       /* =======================================================================
-         6. MAP RENDERER (STAGE PROGRESS HEADERS & THEMED MILESTONE GOALS)
+         7. DAILY GIFT STREAK SYSTEM (24h COOLDOWN, 48h RESET, LIVE COUNTDOWN)
+         ======================================================================= */
+      function getDailyStatus() {
+        var now = Date.now();
+        var last = appState.lastDailyClaim;
+        if (!last) {
+          return { available: true, nextDay: 1, reward: DAILY_REWARDS[0], remainingMs: 0 };
+        }
+        var elapsed = now - last;
+        if (elapsed >= DAY_MS) {
+          var nextDay = (elapsed > STREAK_RESET_MS) ? 1 : (appState.dailyStreak + 1);
+          var reward = DAILY_REWARDS[Math.min(nextDay - 1, DAILY_REWARDS.length - 1)];
+          return { available: true, nextDay: nextDay, reward: reward, remainingMs: 0 };
+        }
+        return {
+          available: false,
+          nextDay: appState.dailyStreak,
+          reward: 0,
+          remainingMs: Math.max(0, DAY_MS - elapsed)
+        };
+      }
+
+      function formatCountdown(ms) {
+        var totalSec = Math.ceil(ms / 1000);
+        if (totalSec < 0) totalSec = 0;
+        var h = Math.floor(totalSec / 3600);
+        var m = Math.floor((totalSec % 3600) / 60);
+        var s = totalSec % 60;
+        return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+      }
+
+      function renderDailyBanner() {
+        var status = getDailyStatus();
+        dailySlot.innerHTML = '';
+
+        var card = document.createElement('div');
+        if (status.available) {
+          card.className = 'daily-card ready';
+          card.innerHTML =
+            '<div class="daily-info">' +
+              '<div class="daily-title">🎁 Ежедневный подарок • День ' + status.nextDay + '</div>' +
+              '<div class="daily-sub">Заходите каждый день, чтобы увеличить награду</div>' +
+            '</div>' +
+            '<button type="button" class="daily-claim-btn" id="daily-claim-btn">Забрать +' + status.reward + ' 🪙</button>';
+          dailySlot.appendChild(card);
+
+          document.getElementById('daily-claim-btn').addEventListener('click', function () {
+            var check = getDailyStatus();
+            if (!check.available) {
+              renderDailyBanner();
+              return;
+            }
+            appState.dailyStreak = check.nextDay;
+            appState.lastDailyClaim = Date.now();
+            changeCoins(check.reward);
+            haptic('success');
+            showToast('🎁 Получено +' + check.reward + ' 🪙 (День ' + check.nextDay + ')');
+            renderDailyBanner();
+          });
+        } else {
+          card.className = 'daily-card claimed';
+          card.innerHTML =
+            '<div class="daily-info">' +
+              '<div class="daily-sub" id="daily-countdown-text">🎁 Следующий подарок через ' + formatCountdown(status.remainingMs) + '</div>' +
+            '</div>' +
+            '<span class="daily-streak-pill">Серия: ' + Math.max(1, appState.dailyStreak) + ' дн.</span>';
+          dailySlot.appendChild(card);
+        }
+      }
+
+      function startDailyTimer() {
+        stopDailyTimer();
+        dailyCountdownTimer = setInterval(function () {
+          if (currentScreen !== 'map') return;
+          var status = getDailyStatus();
+          var el = document.getElementById('daily-countdown-text');
+          if (status.available) {
+            if (el) renderDailyBanner();
+          } else if (el) {
+            el.textContent = '🎁 Следующий подарок через ' + formatCountdown(status.remainingMs);
+          }
+        }, 1000);
+      }
+
+      function stopDailyTimer() {
+        if (dailyCountdownTimer) {
+          clearInterval(dailyCountdownTimer);
+          dailyCountdownTimer = null;
+        }
+      }
+
+      /* =======================================================================
+         8. COLOR PALETTE SHOP MODAL
+         ======================================================================= */
+      function renderPaletteShop() {
+        coinsShopVal.textContent = String(appState.coins);
+        paletteList.innerHTML = '';
+
+        for (var i = 0; i < PALETTES.length; i++) {
+          var pal = PALETTES[i];
+          var isUnlocked = appState.unlockedThemes.indexOf(pal.id) !== -1;
+          var isActive = appState.theme === pal.id;
+
+          var row = document.createElement('div');
+          row.className = 'palette-item' + (isActive ? ' active-theme' : '');
+
+          var swatchHtml = '';
+          for (var s = 0; s < pal.swatches.length; s++) {
+            swatchHtml += '<span class="swatch" style="background:' + pal.swatches[s] + '"></span>';
+          }
+
+          var descText = pal.price === 0 ? (pal.desc + ' • Бесплатно') : pal.desc;
+
+          var left = document.createElement('div');
+          left.className = 'palette-left';
+          left.innerHTML =
+            '<div class="swatches">' + swatchHtml + '</div>' +
+            '<div>' +
+              '<div class="palette-name">' + pal.name + '</div>' +
+              '<div class="palette-desc">' + descText + '</div>' +
+            '</div>';
+
+          var btn = document.createElement('button');
+          btn.type = 'button';
+
+          if (isActive) {
+            btn.className = 'palette-btn selected-badge';
+            btn.textContent = 'Выбрана ✓';
+          } else if (isUnlocked) {
+            btn.className = 'palette-btn';
+            btn.textContent = 'Выбрать';
+          } else {
+            var canAfford = appState.coins >= pal.price;
+            btn.className = 'palette-btn buy' + (canAfford ? '' : ' dimmed');
+            btn.textContent = 'Купить • ' + pal.price + ' 🪙';
+          }
+
+          (function (paletteObj, unlockedFlag, activeFlag) {
+            btn.addEventListener('click', function () {
+              if (activeFlag) return;
+              if (unlockedFlag) {
+                haptic('select');
+                applyTheme(paletteObj.id, true);
+                renderPaletteShop();
+                return;
+              }
+              if (appState.coins < paletteObj.price) {
+                haptic('error');
+                showToast('Недостаточно монет');
+                return;
+              }
+              appState.coins -= paletteObj.price;
+              if (appState.unlockedThemes.indexOf(paletteObj.id) === -1) {
+                appState.unlockedThemes.push(paletteObj.id);
+              }
+              applyTheme(paletteObj.id, true);
+              updateCoinDisplays(true);
+              haptic('success');
+              showToast('Палитра «' + paletteObj.name + '» открыта!');
+              renderPaletteShop();
+            });
+          })(pal, isUnlocked, isActive);
+
+          row.appendChild(left);
+          row.appendChild(btn);
+          paletteList.appendChild(row);
+        }
+      }
+
+      function openShopModal() {
+        haptic('light');
+        renderPaletteShop();
+        shopModal.classList.add('show');
+      }
+
+      function closeShopModal() {
+        shopModal.classList.remove('show');
+      }
+
+      /* =======================================================================
+         9. MAP RENDERER (RANKS, STAGE PROGRESS & THEMED GOAL TILES)
          ======================================================================= */
       function renderMap() {
         var doneCount = appState.completedLevels.length;
+        var rankName = getRankName(doneCount);
         var maxUnlocked = getMaxUnlockedLevel();
         var nextStage = getStageForLevel(maxUnlocked);
 
-        mapProgress.textContent = 'Пройдено: ' + doneCount + ' / ' + TOTAL_LEVELS;
+        mapProgress.innerHTML = 'Пройдено: ' + doneCount + ' / ' + TOTAL_LEVELS + ' • <span class="rank-accent">' + rankName + '</span>';
+        headerProgressFill.style.width = ((doneCount / TOTAL_LEVELS) * 100).toFixed(1) + '%';
+
         continueBtn.textContent = doneCount >= TOTAL_LEVELS
           ? '🎉 Все 50 уровней пройдены!'
           : '▶ Продолжить: Уровень ' + maxUnlocked + ' • ' + nextStage.size + '×' + nextStage.size;
 
-        mapScroll.innerHTML = '';
+        renderDailyBanner();
+        stagesContainer.innerHTML = '';
 
         for (var s = 0; s < STAGES.length; s++) {
           var stage = STAGES[s];
@@ -2310,6 +3138,7 @@
 
           for (var lvl = stage.from; lvl <= stage.to; lvl++) {
             var isDone = appState.completedLevels.indexOf(lvl) !== -1;
+            var isPerfect = appState.perfectLevels.indexOf(lvl) !== -1;
             var isUnlocked = lvl <= maxUnlocked;
             var isCurrent = (lvl === maxUnlocked && !isDone);
             var themeInfo = THEMES[lvl] || null;
@@ -2323,7 +3152,9 @@
               (isCurrent ? ' current' : '');
 
             var cornerHtml = '';
-            if (isDone) {
+            if (isDone && isPerfect) {
+              cornerHtml = '<span class="lvl-corner star" aria-label="Без подсказок">★</span>';
+            } else if (isDone) {
               cornerHtml = '<span class="lvl-corner">' + SVG_CHECK + '</span>';
             } else if (!isUnlocked) {
               cornerHtml = '<span class="lvl-corner">' + SVG_LOCK + '</span>';
@@ -2343,28 +3174,31 @@
                 '<span class="lvl-num">' + lvl + '</span>';
             }
 
-            (function (targetLevel, unlockedFlag, neededLevel) {
-              card.addEventListener('click', function () {
+            (function (targetLevel, unlockedFlag, neededLevel, cardEl) {
+              cardEl.addEventListener('click', function () {
                 if (!unlockedFlag) {
                   haptic('error');
+                  cardEl.classList.remove('shake-card');
+                  void cardEl.offsetWidth;
+                  cardEl.classList.add('shake-card');
                   showToast('Сначала пройдите уровень ' + neededLevel);
                   return;
                 }
                 haptic('light');
                 openLevel(targetLevel);
               });
-            })(lvl, isUnlocked, maxUnlocked);
+            })(lvl, isUnlocked, maxUnlocked, card);
 
             grid.appendChild(card);
           }
 
           block.appendChild(grid);
-          mapScroll.appendChild(block);
+          stagesContainer.appendChild(block);
         }
       }
 
       /* =======================================================================
-         7. GAME MODEL, SIGNATURE-SAFE DRAFTS, FIXED PIXEL SIZING & RENDERING
+         10. GAME MODEL, SIGNATURE-SAFE DRAFTS & FIXED PIXEL SIZING
          ======================================================================= */
       function buildLevelModel(levelNum) {
         var def = ensureLevelsBuiltUpTo(levelNum);
@@ -2426,35 +3260,39 @@
           });
         }
 
-        var draft = appState.drafts[String(levelNum)];
-        var hintsUsed = 0;
-        if (draft && typeof draft === 'object') {
+        // Restore per-level draft (crossly_draft_<lvl>) if layout signature matches
+        var draft = loadLevelDraft(levelNum);
+        var usedHint = false;
+
+        if (draft) {
           if (draft.sig === sig) {
-            if (draft.vals && typeof draft.vals === 'object') {
-              var valKeys = Object.keys(draft.vals);
-              for (var v = 0; v < valKeys.length; v++) {
-                var vk = valKeys[v];
-                if (cells[vk] && typeof draft.vals[vk] === 'string') {
-                  cells[vk].value = draft.vals[vk];
+            if (draft.cells && typeof draft.cells === 'object') {
+              var cKeys = Object.keys(draft.cells);
+              for (var v = 0; v < cKeys.length; v++) {
+                var ck = cKeys[v];
+                var entry = draft.cells[ck];
+                if (!cells[ck]) continue;
+                if (typeof entry === 'string') {
+                  cells[ck].value = entry;
+                } else if (entry && typeof entry === 'object') {
+                  if (typeof entry.v === 'string') cells[ck].value = entry.v;
+                  if (entry.l) {
+                    cells[ck].locked = true;
+                    cells[ck].value = cells[ck].solution;
+                  }
+                  if (entry.r) {
+                    cells[ck].revealed = true;
+                    cells[ck].locked = true;
+                    cells[ck].value = cells[ck].solution;
+                  }
                 }
               }
             }
-            if (Array.isArray(draft.locked)) {
-              for (var l = 0; l < draft.locked.length; l++) {
-                var lk = draft.locked[l];
-                if (cells[lk]) {
-                  cells[lk].locked = true;
-                  cells[lk].revealed = true;
-                  cells[lk].value = cells[lk].solution;
-                }
-              }
-            }
-            if (typeof draft.hintsUsed === 'number' && draft.hintsUsed >= 0) {
-              hintsUsed = draft.hintsUsed;
+            if (draft.usedHint === true) {
+              usedHint = true;
             }
           } else {
-            delete appState.drafts[String(levelNum)];
-            saveLocalState();
+            clearLevelDraft(levelNum);
           }
         }
 
@@ -2466,7 +3304,7 @@
           themeIcon: def.themeIcon,
           cells: cells,
           words: words,
-          hintsUsed: hintsUsed,
+          usedHint: usedHint,
           completed: false
         };
 
@@ -2479,22 +3317,24 @@
 
       function persistDraft() {
         if (!model) return;
-        var vals = {};
-        var locked = [];
+        var cellsPayload = {};
         var keys = Object.keys(model.cells);
         for (var i = 0; i < keys.length; i++) {
           var k = keys[i];
           var cell = model.cells[k];
-          if (cell.value) vals[k] = cell.value;
-          if (cell.locked) locked.push(k);
+          if (cell.value || cell.locked || cell.revealed) {
+            cellsPayload[k] = {
+              v: cell.value || '',
+              l: cell.locked ? 1 : 0,
+              r: cell.revealed ? 1 : 0
+            };
+          }
         }
-        appState.drafts[String(model.level)] = {
+        saveLevelDraft(model.level, {
           sig: model.sig,
-          vals: vals,
-          locked: locked,
-          hintsUsed: model.hintsUsed
-        };
-        saveLocalState();
+          cells: cellsPayload,
+          usedHint: Boolean(model.usedHint)
+        });
       }
 
       function updateGridSize() {
@@ -2589,6 +3429,7 @@
         switchScreen('game');
         renderGrid();
         renderClue();
+        updateCoinDisplays(false);
         updateGridSize();
         requestAnimationFrame(updateGridSize);
         setTimeout(updateGridSize, 60);
@@ -2598,7 +3439,7 @@
         var el = gridEl.querySelector('.cell[data-key="' + r + ',' + c + '"]');
         if (!el) return;
         var animCls = cls || 'pulse-skip';
-        el.classList.remove('pulse-skip', 'pulse-reveal');
+        el.classList.remove('pulse-skip', 'hint-flash');
         void el.offsetWidth;
         el.classList.add(animCls);
       }
@@ -2607,7 +3448,7 @@
         var el = gridEl.querySelector('.cell[data-key="' + k + '"]');
         if (!el) return;
         var animCls = cls || 'pulse-skip';
-        el.classList.remove('pulse-skip', 'pulse-reveal');
+        el.classList.remove('pulse-skip', 'hint-flash');
         void el.offsetWidth;
         el.classList.add(animCls);
       }
@@ -2672,7 +3513,7 @@
       }
 
       /* =======================================================================
-         8. INTERACTION, SMART TYPING, SKIPPING & 3 HINT TYPES
+         11. INTERACTION, SMART TYPING, SKIPPING, PAID HINTS & REWARDS
          ======================================================================= */
       function clearErrors() {
         clearTimeout(errorClearTimer);
@@ -2747,7 +3588,7 @@
         var ch = String(rawChar || '').toUpperCase().replace(/Ё/g, 'Е');
         if (!/^[А-Я]$/.test(ch)) return;
 
-        // Smart skip of jumped locked letters (start, middle "СЛОН", or word-end "ШЛЯПА -> КОАЛА")
+        // Smart skip of already-locked letters (start, middle "СЛОН", or word-end "ШЛЯПА -> КОАЛА")
         if (skippedLockedQueue.length > 0 && skippedLockedQueue[0].char === ch) {
           var skipped = skippedLockedQueue.shift();
           if (skippedLockedQueue.length === 0) clearTimeout(skipExpiryTimer);
@@ -2922,9 +3763,19 @@
         renderClue();
       }
 
-      /* --- Floating Hint Menu & 3 Hint Implementations --- */
+      /* --- Paid Hints Popover Menu --- */
+      function refreshHintMenuAffordability() {
+        var btns = [hintLetterBtn, hintRandom3Btn, hintWordBtn];
+        for (var i = 0; i < btns.length; i++) {
+          var cost = Number(btns[i].dataset.cost) || 0;
+          btns[i].classList.toggle('insufficient', appState.coins < cost);
+        }
+      }
+
       function openHintMenu() {
         if (!model || model.completed) return;
+        coinsHintVal.textContent = String(appState.coins);
+        refreshHintMenuAffordability();
         hintBackdrop.classList.add('show');
         hintMenu.classList.add('show');
         hintBtn.classList.add('menu-open');
@@ -2947,11 +3798,12 @@
         }
       }
 
-      function finalizeHintReveal(revealedKeys, toastMsg) {
+      function applyPaidHint(cost, revealedKeys, toastMsg) {
         if (!model || revealedKeys.length === 0) return;
-
-        model.hintsUsed += 1;
+        changeCoins(-cost);
+        model.usedHint = true;
         haptic('medium');
+
         checkSolvedWords(model, true);
         persistDraft();
 
@@ -2970,17 +3822,22 @@
         renderGrid();
         renderClue();
         for (var i = 0; i < revealedKeys.length; i++) {
-          pulseCellByKey(revealedKeys[i], 'pulse-reveal');
+          pulseCellByKey(revealedKeys[i], 'hint-flash');
         }
         if (toastMsg) showToast(toastMsg);
       }
 
-      // Hint 1: Reveal current cell (or first unlocked cell in active word)
       function handleHintLetter() {
         closeHintMenu();
         if (!model || model.completed || !activeKey) return;
         clearErrors();
         clearSkipQueue();
+
+        if (appState.coins < HINT_COSTS.letter) {
+          haptic('error');
+          showToast('Недостаточно монет');
+          return;
+        }
 
         var word = model.words[activeWordIdx];
         var target = model.cells[activeKey];
@@ -3006,15 +3863,63 @@
         target.value = target.solution;
         target.locked = true;
         target.revealed = true;
-        finalizeHintReveal([target.key], null);
+        applyPaidHint(HINT_COSTS.letter, [target.key], null);
       }
 
-      // Hint 2: Reveal entire active word
+      function handleHintRandom3() {
+        closeHintMenu();
+        if (!model || model.completed) return;
+        clearErrors();
+        clearSkipQueue();
+
+        if (appState.coins < HINT_COSTS.random3) {
+          haptic('error');
+          showToast('Недостаточно монет');
+          return;
+        }
+
+        var pool = [];
+        var keys = Object.keys(model.cells);
+        for (var i = 0; i < keys.length; i++) {
+          if (!model.cells[keys[i]].locked) pool.push(keys[i]);
+        }
+
+        if (pool.length === 0) {
+          showToast('Все буквы уже открыты');
+          return;
+        }
+
+        for (var j = pool.length - 1; j > 0; j--) {
+          var swapIdx = Math.floor(Math.random() * (j + 1));
+          var tmp = pool[j];
+          pool[j] = pool[swapIdx];
+          pool[swapIdx] = tmp;
+        }
+
+        var count = Math.min(3, pool.length);
+        var chosen = pool.slice(0, count);
+        for (var r = 0; r < chosen.length; r++) {
+          var cell = model.cells[chosen[r]];
+          cell.value = cell.solution;
+          cell.locked = true;
+          cell.revealed = true;
+        }
+
+        var label = count === 1 ? 'Открыта 1 буква' : ('Открыто случайных букв: ' + count);
+        applyPaidHint(HINT_COSTS.random3, chosen, label);
+      }
+
       function handleHintWord() {
         closeHintMenu();
         if (!model || model.completed) return;
         clearErrors();
         clearSkipQueue();
+
+        if (appState.coins < HINT_COSTS.word) {
+          haptic('error');
+          showToast('Недостаточно монет');
+          return;
+        }
 
         var word = model.words[activeWordIdx];
         if (!word) return;
@@ -3036,49 +3941,10 @@
           return;
         }
 
-        finalizeHintReveal(revealedKeys, 'Слово открыто');
+        applyPaidHint(HINT_COSTS.word, revealedKeys, 'Слово открыто');
       }
 
-      // Hint 3: Reveal up to 3 random unlocked cells across the entire grid
-      function handleHintRandom3() {
-        closeHintMenu();
-        if (!model || model.completed) return;
-        clearErrors();
-        clearSkipQueue();
-
-        var pool = [];
-        var keys = Object.keys(model.cells);
-        for (var i = 0; i < keys.length; i++) {
-          var c = model.cells[keys[i]];
-          if (!c.locked) pool.push(keys[i]);
-        }
-
-        if (pool.length === 0) {
-          showToast('Все буквы уже открыты');
-          return;
-        }
-
-        // Fisher-Yates shuffle with Math.random()
-        for (var j = pool.length - 1; j > 0; j--) {
-          var swapIdx = Math.floor(Math.random() * (j + 1));
-          var tmp = pool[j];
-          pool[j] = pool[swapIdx];
-          pool[swapIdx] = tmp;
-        }
-
-        var count = Math.min(3, pool.length);
-        var chosen = pool.slice(0, count);
-        for (var r = 0; r < chosen.length; r++) {
-          var cell = model.cells[chosen[r]];
-          cell.value = cell.solution;
-          cell.locked = true;
-          cell.revealed = true;
-        }
-
-        var label = count === 1 ? 'Открыта 1 буква' : ('Открыто случайных букв: ' + count);
-        finalizeHintReveal(chosen, label);
-      }
-
+      // 100% Free Error Check
       function handleCheckErrors() {
         closeHintMenu();
         if (!model || model.completed) return;
@@ -3115,6 +3981,7 @@
         }
       }
 
+      /* --- Victory & Progressive Coin Rewards --- */
       function handleVictory() {
         model.completed = true;
         clearSkipQueue();
@@ -3122,23 +3989,69 @@
         renderGrid();
         haptic('success');
 
-        if (appState.completedLevels.indexOf(model.level) === -1) {
-          appState.completedLevels.push(model.level);
+        var lvl = model.level;
+        var stage = getStageForLevel(lvl);
+        var prevRank = getRankName(appState.completedLevels.length);
+        var isFirstCompletion = appState.completedLevels.indexOf(lvl) === -1;
+        var isNewPerfect = (!model.usedHint && appState.perfectLevels.indexOf(lvl) === -1);
+
+        var rows = [];
+        var totalReward = 0;
+
+        if (isFirstCompletion) {
+          appState.completedLevels.push(lvl);
           appState.completedLevels.sort(function (a, b) { return a - b; });
+
+          var base = stage.baseReward;
+          totalReward += base;
+          rows.push({ label: 'Сетка ' + stage.size + '×' + stage.size, val: '+' + base + ' 🪙', star: false });
+
+          if (model.theme) {
+            totalReward += base;
+            rows.push({ label: 'Тематический ×2', val: '+' + base + ' 🪙', star: false });
+          }
         }
-        delete appState.drafts[String(model.level)];
-        saveLocalState();
-        syncCloudWriteBackground();
 
-        winTitle.textContent = 'Уровень ' + model.level + ' пройден!';
-        statWords.textContent = String(model.words.length);
-        statHints.textContent = String(model.hintsUsed);
+        if (isNewPerfect) {
+          appState.perfectLevels.push(lvl);
+          appState.perfectLevels.sort(function (a, b) { return a - b; });
+          totalReward += 10;
+          rows.push({ label: 'Без подсказок ★', val: '+10 🪙', star: true });
+        }
 
-        if (model.level < TOTAL_LEVELS) {
-          var nextTheme = THEMES[model.level + 1];
-          winSub.textContent = nextTheme
-            ? ('Открыт тематический уровень: ' + nextTheme.icon + ' ' + nextTheme.name)
-            : ('Открыт Уровень ' + (model.level + 1));
+        clearLevelDraft(lvl);
+
+        if (totalReward > 0) {
+          appState.coins += totalReward;
+        }
+        persistState();
+        updateCoinDisplays(totalReward > 0);
+
+        var newRank = getRankName(appState.completedLevels.length);
+        if (newRank !== prevRank) {
+          winRankUp.textContent = '🏅 Новый ранг: ' + newRank;
+          winRankUp.style.display = 'inline-block';
+        } else {
+          winRankUp.style.display = 'none';
+        }
+
+        if (isNewPerfect || (!model.usedHint && appState.perfectLevels.indexOf(lvl) !== -1)) {
+          winBadge.className = 'modal-badge star-badge';
+          winBadge.textContent = '★';
+        } else {
+          winBadge.className = 'modal-badge';
+          winBadge.innerHTML = SVG_CHECK;
+        }
+
+        winTitle.textContent = 'Уровень ' + lvl + ' пройден!';
+
+        if (lvl < TOTAL_LEVELS) {
+          var nextTheme = THEMES[lvl + 1];
+          winSub.textContent = isFirstCompletion
+            ? (nextTheme
+                ? ('Открыт тематический уровень: ' + nextTheme.icon + ' ' + nextTheme.name)
+                : ('Открыт Уровень ' + (lvl + 1)))
+            : (isNewPerfect ? 'Заработана золотая звезда ★!' : 'Уровень пройден повторно');
           nextLvlBtn.textContent = 'Следующий уровень';
           nextLvlBtn.style.display = 'block';
         } else {
@@ -3146,11 +4059,30 @@
           nextLvlBtn.style.display = 'none';
         }
 
+        if (rows.length > 0) {
+          var html = '';
+          for (var r = 0; r < rows.length; r++) {
+            html +=
+              '<div class="reward-row">' +
+                '<span>' + rows[r].label + '</span>' +
+                '<span class="reward-val' + (rows[r].star ? ' star-val' : '') + '">' + rows[r].val + '</span>' +
+              '</div>';
+          }
+          html +=
+            '<div class="reward-total">' +
+              '<span>Итого получено</span>' +
+              '<span class="reward-val">+' + totalReward + ' 🪙</span>' +
+            '</div>';
+          winRewards.innerHTML = html;
+        } else {
+          winRewards.innerHTML = '<div class="reward-row-muted">Уровень пройден повторно • Награда уже получена</div>';
+        }
+
         winModal.classList.add('show');
       }
 
       /* =======================================================================
-         9. CUSTOM 11x3 ЙЦУКЕН KEYBOARD (UNIFIED POINTER EVENTS + SMART HIT TEST)
+         12. CUSTOM 11x3 ЙЦУКЕН KEYBOARD (UNIFIED POINTER EVENTS + SPACER GUARD)
          ======================================================================= */
       var KB_ROWS = [
         ['Й','Ц','У','К','Е','Н','Г','Ш','Щ','З','Х'],
@@ -3206,7 +4138,7 @@
       function hitTestKey(x, y) {
         if (spacerEl) {
           var sr = spacerEl.getBoundingClientRect();
-          if (x >= sr.left - 4 && x <= sr.right + 1.5 && y >= sr.top - 1.5 && y <= sr.bottom + 8) {
+          if (x >= sr.left - 6 && x <= sr.right + 1.5 && y >= sr.top - 1.5 && y <= sr.bottom + 10) {
             return null;
           }
         }
@@ -3341,11 +4273,11 @@
       });
 
       window.addEventListener('keydown', function (e) {
-        if (currentScreen !== 'game' || winModal.classList.contains('show')) return;
-        if (e.key === 'Escape' && hintMenu.classList.contains('show')) {
-          closeHintMenu();
-          return;
+        if (e.key === 'Escape') {
+          if (shopModal.classList.contains('show')) { closeShopModal(); return; }
+          if (hintMenu.classList.contains('show')) { closeHintMenu(); return; }
         }
+        if (currentScreen !== 'game' || winModal.classList.contains('show')) return;
         if (e.key === 'Backspace') {
           e.preventDefault();
           handleBackspace();
@@ -3369,7 +4301,7 @@
       });
 
       /* =======================================================================
-         10. UI EVENT BINDINGS & VIEWPORT LISTENERS
+         13. UI EVENT BINDINGS & VIEWPORT LISTENERS
          ======================================================================= */
       function exitToMap() {
         winModal.classList.remove('show');
@@ -3380,7 +4312,12 @@
         switchScreen('map');
       }
 
-      themeBtnMap.addEventListener('click', toggleTheme);
+      shopBtn.addEventListener('click', openShopModal);
+      coinsMapPill.addEventListener('click', openShopModal);
+      document.getElementById('close-shop-btn').addEventListener('click', closeShopModal);
+      shopModal.addEventListener('click', function (e) {
+        if (e.target === shopModal) closeShopModal();
+      });
 
       continueBtn.addEventListener('click', function () {
         haptic('light');
@@ -3394,9 +4331,9 @@
 
       hintBtn.addEventListener('click', toggleHintMenu);
       hintBackdrop.addEventListener('click', closeHintMenu);
-      document.getElementById('hint-letter-btn').addEventListener('click', handleHintLetter);
-      document.getElementById('hint-word-btn').addEventListener('click', handleHintWord);
-      document.getElementById('hint-random3-btn').addEventListener('click', handleHintRandom3);
+      hintLetterBtn.addEventListener('click', handleHintLetter);
+      hintRandom3Btn.addEventListener('click', handleHintRandom3);
+      hintWordBtn.addEventListener('click', handleHintWord);
 
       document.getElementById('check-btn').addEventListener('click', handleCheckErrors);
       document.getElementById('prev-clue-btn').addEventListener('click', function () { navigateClue(-1); });
@@ -3433,14 +4370,15 @@
       });
 
       /* =======================================================================
-         11. IMMEDIATE NON-BLOCKING STARTUP
+         14. IMMEDIATE NON-BLOCKING STARTUP
          ======================================================================= */
       loadLocalState();
       applyTheme(appState.theme, false);
+      updateCoinDisplays(false);
       buildKeyboard();
       renderMap();
+      startDailyTimer();
 
-      // If Telegram SDK is already loaded synchronously or cached, initialize it now
       if (window.Telegram && window.Telegram.WebApp) {
         window.initTelegramSDK();
       }
