@@ -4,6 +4,7 @@
 
   var Platform = window.CROSSLY.Platform;
   var Icons = window.CROSSLY.Icons;
+  var Mascot = window.CROSSLY.Mascot;
   var Dict = window.CROSSLY.Dict;
   var Generator = window.CROSSLY.Generator;
   var State = window.CROSSLY.State;
@@ -14,10 +15,11 @@
 
   function $(id) { return document.getElementById(id); }
 
-  // UI state
+  // Navigation & UI state
+  var currentScreen = 'home';
+  var returnScreen = 'home';
   var collapsedStages = {};
   var stagesInitDone = false;
-  var questsExpanded = false;
   var activeShopTab = 'palettes';
   var activeProfileTab = 'stats';
   var vocabFilter = 'learned';
@@ -131,13 +133,13 @@
 
   function updateCoinDisplays(animateType) {
     var txt = State.hasInfiniteCoins() ? '∞' : String(State.get().coins);
-    var mapVal = $('map-coin-val');
-    var gameVal = $('game-coin-val');
-    if (mapVal) mapVal.textContent = txt;
-    if (gameVal) gameVal.textContent = txt;
+    var vals = [$('home-coin-val'), $('map-coin-val'), $('game-coin-val')];
+    for (var v = 0; v < vals.length; v++) {
+      if (vals[v]) vals[v].textContent = txt;
+    }
 
     if (animateType === 'pop' || animateType === 'shake') {
-      var pills = [$('map-coin-pill'), $('game-coin-pill')];
+      var pills = [$('home-coin-pill'), $('map-coin-pill'), $('game-coin-pill')];
       for (var i = 0; i < pills.length; i++) {
         var p = pills[i];
         if (!p) continue;
@@ -164,6 +166,9 @@
     'modal-archive',
     'modal-duel',
     'modal-invite',
+    'modal-daily-gift',
+    'modal-quests',
+    'modal-daily-puzzle',
     'modal-settings',
     'modal-profile',
     'modal-shop',
@@ -184,8 +189,8 @@
   function updatePlatformNavigation() {
     if (!Platform) return;
 
-    var gameScreen = $('screen-game');
-    var onGame = !!(gameScreen && gameScreen.style.display === 'flex');
+    var onGame = (currentScreen === 'game');
+    var onMap = (currentScreen === 'map');
 
     var protectWager = !!(onGame && currentPuzzle && currentPuzzle.isWager && !puzzleSolved && wagerLives > 0);
     Platform.setClosingConfirmation(protectWager);
@@ -197,7 +202,7 @@
           finishOnboarding();
         } else if (openModalId === 'modal-win' || openModalId === 'modal-wager-fail') {
           closeModal(openModalId);
-          showScreen('map');
+          showScreen('home');
         } else {
           closeModal(openModalId);
         }
@@ -205,6 +210,10 @@
     } else if (onGame) {
       Platform.setBackButton(true, function () {
         handleGameBack();
+      });
+    } else if (onMap) {
+      Platform.setBackButton(true, function () {
+        showScreen('home');
       });
     } else {
       Platform.setBackButton(false, null);
@@ -397,7 +406,6 @@
     }
     var called = Platform.addToHomeScreen(onHomeScreenConfirmed);
     if (called) {
-      // Also check status shortly after in case platform doesn't fire event immediately
       setTimeout(function () {
         Platform.checkHomeScreenStatus(function (status) {
           if (status === 'added') onHomeScreenConfirmed();
@@ -429,23 +437,259 @@
       '</div>';
   }
 
-  // ==================== DAILY QUESTS STRIP (3 QUESTS + CHEST +35) ====================
-  function renderQuestsStrip() {
-    var box = $('quests-strip');
+  // ==================== MAIN MENU LOBBY (#screen-home) ====================
+  function renderMascotHero(keepSpeech) {
+    var btn = $('mascot-btn');
+    if (btn && Mascot) {
+      btn.innerHTML = Mascot.renderPencilSVG({ size: 158, showCloud: true });
+    }
+    if (!keepSpeech && Mascot) {
+      var speech = $('mascot-speech');
+      if (speech) {
+        var dailySt = State.getDailyStatus();
+        var dpSt = State.getDailyPuzzleStatus();
+        speech.textContent = Mascot.getGreetingPhrase(dailySt.canClaim, dpSt.done);
+      }
+    }
+  }
+
+  function updateLobbyRailBadges() {
+    var s = State.get();
+    var total = Dict.TOTAL_LEVELS;
+    var doneCount = s.completed.length;
+
+    // 1. Left: Daily Gift
+    var dSt = State.getDailyStatus();
+    var giftBtn = $('rail-gift');
+    var giftBadge = $('rail-gift-badge');
+    if (giftBtn && giftBadge) {
+      giftBtn.classList.toggle('highlight', dSt.canClaim);
+      giftBtn.classList.remove('done');
+      if (dSt.canClaim) {
+        giftBadge.className = 'rail-badge alert';
+        giftBadge.textContent = '+' + dSt.rewardAmount;
+      } else {
+        giftBadge.className = 'rail-badge empty';
+        giftBadge.textContent = '';
+      }
+    }
+
+    // 2. Left: 3 Daily Quests
+    var qSt = Quests ? Quests.getTodayQuests() : null;
+    var qBtn = $('rail-quests');
+    var qBadge = $('rail-quests-badge');
+    if (qBtn && qBadge && qSt) {
+      qBtn.classList.toggle('highlight', qSt.canClaimChest);
+      qBtn.classList.toggle('done', qSt.claimed);
+      if (qSt.canClaimChest) {
+        qBadge.className = 'rail-badge alert';
+        qBadge.textContent = '+' + qSt.reward;
+      } else if (qSt.claimed) {
+        qBadge.className = 'rail-badge ok';
+        qBadge.innerHTML = Icons.svgIcon('check', 10);
+      } else {
+        qBadge.className = 'rail-badge';
+        qBadge.textContent = qSt.doneCount + '/' + qSt.total;
+      }
+    }
+
+    // 3. Left: Levels Map
+    var lvlBadge = $('rail-levels-badge');
+    if (lvlBadge) {
+      lvlBadge.className = 'rail-badge';
+      lvlBadge.textContent = doneCount + '/' + total;
+    }
+
+    // 4. Right: Daily Crossword
+    var dp = State.getDailyPuzzleStatus();
+    lastRenderedDateKey = dp.dateKey;
+    var dpBtn = $('rail-daily');
+    var dpBadge = $('rail-daily-badge');
+    if (dpBtn && dpBadge) {
+      dpBtn.classList.toggle('done', dp.done);
+      dpBtn.classList.toggle('highlight', !dp.done);
+      if (dp.done) {
+        dpBadge.className = 'rail-badge ok';
+        dpBadge.innerHTML = Icons.svgIcon('check', 10);
+      } else {
+        dpBadge.className = 'rail-badge alert';
+        dpBadge.textContent = '7×7';
+      }
+    }
+
+    // 5. Right: Wager Mode (6/day, 2h cooldown)
+    var ws = State.getWagerStatus();
+    var wBtn = $('rail-wager');
+    var wBadge = $('rail-wager-badge');
+    if (wBtn && wBadge) {
+      wBtn.classList.toggle('highlight', ws.canPlay);
+      if (ws.canPlay) {
+        wBadge.className = 'rail-badge';
+        wBadge.textContent = ws.leftToday + '/' + ws.maxPerDay;
+      } else if (ws.reason === 'cooldown') {
+        wBadge.className = 'rail-badge';
+        wBadge.innerHTML = Icons.svgIcon('clock', 10);
+      } else {
+        wBadge.className = 'rail-badge';
+        wBadge.textContent = '0/' + ws.maxPerDay;
+      }
+    }
+
+    // 6. Right: Duel
+    var dBadge = $('rail-duel-badge');
+    if (dBadge) {
+      dBadge.className = 'rail-badge';
+      dBadge.textContent = '+' + State.ECONOMY.duelWinBonus;
+    }
+
+    // 7. Right: Invite Friends
+    var inv = State.getInviteStatus();
+    var iBtn = $('rail-invite');
+    var iBadge = $('rail-invite-badge');
+    if (iBtn && iBadge) {
+      iBtn.classList.toggle('highlight', inv.canClaimBonus);
+      if (inv.canClaimBonus) {
+        iBadge.className = 'rail-badge alert';
+        iBadge.textContent = '+' + inv.reward;
+      } else if (inv.left > 0 && inv.cooldownMs > 0) {
+        iBadge.className = 'rail-badge';
+        iBadge.innerHTML = Icons.svgIcon('clock', 10);
+      } else {
+        iBadge.className = 'rail-badge';
+        iBadge.textContent = inv.sent + '/' + inv.max;
+      }
+    }
+  }
+
+  function renderHome(keepSpeech) {
+    var s = State.get();
+    var total = Dict.TOTAL_LEVELS;
+    var doneCount = s.completed.length;
+    var nextLvl = State.getNextPlayableLevel();
+    var nextStage = Dict.getStageForLevel(nextLvl);
+    var nextTheme = Dict.getThemeForLevel(nextLvl);
+
+    $('home-progress-text').textContent = doneCount + ' / ' + total;
+    $('home-rank-text').textContent = State.getRank(doneCount);
+    $('home-progress-fill').style.width = Math.round((doneCount / total) * 100) + '%';
+    updateCoinDisplays();
+    updateProfileBadge();
+
+    var subLbl = nextTheme
+      ? ('Уровень ' + nextLvl + ' · Тема: ' + nextTheme.shortName)
+      : ('Уровень ' + nextLvl + ' · ' + nextStage.size + '×' + nextStage.size);
+    $('btn-play-sub').textContent = subLbl;
+    $('btn-play-main').onclick = function () {
+      returnScreen = 'home';
+      openCampaignLevel(nextLvl);
+    };
+
+    renderMascotHero(!!keepSpeech);
+    updateLobbyRailBadges();
+    renderHomeBanner();
+  }
+
+  // ==================== MODAL: DAILY GIFT (7 DAYS + SHIELD) ====================
+  function renderDailyCard() {
+    var card = $('daily-card');
+    if (!card) return;
+    var st = State.getDailyStatus();
+    var rewards = State.ECONOMY.dailyRewards;
+    var shields = st.shields;
+    var maxSh = State.ECONOMY.maxShields;
+
+    var daysHtml = '';
+    for (var i = 0; i < 7; i++) {
+      var isDone = i < st.dayIndex;
+      var isCurrent = i === st.dayIndex;
+      var cls = 'day-box' + (isDone ? ' done' : '') + (isCurrent ? ' current' : '') + (i === 6 ? ' day7' : '');
+      var valHtml = isDone
+        ? Icons.svgIcon('check', 13)
+        : (i === 6 ? Icons.svgIcon('crown', 11) + ' ' : '') + rewards[i];
+      daysHtml +=
+        '<div class="' + cls + '">' +
+          '<div class="day-label">Д' + (i + 1) + '</div>' +
+          '<div class="day-val">' + valHtml + '</div>' +
+        '</div>';
+    }
+
+    var subText = st.canClaim
+      ? 'Доступно: +' + st.rewardAmount + ' монет'
+      : 'Следующий через ' + formatHMS(st.remainingMs);
+
+    var claimBtnHtml = st.canClaim
+      ? '<button type="button" id="btn-claim-daily" class="btn-cta" style="height:42px;font-size:14px">Забрать +' + st.rewardAmount + ' ' + Icons.coinSVG(14) + '</button>'
+      : '';
+
+    var shieldBtnDisabled = shields >= maxSh ? ' disabled' : '';
+    var shieldBtnText = shields >= maxSh
+      ? 'Макс.'
+      : 'Купить ' + State.ECONOMY.shieldCost + ' ' + Icons.coinSVG(13);
+
+    card.innerHTML =
+      '<div class="daily-top">' +
+        '<div class="daily-title-wrap">' +
+          '<div class="daily-ico-box">' + Icons.svgIcon('gift', 18) + '</div>' +
+          '<div>' +
+            '<div class="daily-title">Календарь наград</div>' +
+            '<div id="daily-sub-text" class="daily-sub">' + subText + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="week-badge">Неделя ' + st.weekNum + '</div>' +
+      '</div>' +
+      '<div class="daily-days">' + daysHtml + '</div>' +
+      claimBtnHtml +
+      '<div class="daily-bottom">' +
+        '<div class="shield-info">' + Icons.svgIcon('shield', 15) + ' Щит серии: <strong>' + shields + '/' + maxSh + '</strong></div>' +
+        '<div class="daily-btns">' +
+          '<button type="button" id="btn-buy-shield" class="btn-mini"' + shieldBtnDisabled + '>' + shieldBtnText + '</button>' +
+        '</div>' +
+      '</div>';
+
+    var claimBtn = $('btn-claim-daily');
+    if (claimBtn) {
+      claimBtn.onclick = function () {
+        var res = State.claimDailyReward();
+        if (!res) return;
+        haptic('ok');
+        playSfx('playCoin');
+        updateCoinDisplays('pop');
+        renderDailyCard();
+        updateLobbyRailBadges();
+        if (res.finishedWeek) {
+          showToast('Неделя завершена! +' + res.reward + ' монет');
+        } else {
+          showToast('День ' + res.claimedDay + ': +' + res.reward + ' монет');
+        }
+      };
+    }
+
+    var shBtn = $('btn-buy-shield');
+    if (shBtn) {
+      shBtn.onclick = function () {
+        var r = State.buyShield();
+        if (r.ok) {
+          haptic('ok');
+          playSfx('playCoin');
+          updateCoinDisplays('pop');
+          renderDailyCard();
+          showToast('Щит серии куплен! Сохранит календарь при пропуске');
+        } else if (r.reason === 'coins') {
+          haptic('err');
+          playSfx('playError');
+          updateCoinDisplays('shake');
+          showToast('Недостаточно монет (нужно ' + State.ECONOMY.shieldCost + ')');
+        }
+      };
+    }
+  }
+
+  // ==================== MODAL: 3 DAILY QUESTS + CHEST (+35) ====================
+  function renderQuestsModal() {
+    var box = $('quests-modal-body');
     if (!box || !Quests) return;
     var q = Quests.getTodayQuests();
     var pct = Math.round((q.doneCount / q.total) * 100);
-
-    box.className = 'quests-strip' + (questsExpanded ? '' : ' collapsed') + (q.canClaimChest ? ' ready' : '');
-
-    var rightBadge = '';
-    if (q.canClaimChest) {
-      rightBadge = '<button type="button" class="btn-mini primary" data-claim-chest="1">' + Icons.svgIcon('chest', 13) + ' +' + q.reward + ' ' + Icons.coinSVG(12) + '</button>';
-    } else if (q.claimed) {
-      rightBadge = '<span class="stage-badge done">' + Icons.svgIcon('check', 12) + ' Собрано</span>';
-    } else {
-      rightBadge = '<span class="wager-pill">' + Icons.svgIcon('chest', 11) + ' +' + q.reward + ' ' + Icons.coinSVG(11) + '</span>';
-    }
 
     var rowsHtml = '';
     for (var i = 0; i < q.items.length; i++) {
@@ -453,35 +697,122 @@
       rowsHtml +=
         '<div class="quest-row' + (it.done ? ' done' : '') + '">' +
           '<div class="quest-row-left">' +
-            Icons.svgIcon(it.done ? 'check' : it.icon, 15) +
+            Icons.svgIcon(it.done ? 'check' : it.icon, 16) +
             '<span class="quest-row-title">' + it.title + '</span>' +
           '</div>' +
           '<span class="quest-row-prog">' + it.current + '/' + it.target + '</span>' +
         '</div>';
     }
 
-    var chestCta = q.canClaimChest
-      ? '<button type="button" class="btn-cta" style="height:40px;font-size:13.5px" data-claim-chest="1">' + Icons.svgIcon('chest', 15) + ' Открыть сундук дня (+' + q.reward + ' ' + Icons.coinSVG(14) + ')</button>'
-      : '';
+    var chestBlock = '';
+    if (q.canClaimChest) {
+      chestBlock =
+        '<button type="button" class="btn-cta" data-claim-chest="1">' +
+          Icons.svgIcon('chest', 16) + ' Открыть сундук дня (+' + q.reward + ' ' + Icons.coinSVG(14) + ')' +
+        '</button>';
+    } else if (q.claimed) {
+      chestBlock =
+        '<div class="wager-note" style="text-align:center;color:var(--ok);font-weight:700">' +
+          Icons.svgIcon('check', 14) + ' Сундук дня уже собран! Новые задания появятся в 00:00.' +
+        '</div>';
+    } else {
+      chestBlock =
+        '<div class="wager-note">Выполните все 3 задания за сегодня, чтобы открыть <strong>Сундук дня на +' + q.reward + ' ' + Icons.coinSVG(12) + '</strong>.</div>';
+    }
 
     box.innerHTML =
-      '<div class="quests-head" data-toggle-quests="1">' +
-        '<div class="quests-head-left">' +
-          '<div class="quests-ico">' + Icons.svgIcon('chest', 16) + '</div>' +
+      '<div class="vocab-bar-wrap">' +
+        '<span>Прогресс дня: <strong>' + q.doneCount + ' / ' + q.total + '</strong></span>' +
+        '<span>' + pct + '%</span>' +
+      '</div>' +
+      '<div class="progress-track" style="margin-top:0"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+      rowsHtml +
+      chestBlock;
+  }
+
+  // ==================== MODAL: DAILY CROSSWORD + ARCHIVE ====================
+  function renderDailyPuzzleCard() {
+    var card = $('daily-puzzle-card');
+    if (!card) return;
+    var dp = State.getDailyPuzzleStatus();
+    lastRenderedDateKey = dp.dateKey;
+
+    var streakHtml = dp.streak > 0
+      ? '<span class="dp-streak">' + Icons.svgIcon('flame', 12) + ' Серия: ' + dp.streak + ' дн.</span>'
+      : '<span class="week-badge">Общий 7×7</span>';
+
+    var statusHtml = '';
+    var primaryBtnHtml = '';
+
+    if (dp.done) {
+      var starTag = dp.clean ? ' ' + Icons.svgIcon('star', 13) : '';
+      statusHtml =
+        '<div class="reward-list">' +
+          '<div class="reward-row"><span>Статус</span><span class="reward-val" style="color:var(--ok)">Пройдено' + starTag + '</span></div>' +
+          '<div class="reward-row"><span>Ваше время</span><span class="reward-val">' + Icons.svgIcon('clock', 14) + ' ' + formatMS(dp.timeSec) + '</span></div>' +
+          '<div class="reward-row"><span>Новый кроссворд через</span><span class="reward-val" id="dp-next-timer">' + formatHMS(dp.msUntilNext) + '</span></div>' +
+        '</div>';
+      primaryBtnHtml =
+        '<button type="button" id="btn-dp-share" class="btn-cta">' +
+          Icons.svgIcon('share', 16) + ' Поделиться результатом' +
+        '</button>';
+    } else {
+      statusHtml =
+        '<div class="reward-list">' +
+          '<div class="reward-row"><span>За прохождение</span><span class="reward-val">+' + State.ECONOMY.dailyPuzzleReward + ' ' + Icons.coinSVG(14) + '</span></div>' +
+          '<div class="reward-row"><span>Чистая победа ' + Icons.svgIcon('star', 13) + '</span><span class="reward-val">+' + State.ECONOMY.dailyPuzzleCleanBonus + ' ' + Icons.coinSVG(14) + '</span></div>' +
+        '</div>';
+      primaryBtnHtml =
+        '<button type="button" id="btn-dp-play" class="btn-cta">' +
+          Icons.svgIcon('play', 15) + ' Играть сегодня' +
+        '</button>';
+    }
+
+    card.innerHTML =
+      '<div class="dp-top">' +
+        '<div class="dp-left">' +
+          '<div class="dp-ico' + (dp.done ? ' done' : '') + '">' + Icons.svgIcon(dp.done ? 'check' : 'calendar', 19) + '</div>' +
           '<div>' +
-            '<div class="quests-title">Задания дня · ' + q.doneCount + '/' + q.total + '</div>' +
-            '<div class="quests-mini-bar"><div class="quests-mini-fill" style="width:' + pct + '%"></div></div>' +
+            '<div class="dp-title">' + dp.dateRu + '</div>' +
+            '<div class="dp-sub">Один кроссворд для всех игроков</div>' +
           '</div>' +
         '</div>' +
-        '<div class="quests-head-right">' +
-          rightBadge +
-          '<span class="stage-chevron">' + Icons.svgIcon(questsExpanded ? 'chevronDown' : 'chevronRight', 15) + '</span>' +
-        '</div>' +
+        streakHtml +
       '</div>' +
-      '<div class="quests-body">' +
-        rowsHtml +
-        chestCta +
+      statusHtml +
+      '<div class="dp-modal-actions">' +
+        primaryBtnHtml +
+        '<button type="button" id="btn-open-archive" class="btn-secondary">' +
+          Icons.svgIcon('archive', 15) + ' Архив прошлых дней (' + State.ECONOMY.archiveDays + ' дн.)' +
+        '</button>' +
       '</div>';
+
+    var archBtn = $('btn-open-archive');
+    if (archBtn) {
+      archBtn.onclick = function () {
+        closeModal('modal-daily-puzzle');
+        renderArchiveModal();
+        openModal('modal-archive');
+      };
+    }
+
+    var playBtn = $('btn-dp-play');
+    if (playBtn) {
+      playBtn.onclick = function () {
+        closeModal('modal-daily-puzzle');
+        returnScreen = 'home';
+        openDailyPuzzle();
+      };
+    }
+
+    var shareBtn = $('btn-dp-share');
+    if (shareBtn) {
+      shareBtn.onclick = function () {
+        var puz = Generator.buildDailyPuzzle(dp.dateKey, false);
+        var txt = buildDailyShareText(puz, dp.timeSec, dp.clean, dp.streak);
+        shareResultText(txt);
+      };
+    }
   }
 
   // ==================== ARCHIVE MODAL (21 PAST DAILY CROSSWORDS) ====================
@@ -517,6 +848,7 @@
   function handleArchiveDayClick(dateKey) {
     if (State.isDailyPuzzleDone(dateKey)) {
       closeModal('modal-archive');
+      returnScreen = 'home';
       var pDone = Generator.buildDailyPuzzle(dateKey, true);
       startPuzzle(pDone);
       return;
@@ -536,23 +868,12 @@
       showToast('Кроссворд за ' + State.formatDateRu(dateKey) + ' открыт!');
     }
     closeModal('modal-archive');
+    returnScreen = 'home';
     var puz = Generator.buildDailyPuzzle(dateKey, true);
     startPuzzle(puz);
   }
 
   // ==================== DUEL WITH FRIEND MODAL ====================
-  function updateDuelButton() {
-    var btn = $('btn-duel');
-    if (!btn) return;
-    btn.innerHTML =
-      '<span class="dual-btn-left">' + Icons.svgIcon('swords', 16) + ' Дуэль</span>' +
-      '<span class="dual-badge">+' + State.ECONOMY.duelWinBonus + ' ' + Icons.coinSVG(11) + '</span>';
-    btn.onclick = function () {
-      renderDuelModal();
-      openModal('modal-duel');
-    };
-  }
-
   function renderDuelModal() {
     var html = '';
     if (incomingDuelData) {
@@ -589,6 +910,7 @@
 
   function startNewDuel(size) {
     incomingDuelData = null;
+    returnScreen = 'home';
     closeModal('modal-duel');
     var puz = Generator.buildDuelPuzzle(size);
     startPuzzle(puz);
@@ -598,33 +920,13 @@
     if (!incomingDuelData) return;
     var d = incomingDuelData;
     incomingDuelData = null;
+    returnScreen = 'home';
     closeModal('modal-duel');
     var puz = Generator.buildDuelPuzzle(d.size, d.seed, d.targetSec, d.duelKey);
     startPuzzle(puz);
   }
 
   // ==================== INVITE FRIEND (STARTAPP + COIN BONUS) ====================
-  function updateInviteButton() {
-    var btn = $('btn-invite');
-    if (!btn) return;
-    var st = State.getInviteStatus();
-    var pillContent = '';
-    if (st.canClaimBonus) {
-      pillContent = '+' + st.reward + ' ' + Icons.coinSVG(11);
-    } else if (st.left > 0 && st.cooldownMs > 0) {
-      pillContent = Icons.svgIcon('clock', 11);
-    } else {
-      pillContent = st.sent + '/' + st.max;
-    }
-    btn.innerHTML =
-      '<span class="dual-btn-left">' + Icons.svgIcon('users', 16) + ' Друзья</span>' +
-      '<span class="dual-badge">' + pillContent + '</span>';
-    btn.onclick = function () {
-      renderInviteModal();
-      openModal('modal-invite');
-    };
-  }
-
   function renderInviteModal() {
     var st = State.getInviteStatus();
     var link = Platform ? Platform.buildInviteLink() : State.CONFIG.botUrl;
@@ -664,7 +966,7 @@
           updateCoinDisplays('pop');
           playSfx('playCoin');
           haptic('ok');
-          updateInviteButton();
+          updateLobbyRailBadges();
           renderInviteModal();
           showToast('Бонус за приглашение: +' + bonusRes.bonus + ' монет!', 2600);
         }
@@ -684,7 +986,7 @@
           updateCoinDisplays('pop');
           playSfx('playCoin');
           haptic('ok');
-          updateInviteButton();
+          updateLobbyRailBadges();
           renderInviteModal();
           copyResultText(link, 'Ссылка скопирована! +' + bonusRes.bonus + ' монет');
         } else {
@@ -745,7 +1047,7 @@
       '<button type="button" class="btn-secondary" data-replay-onboard="1">' +
         Icons.svgIcon('help', 16) + ' Показать обучение' +
       '</button>' +
-      '<div class="settings-footer">CROSSLY · v5</div>';
+      '<div class="settings-footer">CROSSLY · v6</div>';
   }
 
   // ==================== ONBOARDING (3 QUICK CARDS) ====================
@@ -892,287 +1194,15 @@
     }
   }
 
-  // ==================== MAP SCREEN ====================
-  function renderDailyCard() {
-    var card = $('daily-card');
-    if (!card) return;
-    var st = State.getDailyStatus();
-    var rewards = State.ECONOMY.dailyRewards;
-    var shields = st.shields;
-    var maxSh = State.ECONOMY.maxShields;
-
-    var daysHtml = '';
-    for (var i = 0; i < 7; i++) {
-      var isDone = i < st.dayIndex;
-      var isCurrent = i === st.dayIndex;
-      var cls = 'day-box' + (isDone ? ' done' : '') + (isCurrent ? ' current' : '') + (i === 6 ? ' day7' : '');
-      var valHtml = isDone
-        ? Icons.svgIcon('check', 13)
-        : (i === 6 ? Icons.svgIcon('crown', 11) + ' ' : '') + rewards[i];
-      daysHtml +=
-        '<div class="' + cls + '">' +
-          '<div class="day-label">Д' + (i + 1) + '</div>' +
-          '<div class="day-val">' + valHtml + '</div>' +
-        '</div>';
-    }
-
-    var subText = st.canClaim
-      ? 'Доступно: +' + st.rewardAmount + ' монет'
-      : 'Следующий через ' + formatHMS(st.remainingMs);
-
-    var claimBtnHtml = st.canClaim
-      ? '<button type="button" id="btn-claim-daily" class="btn-mini primary">Забрать +' + st.rewardAmount + ' ' + Icons.coinSVG(13) + '</button>'
-      : '';
-
-    var shieldBtnDisabled = shields >= maxSh ? ' disabled' : '';
-    var shieldBtnText = shields >= maxSh
-      ? 'Макс.'
-      : '+' + State.ECONOMY.shieldCost + ' ' + Icons.coinSVG(13);
-
-    card.innerHTML =
-      '<div class="daily-top">' +
-        '<div class="daily-title-wrap">' +
-          '<div class="daily-ico-box">' + Icons.svgIcon('gift', 18) + '</div>' +
-          '<div>' +
-            '<div class="daily-title">Ежедневный подарок</div>' +
-            '<div id="daily-sub-text" class="daily-sub">' + subText + '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="week-badge">Неделя ' + st.weekNum + '</div>' +
-      '</div>' +
-      '<div class="daily-days">' + daysHtml + '</div>' +
-      '<div class="daily-bottom">' +
-        '<div class="shield-info">' + Icons.svgIcon('shield', 15) + ' Щит серии: <strong>' + shields + '/' + maxSh + '</strong></div>' +
-        '<div class="daily-btns">' +
-          claimBtnHtml +
-          '<button type="button" id="btn-buy-shield" class="btn-mini"' + shieldBtnDisabled + '>' + shieldBtnText + '</button>' +
-        '</div>' +
-      '</div>';
-
-    var claimBtn = $('btn-claim-daily');
-    if (claimBtn) {
-      claimBtn.onclick = function () {
-        var res = State.claimDailyReward();
-        if (!res) return;
-        haptic('ok');
-        playSfx('playCoin');
-        updateCoinDisplays('pop');
-        renderDailyCard();
-        if (res.finishedWeek) {
-          showToast('Неделя завершена! +' + res.reward + ' монет');
-        } else {
-          showToast('День ' + res.claimedDay + ': +' + res.reward + ' монет');
-        }
-      };
-    }
-
-    var shBtn = $('btn-buy-shield');
-    if (shBtn) {
-      shBtn.onclick = function () {
-        var r = State.buyShield();
-        if (r.ok) {
-          haptic('ok');
-          playSfx('playCoin');
-          updateCoinDisplays('pop');
-          renderDailyCard();
-          showToast('Щит серии куплен! Сохранит календарь при пропуске');
-        } else if (r.reason === 'coins') {
-          haptic('err');
-          playSfx('playError');
-          updateCoinDisplays('shake');
-          showToast('Недостаточно монет (нужно ' + State.ECONOMY.shieldCost + ')');
-        }
-      };
-    }
-  }
-
-  function renderDailyPuzzleCard() {
-    var card = $('daily-puzzle-card');
-    if (!card) return;
-    var dp = State.getDailyPuzzleStatus();
-    lastRenderedDateKey = dp.dateKey;
-
-    var streakHtml = dp.streak > 0
-      ? '<span class="dp-streak">' + Icons.svgIcon('flame', 12) + ' ' + dp.streak + ' дн.</span>'
-      : '';
-
-    var archiveBtnHtml =
-      '<button type="button" id="btn-open-archive" class="btn-archive-pill">' +
-        Icons.svgIcon('archive', 12) + ' Архив' +
-      '</button>';
-
-    var leftMetaHtml = '';
-    var btnHtml = '';
-
-    if (dp.done) {
-      var starTag = dp.clean ? ' ' + Icons.svgIcon('star', 13) : '';
-      leftMetaHtml =
-        '<div class="dp-meta">' +
-          '<span class="ok-txt">Пройдено · ' + formatMS(dp.timeSec) + starTag + '</span>' +
-          '<span>· <strong id="dp-next-timer">' + formatHMS(dp.msUntilNext) + '</strong></span>' +
-        '</div>';
-      btnHtml =
-        '<button type="button" id="btn-dp-share" class="btn-mini primary">' +
-          Icons.svgIcon('share', 13) + ' Поделиться' +
-        '</button>';
-    } else {
-      leftMetaHtml =
-        '<div class="dp-meta">' +
-          'Награда: <strong>+' + State.ECONOMY.dailyPuzzleReward + '</strong> ' + Icons.coinSVG(13) +
-          ' <span>(+' + State.ECONOMY.dailyPuzzleCleanBonus + ' ' + Icons.svgIcon('star', 11) + ')</span>' +
-        '</div>';
-      btnHtml =
-        '<button type="button" id="btn-dp-play" class="btn-mini primary">' +
-          Icons.svgIcon('play', 12) + ' Играть' +
-        '</button>';
-    }
-
-    card.innerHTML =
-      '<div class="dp-top">' +
-        '<div class="dp-left">' +
-          '<div class="dp-ico' + (dp.done ? ' done' : '') + '">' + Icons.svgIcon(dp.done ? 'check' : 'calendar', 19) + '</div>' +
-          '<div>' +
-            '<div class="dp-title">Кроссворд дня</div>' +
-            '<div class="dp-sub">' + dp.dateRu + ' · общий 7×7 для всех</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="dp-head-right">' +
-          streakHtml +
-          archiveBtnHtml +
-        '</div>' +
-      '</div>' +
-      '<div class="dp-bottom">' +
-        leftMetaHtml +
-        btnHtml +
-      '</div>';
-
-    var archBtn = $('btn-open-archive');
-    if (archBtn) {
-      archBtn.onclick = function () {
-        renderArchiveModal();
-        openModal('modal-archive');
-      };
-    }
-
-    var playBtn = $('btn-dp-play');
-    if (playBtn) {
-      playBtn.onclick = function () { openDailyPuzzle(); };
-    }
-
-    var shareBtn = $('btn-dp-share');
-    if (shareBtn) {
-      shareBtn.onclick = function () {
-        var puz = Generator.buildDailyPuzzle(dp.dateKey, false);
-        var txt = buildDailyShareText(puz, dp.timeSec, dp.clean, dp.streak);
-        shareResultText(txt);
-      };
-    }
-  }
-
-  function updateWagerButton() {
-    var wagerBtn = $('btn-wager');
-    if (!wagerBtn) return;
-    var ws = State.getWagerStatus();
-    var pillCls = 'wager-pill' + (ws.canPlay ? ' ready' : '');
-    var pillContent = '';
-    if (ws.canPlay) {
-      pillContent = ws.leftToday + '/' + ws.maxPerDay;
-    } else if (ws.reason === 'cooldown') {
-      pillContent = Icons.svgIcon('clock', 11) + ' ' + formatHMS(ws.waitMs);
-    } else {
-      pillContent = '0/' + ws.maxPerDay + ' · завтра';
-    }
-    wagerBtn.innerHTML =
-      '<span class="wager-btn-left">' + Icons.svgIcon('flame', 16) + ' Вызов на ставку · ×2</span>' +
-      '<span id="wager-btn-pill" class="' + pillCls + '">' + pillContent + '</span>';
-    wagerBtn.onclick = function () {
-      renderWagerModal();
-      openModal('modal-wager');
-    };
-  }
-
-  function startMainTimer() {
-    if (mainTimerId) clearInterval(mainTimerId);
-    mainTimerId = setInterval(function () {
-      var today = State.getLocalDateKey();
-      var mapScreen = $('screen-map');
-      var mapVisible = mapScreen && mapScreen.style.display !== 'none';
-
-      if (lastRenderedDateKey && today !== lastRenderedDateKey && mapVisible) {
-        renderDailyPuzzleCard();
-        renderQuestsStrip();
-        updateWagerButton();
-      }
-
-      if (mapVisible) {
-        var st = State.getDailyStatus();
-        var subEl = $('daily-sub-text');
-        if (!st.canClaim && subEl) {
-          subEl.textContent = 'Следующий через ' + formatHMS(st.remainingMs);
-        } else if (st.canClaim && !$('btn-claim-daily')) {
-          renderDailyCard();
-        }
-
-        var dpTimer = $('dp-next-timer');
-        if (dpTimer) {
-          var dp = State.getDailyPuzzleStatus();
-          dpTimer.textContent = formatHMS(dp.msUntilNext);
-        }
-
-        updateWagerButton();
-        updateInviteButton();
-      }
-
-      var wagerModal = $('modal-wager');
-      if (wagerModal && wagerModal.classList.contains('open')) {
-        var ws = State.getWagerStatus();
-        var modalTimer = $('wager-modal-timer');
-        if (modalTimer && !ws.canPlay) {
-          modalTimer.textContent = formatHMS(ws.waitMs);
-        } else if (modalTimer && ws.canPlay) {
-          renderWagerModal();
-        }
-      }
-
-      var invModal = $('modal-invite');
-      if (invModal && invModal.classList.contains('open')) {
-        var invSt = State.getInviteStatus();
-        var invTimer = $('invite-modal-timer');
-        if (invTimer && !invSt.canClaimBonus && invSt.cooldownMs > 0) {
-          invTimer.textContent = formatHMS(invSt.cooldownMs);
-        } else if (invTimer && invSt.canClaimBonus) {
-          renderInviteModal();
-        }
-      }
-    }, 1000);
-  }
-
+  // ==================== CLEAN LEVELS SCREEN (#screen-map) ====================
   function renderMap() {
     var s = State.get();
     var total = Dict.TOTAL_LEVELS;
     var doneCount = s.completed.length;
     var nextLvl = State.getNextPlayableLevel();
-    var nextStage = Dict.getStageForLevel(nextLvl);
 
     $('map-progress-text').textContent = doneCount + ' / ' + total;
-    $('map-rank-text').textContent = State.getRank(doneCount);
-    $('map-progress-fill').style.width = Math.round((doneCount / total) * 100) + '%';
     updateCoinDisplays();
-    updateProfileBadge();
-
-    var ctaBtn = $('btn-continue');
-    ctaBtn.innerHTML = Icons.svgIcon('play', 15) + ' Продолжить: Уровень ' + nextLvl + ' · ' + nextStage.size + '×' + nextStage.size;
-    ctaBtn.onclick = function () {
-      openCampaignLevel(nextLvl);
-    };
-
-    renderDailyCard();
-    renderQuestsStrip();
-    renderDailyPuzzleCard();
-    updateWagerButton();
-    updateDuelButton();
-    updateInviteButton();
-    renderHomeBanner();
 
     if (!stagesInitDone) {
       stagesInitDone = true;
@@ -1251,6 +1281,69 @@
         '</section>';
     }
     listEl.innerHTML = html;
+  }
+
+  // ==================== LIVE 1-SECOND TIMER ====================
+  function startMainTimer() {
+    if (mainTimerId) clearInterval(mainTimerId);
+    mainTimerId = setInterval(function () {
+      var today = State.getLocalDateKey();
+
+      // Midnight rollover check
+      if (lastRenderedDateKey && today !== lastRenderedDateKey) {
+        if (currentScreen === 'home') updateLobbyRailBadges();
+      }
+
+      if (currentScreen === 'home') {
+        updateLobbyRailBadges();
+      }
+
+      // Daily gift modal live countdown
+      var giftModal = $('modal-daily-gift');
+      if (giftModal && giftModal.classList.contains('open')) {
+        var st = State.getDailyStatus();
+        var subEl = $('daily-sub-text');
+        if (!st.canClaim && subEl) {
+          subEl.textContent = 'Следующий через ' + formatHMS(st.remainingMs);
+        } else if (st.canClaim && !$('btn-claim-daily')) {
+          renderDailyCard();
+        }
+      }
+
+      // Daily puzzle modal midnight countdown
+      var dpModal = $('modal-daily-puzzle');
+      if (dpModal && dpModal.classList.contains('open')) {
+        var dpTimer = $('dp-next-timer');
+        if (dpTimer) {
+          var dp = State.getDailyPuzzleStatus();
+          dpTimer.textContent = formatHMS(dp.msUntilNext);
+        }
+      }
+
+      // Wager modal live countdown
+      var wagerModal = $('modal-wager');
+      if (wagerModal && wagerModal.classList.contains('open')) {
+        var ws = State.getWagerStatus();
+        var modalTimer = $('wager-modal-timer');
+        if (modalTimer && !ws.canPlay) {
+          modalTimer.textContent = formatHMS(ws.waitMs);
+        } else if (modalTimer && ws.canPlay) {
+          renderWagerModal();
+        }
+      }
+
+      // Invite modal live countdown
+      var invModal = $('modal-invite');
+      if (invModal && invModal.classList.contains('open')) {
+        var invSt = State.getInviteStatus();
+        var invTimer = $('invite-modal-timer');
+        if (invTimer && !invSt.canClaimBonus && invSt.cooldownMs > 0) {
+          invTimer.textContent = formatHMS(invSt.cooldownMs);
+        } else if (invTimer && invSt.canClaimBonus) {
+          renderInviteModal();
+        }
+      }
+    }, 1000);
   }
 
   // ==================== PROFILE MODAL (2 TABS: STATS/ACH + ERUDITE DICTIONARY) ====================
@@ -1573,6 +1666,29 @@
       (downHtml ? '<div class="clue-section-title">По вертикали</div>' + downHtml : '');
   }
 
+  // ==================== SCREEN ROUTING ====================
+  function showScreen(name) {
+    currentScreen = name;
+    $('screen-home').style.display = name === 'home' ? 'flex' : 'none';
+    $('screen-map').style.display = name === 'map' ? 'flex' : 'none';
+    $('screen-game').style.display = name === 'game' ? 'flex' : 'none';
+
+    if (name === 'home') {
+      flushPendingWrongClear();
+      stopModeTick();
+      stopConfetti();
+      closeHintMenu();
+      renderHome(false);
+    } else if (name === 'map') {
+      flushPendingWrongClear();
+      stopModeTick();
+      stopConfetti();
+      closeHintMenu();
+      renderMap();
+    }
+    updatePlatformNavigation();
+  }
+
   // ==================== GAMEPLAY ====================
   function updateLevelProgressBar() {
     var fill = $('game-progress-fill');
@@ -1623,7 +1739,7 @@
         '<div class="win-sub">Допущено 3 ошибки в режиме ставок — ставка ' + currentPuzzle.wagerTier.stake + ' монет сгорела.</div>' +
       '</div>' +
       '<div class="win-actions">' +
-        '<button type="button" id="btn-wfail-map" class="btn-cta">Вернуться на карту</button>' +
+        '<button type="button" id="btn-wfail-map" class="btn-cta">В главное меню</button>' +
       '</div>';
 
     setTimeout(function () { openModal('modal-wager-fail'); }, 220);
@@ -1632,7 +1748,7 @@
     if (mapBtn) {
       mapBtn.onclick = function () {
         closeModal('modal-wager-fail');
-        showScreen('map');
+        showScreen('home');
       };
     }
   }
@@ -1694,7 +1810,6 @@
     wordHadErrorMap[wObj.id] = true;
     State.breakCleanWordStreak();
 
-    // Check if golden cell belongs to this word -> spoils 1st-try golden bonus
     if (currentPuzzle.goldenCell && !goldCellClaimed && !goldCellSpoiled) {
       var gr = currentPuzzle.goldenCell[0], gc = currentPuzzle.goldenCell[1];
       for (var gi = 0; gi < wObj.cells.length; gi++) {
@@ -1707,7 +1822,6 @@
       }
     }
 
-    // Wager Mode 3 lives check
     if (currentPuzzle.isWager) {
       wagerLives = Math.max(0, wagerLives - 1);
       renderWagerLives(true);
@@ -1783,24 +1897,11 @@
     if (!currentPuzzle.isDaily && !currentPuzzle.isArchive && !currentPuzzle.isDuel) return;
     modeTickId = setInterval(function () {
       if (!currentPuzzle || puzzleSolved || document.hidden) return;
-      if ($('screen-game').style.display !== 'flex') return;
+      if (currentScreen !== 'game') return;
       modeElapsedSec += 1;
       var tEl = $('game-mode-timer');
       if (tEl) tEl.textContent = formatMS(modeElapsedSec);
     }, 1000);
-  }
-
-  function showScreen(name) {
-    $('screen-map').style.display = name === 'map' ? 'flex' : 'none';
-    $('screen-game').style.display = name === 'game' ? 'flex' : 'none';
-    if (name === 'map') {
-      flushPendingWrongClear();
-      stopModeTick();
-      stopConfetti();
-      closeHintMenu();
-      renderMap();
-    }
-    updatePlatformNavigation();
   }
 
   function handleGameBack() {
@@ -1816,7 +1917,7 @@
     }
     flushPendingWrongClear();
     saveDraftNow();
-    showScreen('map');
+    showScreen(returnScreen === 'map' ? 'map' : 'home');
   }
 
   function openCampaignLevel(lvl) {
@@ -1866,7 +1967,8 @@
     haptic('medium');
     playSfx('playToggle');
     updateCoinDisplays('pop');
-    updateWagerButton();
+    updateLobbyRailBadges();
+    returnScreen = 'home';
     closeModal('modal-wager');
 
     var puzzle = Generator.buildWagerPuzzle(tier);
@@ -1938,7 +2040,6 @@
       }
     }
 
-    // Header badge
     var pill = $('game-level-pill');
     var isAccentPill = !!(puzzle.isWager || puzzle.isDaily || puzzle.isArchive || puzzle.isDuel || puzzle.isThematic);
     pill.className = 'level-pill' + (isAccentPill ? ' thematic' : '');
@@ -1957,7 +2058,6 @@
       pill.textContent = 'Уровень ' + puzzle.level + ' · ' + sz + '×' + sz;
     }
 
-    // Hide hints in Wager and Duel modes
     $('btn-hint-toggle').style.display = (puzzle.isWager || puzzle.isDuel) ? 'none' : 'inline-flex';
     renderWagerLives(false);
 
@@ -2122,7 +2222,6 @@
           var ref = cellEls[lr + ',' + lc];
           if (ref) ref.root.classList.add('locked');
 
-          // Check Golden Cell instant bonus!
           if (recordStats && gCell && !goldCellClaimed && !goldCellSpoiled && lr === gCell[0] && lc === gCell[1] && !wErr) {
             goldCellClaimed = true;
             var gBonus = State.getGoldCellReward(currentPuzzle.size);
@@ -2522,10 +2621,7 @@
       }
       rowsHtml += '<div class="reward-row"><span>Ваше время</span><span class="reward-val">' + Icons.svgIcon('clock', 14) + ' ' + formatMS(mySec) + '</span></div>';
 
-      // Create challenge or rematch link!
-      var nextSeed = isIncoming && !beatTarget ? currentPuzzle.duelSeed : currentPuzzle.duelSeed;
-      var challengeSeed = isIncoming ? ((((Date.now() & 0xFFFFFF) ^ Math.floor(Math.random() * 899999)) >>> 0) % 899999 + 100000) : nextSeed;
-      // If we beat a friend, send rematch with OUR new faster time on the same grid!
+      var challengeSeed = isIncoming ? ((((Date.now() & 0xFFFFFF) ^ Math.floor(Math.random() * 899999)) >>> 0) % 899999 + 100000) : currentPuzzle.duelSeed;
       var linkSeed = isIncoming ? (beatTarget ? currentPuzzle.duelSeed : challengeSeed) : currentPuzzle.duelSeed;
       shareUrlToUse = Platform ? Platform.buildDuelLink(linkSeed, currentPuzzle.size, mySec) : State.CONFIG.botUrl;
       shareTextToUse = 'Бросаю тебе вызов в CROSSLY (' + currentPuzzle.size + '×' + currentPuzzle.size + ')! Я решил этот кроссворд за ' + formatMS(mySec) + '. Сможешь быстрее?';
@@ -2630,9 +2726,13 @@
       alertsHtml += '<button type="button" id="btn-win-ach" class="win-ach-alert">' + Icons.svgIcon('award', 15) + ' Доступна награда в достижениях (' + unclaimedAch + ')</button>';
     }
 
+    var heroVisual = Mascot
+      ? '<div class="win-mascot-wrap">' + Mascot.renderPencilSVG({ size: 84, showCloud: false }) + '</div>'
+      : '<div class="win-ico">' + Icons.svgIcon('trophy', 28) + '</div>';
+
     $('win-body').innerHTML =
       '<div class="win-hero">' +
-        '<div class="win-ico">' + Icons.svgIcon('trophy', 28) + '</div>' +
+        heroVisual +
         '<h2 class="win-title">' + titleText + '</h2>' +
         '<div class="win-sub">' + subText + '</div>' +
       '</div>' +
@@ -2641,7 +2741,7 @@
       shareBlockHtml +
       '<div class="win-actions">' +
         nextBtnHtml +
-        '<button type="button" id="btn-win-map" class="btn-secondary">К карте уровней</button>' +
+        '<button type="button" id="btn-win-home" class="btn-secondary">В главное меню</button>' +
       '</div>';
 
     setTimeout(function () {
@@ -2677,7 +2777,7 @@
     if (achBtn) {
       achBtn.onclick = function () {
         closeModal('modal-win');
-        showScreen('map');
+        showScreen('home');
         activeProfileTab = 'stats';
         renderProfileModal();
         openModal('modal-profile');
@@ -2687,7 +2787,7 @@
     if (archBtn) {
       archBtn.onclick = function () {
         closeModal('modal-win');
-        showScreen('map');
+        showScreen('home');
         renderArchiveModal();
         openModal('modal-archive');
       };
@@ -2703,16 +2803,16 @@
     if (againBtn) {
       againBtn.onclick = function () {
         closeModal('modal-win');
-        showScreen('map');
+        showScreen('home');
         renderWagerModal();
         openModal('modal-wager');
       };
     }
-    var mapBtn = $('btn-win-map');
-    if (mapBtn) {
-      mapBtn.onclick = function () {
+    var homeBtn = $('btn-win-home');
+    if (homeBtn) {
+      homeBtn.onclick = function () {
         closeModal('modal-win');
-        showScreen('map');
+        showScreen('home');
       };
     }
   }
@@ -2741,7 +2841,6 @@
     userGrid[r][c] = sol;
     lockedGrid[r][c] = true;
 
-    // Revealing the golden cell via hint spoils the 1st-try golden bonus
     if (currentPuzzle.goldenCell && !goldCellClaimed && r === currentPuzzle.goldenCell[0] && c === currentPuzzle.goldenCell[1]) {
       goldCellSpoiled = true;
     }
@@ -2933,7 +3032,7 @@
 
   function bindPhysicalKeyboard() {
     window.addEventListener('keydown', function (e) {
-      if ($('screen-game').style.display !== 'flex') return;
+      if (currentScreen !== 'game') return;
       if (document.querySelector('.modal-backdrop.open')) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
@@ -2959,6 +3058,7 @@
   // ==================== HIDDEN ADMIN / TESTER PANEL (ID 1898038424) ====================
   function renderAdminModal() {
     var s = State.get();
+    var hatOn = Mascot ? Mascot.isSantaHatEnabled() : true;
     adminResetArmed = false;
     $('admin-body').innerHTML =
       '<div class="admin-grid">' +
@@ -2966,6 +3066,7 @@
         '<button type="button" class="admin-btn" data-adm="add100">+100 ' + Icons.coinSVG(13) + '</button>' +
         '<button type="button" class="admin-btn" data-adm="zero">0 монет</button>' +
         '<button type="button" class="admin-btn' + (s.unlimitedCoins ? ' on' : '') + '" data-adm="inf">Безлимит (∞): ' + (s.unlimitedCoins ? 'ВКЛ' : 'ВЫКЛ') + '</button>' +
+        '<button type="button" class="admin-btn full' + (hatOn ? ' on' : '') + '" data-adm="toggleHat">Колпак на карандаше: ' + (hatOn ? 'Новогодний' : 'Классика') + '</button>' +
         '<button type="button" class="admin-btn full' + (s.unlockAll ? ' on' : '') + '" data-adm="unlockAll">Открыть все ' + Dict.TOTAL_LEVELS + ' уровней: ' + (s.unlockAll ? 'ВКЛ' : 'ВЫКЛ') + '</button>' +
         '<button type="button" class="admin-btn" data-adm="resetTimer">Сбросить таймер подарка</button>' +
         '<button type="button" class="admin-btn" data-adm="skip50h">Пропуск 50ч (Щит)</button>' +
@@ -3015,6 +3116,12 @@
       State.save();
       updateCoinDisplays('pop');
       renderAdminModal();
+    } else if (act === 'toggleHat') {
+      if (Mascot) {
+        Mascot.setSantaHatEnabled(!Mascot.isSantaHatEnabled());
+        renderMascotHero(false);
+        renderAdminModal();
+      }
     } else if (act === 'unlockAll') {
       s.unlockAll = !s.unlockAll;
       State.save();
@@ -3023,31 +3130,30 @@
     } else if (act === 'resetTimer') {
       s.lastDailyTs = 0;
       State.save();
-      renderDailyCard();
+      updateLobbyRailBadges();
       showToast('Таймер подарка сброшен');
     } else if (act === 'skip50h') {
       s.lastDailyTs = Date.now() - (50 * 60 * 60 * 1000);
       State.save();
       var res = State.checkDailyStreakExpiry();
-      renderDailyCard();
+      updateLobbyRailBadges();
       if (res === 'shield_used') showToast('Щит серии сработал и спас календарь!');
       else if (res === 'reset') showToast('Щитов не было — серия сброшена на День 1');
       else showToast('Проверка выполнена');
     } else if (act === 'addShield') {
       s.shields = Math.min(State.ECONOMY.maxShields, s.shields + 1);
       State.save();
-      renderDailyCard();
       showToast('Щитов: ' + s.shields + '/' + State.ECONOMY.maxShields);
     } else if (act === 'resetWeek') {
       s.dailyDay = 0;
       s.weekNum = 1;
       s.lastDailyTs = 0;
       State.save();
-      renderDailyCard();
+      updateLobbyRailBadges();
       showToast('Неделя сброшена');
     } else if (act === 'resetWager') {
       State.resetWagerLimits();
-      updateWagerButton();
+      updateLobbyRailBadges();
       showToast('Лимит и кулдаун ставок сброшены (6/6)');
     } else if (act === 'resetDailyPuz') {
       var today = State.getLocalDateKey();
@@ -3057,11 +3163,11 @@
       s.dailyPuzzle.history = s.dailyPuzzle.history.filter(function (d) { return d !== today; });
       State.clearDailyDraft();
       State.save();
-      renderDailyPuzzleCard();
+      updateLobbyRailBadges();
       showToast('Кроссворд дня снова доступен');
     } else if (act === 'resetQuests') {
       State.resetDailyQuestsForTest();
-      renderQuestsStrip();
+      updateLobbyRailBadges();
       showToast('Задания дня сброшены');
     } else if (act === 'testDuel') {
       closeModal('modal-admin');
@@ -3086,7 +3192,7 @@
       handleIncomingStartParam('ref_999999');
     } else if (act === 'resetRef') {
       State.resetReferralForTest();
-      updateInviteButton();
+      updateLobbyRailBadges();
       showToast('Лимит и статус приглашений сброшены');
     } else if (act === 'resetShop') {
       s.palette = 'graphite';
@@ -3098,11 +3204,12 @@
       s.unlockedStages = [1];
       State.save();
       applyVisualStyle();
-      renderMap();
+      renderHome(true);
       showToast('Покупки и ключи сброшены');
     } else if (act === 'jump') {
       var inp = $('adm-jump-input');
       var lvl = Math.min(Dict.TOTAL_LEVELS, Math.max(1, parseInt(inp && inp.value, 10) || 1));
+      returnScreen = 'home';
       closeModal('modal-admin');
       openCampaignLevel(lvl);
     } else if (act === 'audit') {
@@ -3139,7 +3246,7 @@
       applyVisualStyle();
       stagesInitDone = false;
       closeModal('modal-admin');
-      showScreen('map');
+      showScreen('home');
       showToast('Весь прогресс сброшен');
     }
   }
@@ -3149,12 +3256,31 @@
     $('profile-ico').innerHTML = Icons.svgIcon('award', 18);
     $('btn-open-shop').innerHTML = Icons.svgIcon('palette', 18);
     $('btn-open-settings').innerHTML = Icons.svgIcon('settings', 18);
+
+    // Lobby rails & center Play icon
+    $('rail-gift-ico').innerHTML = Icons.svgIcon('gift', 24);
+    $('rail-quests-ico').innerHTML = Icons.svgIcon('chest', 24);
+    $('rail-levels-ico').innerHTML = Icons.svgIcon('levels', 24);
+    $('rail-daily-ico').innerHTML = Icons.svgIcon('calendar', 24);
+    $('rail-wager-ico').innerHTML = Icons.svgIcon('flame', 24);
+    $('rail-duel-ico').innerHTML = Icons.svgIcon('swords', 24);
+    $('rail-invite-ico').innerHTML = Icons.svgIcon('users', 24);
+    $('btn-play-ico').innerHTML = Icons.svgIcon('play', 17);
+
+    // Levels screen & Game screen icons
+    $('btn-map-back').innerHTML = Icons.svgIcon('back', 20);
+    $('map-coin-ico').innerHTML = Icons.coinSVG(16);
     $('btn-back').innerHTML = Icons.svgIcon('back', 20);
     $('game-coin-ico').innerHTML = Icons.coinSVG(16);
     $('btn-hint-toggle').innerHTML = Icons.svgIcon('bulb', 19);
     $('btn-clue-prev').innerHTML = Icons.svgIcon('prev', 20);
     $('btn-clue-next').innerHTML = Icons.svgIcon('next', 20);
     $('clue-list-hint').innerHTML = Icons.svgIcon('list', 13);
+
+    // Modal title icons
+    $('gift-title-ico').innerHTML = Icons.svgIcon('gift', 18);
+    $('quests-title-ico').innerHTML = Icons.svgIcon('chest', 18);
+    $('dp-title-ico').innerHTML = Icons.svgIcon('calendar', 18);
     $('clues-title-ico').innerHTML = Icons.svgIcon('list', 18);
     $('archive-title-ico').innerHTML = Icons.svgIcon('archive', 18);
     $('duel-title-ico').innerHTML = Icons.svgIcon('swords', 18);
@@ -3172,39 +3298,83 @@
   }
 
   function bindEvents() {
+    // Top bar modals
     $('btn-open-profile').onclick = function () {
       renderProfileModal();
       openModal('modal-profile');
     };
-
     $('btn-open-shop').onclick = function () {
       renderShopModal();
       openModal('modal-shop');
     };
-
     $('btn-open-settings').onclick = function () {
       renderSettingsModal();
       openModal('modal-settings');
     };
 
-    // Quests Strip toggle & Chest claim
-    $('quests-strip').addEventListener('click', function (e) {
-      var chestBtn = e.target.closest('[data-claim-chest]');
-      if (chestBtn) {
-        e.stopPropagation();
+    // Interactive Mascot Tap
+    $('mascot-btn').onclick = function () {
+      var btn = $('mascot-btn');
+      btn.classList.remove('pop');
+      void btn.offsetWidth;
+      btn.classList.add('pop');
+      setTimeout(function () { btn.classList.remove('pop'); }, 450);
+      haptic('light');
+      playSfx('playToggle');
+      var speech = $('mascot-speech');
+      if (speech && Mascot) {
+        speech.textContent = Mascot.nextPhrase();
+      }
+    };
+
+    // Left Rail buttons
+    $('rail-gift').onclick = function () {
+      renderDailyCard();
+      openModal('modal-daily-gift');
+    };
+    $('rail-quests').onclick = function () {
+      renderQuestsModal();
+      openModal('modal-quests');
+    };
+    $('rail-levels').onclick = function () {
+      showScreen('map');
+    };
+
+    // Right Rail buttons
+    $('rail-daily').onclick = function () {
+      renderDailyPuzzleCard();
+      openModal('modal-daily-puzzle');
+    };
+    $('rail-wager').onclick = function () {
+      renderWagerModal();
+      openModal('modal-wager');
+    };
+    $('rail-duel').onclick = function () {
+      renderDuelModal();
+      openModal('modal-duel');
+    };
+    $('rail-invite').onclick = function () {
+      renderInviteModal();
+      openModal('modal-invite');
+    };
+
+    // Levels screen back button
+    $('btn-map-back').onclick = function () {
+      showScreen('home');
+    };
+
+    // Quests Modal Chest claim
+    $('quests-modal-body').addEventListener('click', function (e) {
+      if (e.target.closest('[data-claim-chest]')) {
         var r = Quests.claimQuestChest();
         if (r.ok) {
           haptic('ok');
           playSfx('playCoin');
           updateCoinDisplays('pop');
-          renderQuestsStrip();
+          renderQuestsModal();
+          updateLobbyRailBadges();
           showToast('Сундук дня открыт: +' + r.reward + ' монет!');
         }
-        return;
-      }
-      if (e.target.closest('[data-toggle-quests]')) {
-        questsExpanded = !questsExpanded;
-        renderQuestsStrip();
       }
     });
 
@@ -3360,6 +3530,7 @@
       }
     });
 
+    // Stages list (on clean #screen-map)
     $('stages-list').addEventListener('click', function (e) {
       var unlockBtn = e.target.closest('[data-unlock-stage]');
       if (unlockBtn) {
@@ -3404,10 +3575,12 @@
           showToast('Пройдите предыдущий уровень или откройте этап ключом');
           return;
         }
+        returnScreen = 'map';
         openCampaignLevel(lvl);
       }
     });
 
+    // Shop modal
     var shopModal = $('modal-shop');
     shopModal.addEventListener('click', function (e) {
       var tab = e.target.closest('[data-shop-tab]');
@@ -3515,6 +3688,7 @@
       var chip = e.target.closest('[data-audit-lvl]');
       if (chip) {
         var lvl = Number(chip.getAttribute('data-audit-lvl'));
+        returnScreen = 'home';
         closeModal('modal-admin');
         openCampaignLevel(lvl);
         return;
@@ -3554,7 +3728,8 @@
         });
         State.mergeWithCloud(function () {
           applyVisualStyle();
-          renderMap();
+          if (currentScreen === 'home') renderHome(true);
+          else if (currentScreen === 'map') renderMap();
         });
       },
       onViewport: function () {
@@ -3577,9 +3752,8 @@
 
       var streakStatus = State.checkDailyStreakExpiry();
       handleIncomingStartParam();
-      renderMap();
+      showScreen('home');
       startMainTimer();
-      updatePlatformNavigation();
 
       if (streakStatus === 'shield_used') {
         setTimeout(function () {
