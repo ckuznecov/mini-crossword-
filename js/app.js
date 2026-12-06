@@ -2,6 +2,7 @@
   'use strict';
   window.CROSSLY = window.CROSSLY || {};
 
+  var Platform = window.CROSSLY.Platform;
   var Icons = window.CROSSLY.Icons;
   var Dict = window.CROSSLY.Dict;
   var Generator = window.CROSSLY.Generator;
@@ -21,6 +22,7 @@
   var logoTapResetId = null;
   var adminResetArmed = false;
   var lastRenderedDateKey = '';
+  var startParamHandled = false;
 
   // Onboarding state
   var onboardStep = 0;
@@ -44,6 +46,7 @@
   var wagerExitArmed = 0;
   var skippedLockedQueue = [];
   var SKIP_TTL_MS = 2500;
+  var pendingWrongClear = null;
 
   // Daily Crossword timer
   var dailyElapsedSec = 0;
@@ -82,16 +85,9 @@
   }
 
   function haptic(type) {
-    try {
-      var set = State.getSettings ? State.getSettings() : null;
-      if (set && set.haptic === false) return;
-      var tg = window.Telegram && window.Telegram.WebApp;
-      if (!tg || !tg.HapticFeedback) return;
-      if (type === 'light') tg.HapticFeedback.impactOccurred('light');
-      else if (type === 'medium') tg.HapticFeedback.impactOccurred('medium');
-      else if (type === 'ok') tg.HapticFeedback.notificationOccurred('success');
-      else if (type === 'err') tg.HapticFeedback.notificationOccurred('error');
-    } catch (e) {}
+    if (Platform && typeof Platform.haptic === 'function') {
+      Platform.haptic(type);
+    }
   }
 
   function playSfx(method, arg) {
@@ -108,18 +104,16 @@
     root.setAttribute('data-palette', s.palette || 'graphite');
     root.setAttribute('data-tile', s.tileStyle || 'classic');
     root.setAttribute('data-font', s.fontStyle || 'standard');
-    syncTelegramColors();
+    syncPlatformColors();
   }
 
-  function syncTelegramColors() {
+  function syncPlatformColors() {
+    if (!Platform) return;
     try {
-      var tg = window.Telegram && window.Telegram.WebApp;
-      if (!tg) return;
       var cs = getComputedStyle(document.documentElement);
       var bg = cs.getPropertyValue('--bg').trim() || '#14161b';
       var surf = cs.getPropertyValue('--surface').trim() || '#1d2028';
-      if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor(bg);
-      if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor(surf);
+      Platform.setColors(bg, surf);
     } catch (e) {}
   }
 
@@ -151,15 +145,69 @@
     dot.classList.toggle('show', Achievements.getUnclaimedCount() > 0);
   }
 
+  // ==================== PLATFORM NAVIGATION (BACK BUTTON + WAGER PROTECTION) ====================
+  var MODAL_IDS = [
+    'modal-admin',
+    'modal-invite',
+    'modal-settings',
+    'modal-profile',
+    'modal-shop',
+    'modal-wager',
+    'modal-win',
+    'modal-onboarding'
+  ];
+
+  function getTopOpenModalId() {
+    for (var i = 0; i < MODAL_IDS.length; i++) {
+      var el = $(MODAL_IDS[i]);
+      if (el && el.classList.contains('open')) return MODAL_IDS[i];
+    }
+    return null;
+  }
+
+  function updatePlatformNavigation() {
+    if (!Platform) return;
+
+    var gameScreen = $('screen-game');
+    var onGame = !!(gameScreen && gameScreen.style.display === 'flex');
+
+    // Protect Wager Mode from accidental swipe-down closing
+    var protectWager = !!(onGame && currentPuzzle && currentPuzzle.isWager && !puzzleSolved);
+    Platform.setClosingConfirmation(protectWager);
+
+    // Native Telegram BackButton routing
+    var openModalId = getTopOpenModalId();
+    if (openModalId) {
+      Platform.setBackButton(true, function () {
+        if (openModalId === 'modal-onboarding') {
+          finishOnboarding();
+        } else if (openModalId === 'modal-win') {
+          closeModal('modal-win');
+          showScreen('map');
+        } else {
+          closeModal(openModalId);
+        }
+      });
+    } else if (onGame) {
+      Platform.setBackButton(true, function () {
+        handleGameBack();
+      });
+    } else {
+      Platform.setBackButton(false, null);
+    }
+  }
+
   function openModal(id) {
     var el = $(id);
     if (el) el.classList.add('open');
+    updatePlatformNavigation();
   }
 
   function closeModal(id) {
     var el = $(id);
     if (el) el.classList.remove('open');
     if (id === 'modal-win') stopConfetti();
+    updatePlatformNavigation();
   }
 
   function closeHintMenu() {
@@ -290,6 +338,114 @@
     confettiRaf = requestAnimationFrame(frame);
   }
 
+  // ==================== INVITE FRIEND (STARTAPP + COIN BONUS) ====================
+  function handleIncomingReferral(overrideParam) {
+    if (!overrideParam && startParamHandled) return;
+    var param = overrideParam || (Platform ? Platform.getStartParam() : '');
+    if (!param) return;
+    startParamHandled = true;
+    var res = State.processStartParam(param);
+    if (res && res.granted) {
+      updateCoinDisplays('pop');
+      playSfx('playCoin');
+      haptic('ok');
+      setTimeout(function () {
+        showToast('Бонус по приглашению друга: +' + res.bonus + ' монет!', 3200);
+      }, 500);
+    }
+  }
+
+  function updateInviteButton() {
+    var btn = $('btn-invite');
+    if (!btn) return;
+    var st = State.getInviteStatus();
+    var pillCls = 'wager-pill' + (st.canClaimBonus ? ' ready' : '');
+    var pillContent = '';
+    if (st.canClaimBonus) {
+      pillContent = '+' + st.reward + ' ' + Icons.coinSVG(12);
+    } else if (st.left > 0 && st.cooldownMs > 0) {
+      pillContent = Icons.svgIcon('clock', 11) + ' ' + formatHMS(st.cooldownMs);
+    } else {
+      pillContent = st.sent + '/' + st.max;
+    }
+    btn.innerHTML =
+      '<span class="btn-invite-left">' + Icons.svgIcon('users', 16) + ' Пригласить друга</span>' +
+      '<span class="' + pillCls + '">' + pillContent + '</span>';
+    btn.onclick = function () {
+      renderInviteModal();
+      openModal('modal-invite');
+    };
+  }
+
+  function renderInviteModal() {
+    var st = State.getInviteStatus();
+    var link = Platform ? Platform.buildInviteLink() : State.CONFIG.botUrl;
+
+    var statusRight = '';
+    if (st.canClaimBonus) {
+      statusRight = '<strong>+' + st.reward + ' ' + Icons.coinSVG(13) + ' доступно</strong>';
+    } else if (st.left > 0 && st.cooldownMs > 0) {
+      statusRight = '<span>Бонус через <strong id="invite-modal-timer">' + formatHMS(st.cooldownMs) + '</strong></span>';
+    } else {
+      statusRight = '<strong>Все ' + st.max + ' бонусов получены</strong>';
+    }
+
+    $('invite-body').innerHTML =
+      '<div class="invite-hero">' +
+        '<div class="invite-ico">' + Icons.svgIcon('users', 26) + '</div>' +
+        '<h3 class="invite-title">Зовите друзей в CROSSLY</h3>' +
+        '<div class="invite-desc">Друг получит <strong>+' + st.welcomeBonus + ' монет</strong> при первом входе по вашей ссылке, а вы — <strong>+' + st.reward + ' монет</strong> за отправку приглашения (до ' + st.max + ' наград, раз в сутки).</div>' +
+      '</div>' +
+      '<div class="invite-status-row">' +
+        '<span>Бонусы за приглашения: ' + st.sent + '/' + st.max + '</span>' +
+        statusRight +
+      '</div>' +
+      '<div class="invite-link-box">' + link + '</div>' +
+      '<div class="share-row">' +
+        '<button type="button" id="btn-invite-tg" class="btn-share-main">' + Icons.svgIcon('share', 16) + ' Пригласить в Telegram</button>' +
+        '<button type="button" id="btn-invite-copy" class="btn-copy-icon" aria-label="Скопировать ссылку">' + Icons.svgIcon('copy', 17) + '</button>' +
+      '</div>';
+
+    var inviteText = 'Играю в CROSSLY — классные мини-кроссворды прямо в Telegram! Переходи по моей ссылке и забирай +50 бонусных монет на старт:';
+
+    var tgBtn = $('btn-invite-tg');
+    if (tgBtn) {
+      tgBtn.onclick = function () {
+        var bonusRes = State.claimInviteSendBonus();
+        if (bonusRes.rewarded) {
+          updateCoinDisplays('pop');
+          playSfx('playCoin');
+          haptic('ok');
+          updateInviteButton();
+          renderInviteModal();
+          showToast('Бонус за приглашение: +' + bonusRes.bonus + ' монет!', 2600);
+        }
+        if (Platform) {
+          Platform.shareUrl(link, inviteText, copyResultText);
+        } else {
+          copyResultText(inviteText + '\n' + link);
+        }
+      };
+    }
+
+    var copyBtn = $('btn-invite-copy');
+    if (copyBtn) {
+      copyBtn.onclick = function () {
+        var bonusRes = State.claimInviteSendBonus();
+        if (bonusRes.rewarded) {
+          updateCoinDisplays('pop');
+          playSfx('playCoin');
+          haptic('ok');
+          updateInviteButton();
+          renderInviteModal();
+          copyResultText(link, 'Ссылка скопирована! +' + bonusRes.bonus + ' монет');
+        } else {
+          copyResultText(link, 'Ссылка-приглашение скопирована!');
+        }
+      };
+    }
+  }
+
   // ==================== SETTINGS MODAL ====================
   function renderSettingsModal() {
     var set = State.getSettings();
@@ -320,7 +476,7 @@
       '<button type="button" class="btn-secondary" data-replay-onboard="1">' +
         Icons.svgIcon('help', 16) + ' Показать обучение' +
       '</button>' +
-      '<div class="settings-footer">CROSSLY · v3</div>';
+      '<div class="settings-footer">CROSSLY · v4</div>';
   }
 
   // ==================== ONBOARDING (3 QUICK CARDS) ====================
@@ -328,7 +484,7 @@
     return [
       {
         title: 'Слова фиксируются сами',
-        desc: 'Никакой кнопки проверки: как только слово введено верно, его клетки плавно вспыхнут зелёным и закрепятся.',
+        desc: 'Верное слово сразу вспыхивает зелёным. Если допущена 1 ошибка — стирается только она; если больше — слово очищается для нового ввода.',
         visual:
           '<div class="ob-demo-tiles">' +
             '<div class="ob-tile" style="--ob-d:0ms">И</div>' +
@@ -424,21 +580,22 @@
     return lines.join('\n');
   }
 
-  function copyResultText(text) {
+  function copyResultText(text, customToast) {
+    var msg = customToast || 'Результат скопирован! Вставьте в любой чат';
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       navigator.clipboard.writeText(text).then(function () {
         haptic('ok');
         playSfx('playToggle');
-        showToast('Результат скопирован! Вставьте в любой чат');
+        showToast(msg);
       }, function () {
-        fallbackCopyText(text);
+        fallbackCopyText(text, msg);
       });
     } else {
-      fallbackCopyText(text);
+      fallbackCopyText(text, msg);
     }
   }
 
-  function fallbackCopyText(text) {
+  function fallbackCopyText(text, msg) {
     try {
       var ta = document.createElement('textarea');
       ta.value = text;
@@ -451,33 +608,19 @@
       document.body.removeChild(ta);
       haptic('ok');
       playSfx('playToggle');
-      showToast('Результат скопирован! Вставьте в любой чат');
+      showToast(msg || 'Результат скопирован!');
     } catch (e) {
       showToast('Не удалось скопировать текст');
     }
   }
 
   function shareResultText(text) {
-    var shareLink = (State.CONFIG && State.CONFIG.shareUrl) ? State.CONFIG.shareUrl : '';
-    try {
-      var tg = window.Telegram && window.Telegram.WebApp;
-      if (tg && typeof tg.openTelegramLink === 'function') {
-        var targetUrl = shareLink || (window.location.href && window.location.href.indexOf('http') === 0 ? window.location.href : 'https://t.me');
-        var tgShare = 'https://t.me/share/url?url=' + encodeURIComponent(targetUrl) + '&text=' + encodeURIComponent(text);
-        tg.openTelegramLink(tgShare);
-        return;
-      }
-    } catch (e) {}
-
-    if (navigator.share) {
-      navigator.share({
-        title: 'CROSSLY',
-        text: text + (shareLink ? '\n' + shareLink : '')
-      }).catch(function () {});
-      return;
+    var shareLink = (State.CONFIG && State.CONFIG.shareUrl) ? State.CONFIG.shareUrl : (Platform ? Platform.BOT_URL : '');
+    if (Platform) {
+      Platform.shareUrl(shareLink, text, copyResultText);
+    } else {
+      copyResultText(text + (shareLink ? '\n' + shareLink : ''));
     }
-
-    copyResultText(text + (shareLink ? '\n' + shareLink : ''));
   }
 
   // ==================== MAP SCREEN ====================
@@ -691,6 +834,7 @@
         }
 
         updateWagerButton();
+        updateInviteButton();
       }
 
       var wagerModal = $('modal-wager');
@@ -701,6 +845,17 @@
           modalTimer.textContent = formatHMS(ws.waitMs);
         } else if (modalTimer && ws.canPlay) {
           renderWagerModal();
+        }
+      }
+
+      var invModal = $('modal-invite');
+      if (invModal && invModal.classList.contains('open')) {
+        var invSt = State.getInviteStatus();
+        var invTimer = $('invite-modal-timer');
+        if (invTimer && !invSt.canClaimBonus && invSt.cooldownMs > 0) {
+          invTimer.textContent = formatHMS(invSt.cooldownMs);
+        } else if (invTimer && invSt.canClaimBonus) {
+          renderInviteModal();
         }
       }
     }, 1000);
@@ -728,6 +883,7 @@
     renderDailyCard();
     renderDailyPuzzleCard();
     updateWagerButton();
+    updateInviteButton();
 
     if (!stagesInitDone) {
       stagesInitDone = true;
@@ -995,6 +1151,101 @@
   }
 
   // ==================== GAMEPLAY ====================
+  function flushPendingWrongClear() {
+    if (!pendingWrongClear) return;
+    var p = pendingWrongClear;
+    pendingWrongClear = null;
+    if (p.timer) clearTimeout(p.timer);
+    for (var i = 0; i < p.cells.length; i++) {
+      var r = p.cells[i][0];
+      var c = p.cells[i][1];
+      if (!lockedGrid[r] || !lockedGrid[r][c]) {
+        if (userGrid[r]) userGrid[r][c] = '';
+        var ref = cellEls[r + ',' + c];
+        if (ref) {
+          ref.letter.textContent = '';
+          ref.root.classList.remove('cell-wrong-flash');
+        }
+      }
+    }
+    scheduleDraftSave();
+  }
+
+  function handleWrongCompletedWord(wObj) {
+    if (!wObj || !wObj.cells) return false;
+
+    var wrongCells = [];
+    var unlockedCells = [];
+    for (var i = 0; i < wObj.cells.length; i++) {
+      var r = wObj.cells[i][0];
+      var c = wObj.cells[i][1];
+      if (!lockedGrid[r][c]) {
+        unlockedCells.push([r, c]);
+        if (userGrid[r][c] !== currentPuzzle.grid[r][c]) {
+          wrongCells.push([r, c]);
+        }
+      }
+    }
+
+    if (wrongCells.length === 0 || unlockedCells.length === 0) return false;
+
+    var toClear;
+    var targetCell;
+    skippedLockedQueue = [];
+
+    if (wrongCells.length === 1) {
+      // Exactly 1 letter is wrong: remove ONLY that 1 letter and put cursor directly onto it
+      toClear = [wrongCells[0]];
+      targetCell = wrongCells[0];
+    } else {
+      // 2+ letters wrong: clear all unlocked letters of the word and restart from the beginning
+      toClear = unlockedCells;
+      targetCell = unlockedCells[0];
+      // Queue any leading green locked letters before targetCell for seamless full-word retyping
+      for (var k = 0; k < wObj.cells.length; k++) {
+        var lr = wObj.cells[k][0];
+        var lc = wObj.cells[k][1];
+        if (lr === targetCell[0] && lc === targetCell[1]) break;
+        if (lockedGrid[lr][lc]) enqueueSkippedLocked(lr, lc);
+      }
+    }
+
+    haptic('err');
+    playSfx('playError');
+
+    for (var j = 0; j < toClear.length; j++) {
+      var cr = toClear[j][0];
+      var cc = toClear[j][1];
+      var ref = cellEls[cr + ',' + cc];
+      if (ref) {
+        ref.root.classList.remove('cell-wrong-flash');
+        void ref.root.offsetWidth;
+        ref.root.classList.add('cell-wrong-flash');
+      }
+    }
+
+    activeCell = [targetCell[0], targetCell[1]];
+    updateHighlightsAndClue();
+
+    // Flash wrong letters briefly (~250ms), then clear; fast typing flushes immediately so zero keystrokes are lost
+    pendingWrongClear = {
+      cells: toClear,
+      timer: setTimeout(function () {
+        flushPendingWrongClear();
+      }, 250)
+    };
+    return true;
+  }
+
+  function isWordCompletelyFilled(wObj) {
+    for (var i = 0; i < wObj.cells.length; i++) {
+      var r = wObj.cells[i][0];
+      var c = wObj.cells[i][1];
+      if (!userGrid[r][c]) return false;
+    }
+    return true;
+  }
+
   function stopDailyTick() {
     if (dailyTickId) {
       clearInterval(dailyTickId);
@@ -1018,11 +1269,29 @@
     $('screen-map').style.display = name === 'map' ? 'flex' : 'none';
     $('screen-game').style.display = name === 'game' ? 'flex' : 'none';
     if (name === 'map') {
+      flushPendingWrongClear();
       stopDailyTick();
       stopConfetti();
       closeHintMenu();
       renderMap();
     }
+    updatePlatformNavigation();
+  }
+
+  function handleGameBack() {
+    if (currentPuzzle && currentPuzzle.isWager && !puzzleSolved) {
+      var now = Date.now();
+      if (now - wagerExitArmed > 3000) {
+        wagerExitArmed = now;
+        haptic('medium');
+        playSfx('playError');
+        showToast('Нажмите ещё раз, чтобы сдаться (ставка сгорит)', 2800);
+        return;
+      }
+    }
+    flushPendingWrongClear();
+    saveDraftNow();
+    showScreen('map');
   }
 
   function openCampaignLevel(lvl) {
@@ -1080,6 +1349,10 @@
   }
 
   function startPuzzle(puzzle) {
+    if (pendingWrongClear) {
+      if (pendingWrongClear.timer) clearTimeout(pendingWrongClear.timer);
+      pendingWrongClear = null;
+    }
     currentPuzzle = puzzle;
     puzzleSolved = false;
     usedHint = false;
@@ -1395,6 +1668,7 @@
 
   function handleCellClick(r, c) {
     if (!currentPuzzle || puzzleSolved) return;
+    flushPendingWrongClear();
     closeHintMenu();
     skippedLockedQueue = [];
     var matching = findWordsAtCell(r, c);
@@ -1419,6 +1693,7 @@
 
   function stepClue(delta) {
     if (!currentPuzzle) return;
+    flushPendingWrongClear();
     closeHintMenu();
     skippedLockedQueue = [];
     var n = currentPuzzle.words.length;
@@ -1508,6 +1783,7 @@
 
   function inputLetter(rawCh) {
     if (!currentPuzzle || puzzleSolved) return;
+    flushPendingWrongClear();
     var ch = Dict.normalizeWord(rawCh);
     if (!ch) return;
 
@@ -1542,15 +1818,34 @@
     var lockRes = syncLockedWords(true, true);
     scheduleDraftSave();
 
-    if (checkBoardCompletion(true)) return;
+    if (checkBoardCompletion(false)) return;
     if (lockRes.completedWords > 0) {
       playSfx('playWordLock');
     }
+
+    // Check active word: if completely filled and wrong -> clear 1 wrong letter OR entire unlocked word
+    var curWord = currentPuzzle.words[activeWordIdx];
+    if (curWord && !isWordLocked(curWord) && isWordCompletelyFilled(curWord)) {
+      if (handleWrongCompletedWord(curWord)) return;
+    }
+
+    // If active word became locked and another crossing word on the board is completely filled & wrong, handle it cleanly
+    if (curWord && isWordLocked(curWord)) {
+      for (var wi = 0; wi < currentPuzzle.words.length; wi++) {
+        var other = currentPuzzle.words[wi];
+        if (!isWordLocked(other) && isWordCompletelyFilled(other)) {
+          activeWordIdx = wi;
+          if (handleWrongCompletedWord(other)) return;
+        }
+      }
+    }
+
     advanceCursorAfterInput();
   }
 
   function handleBackspace() {
     if (!currentPuzzle || puzzleSolved) return;
+    flushPendingWrongClear();
     skippedLockedQueue = [];
     var r = activeCell[0];
     var c = activeCell[1];
@@ -1623,6 +1918,7 @@
     puzzleSolved = true;
     stopDailyTick();
     closeHintMenu();
+    updatePlatformNavigation();
     haptic('ok');
 
     var isSpecial = !!(currentPuzzle.isThematic || currentPuzzle.isWager || currentPuzzle.isDaily);
@@ -1715,7 +2011,6 @@
         '<button type="button" id="btn-win-map" class="btn-secondary">К карте уровней</button>' +
       '</div>';
 
-    // Let the final word wave flash briefly before presenting the Win modal + confetti
     setTimeout(function () {
       openModal('modal-win');
       launchConfetti(isSpecial);
@@ -1804,6 +2099,7 @@
 
   function applyHint(type) {
     if (!currentPuzzle || currentPuzzle.isWager || puzzleSolved) return;
+    flushPendingWrongClear();
     var cost = State.ECONOMY.hints[type];
     if (!cost) return;
 
@@ -2014,6 +2310,8 @@
         '<button type="button" class="admin-btn" data-adm="resetDailyPuz">Сброс Кроссворда дня</button>' +
         '<button type="button" class="admin-btn" data-adm="resetAch">Сбросить достижения</button>' +
         '<button type="button" class="admin-btn" data-adm="showOnboard">Показать обучение</button>' +
+        '<button type="button" class="admin-btn" data-adm="testRef">Тест ref-входа (+50)</button>' +
+        '<button type="button" class="admin-btn" data-adm="resetRef">Сброс приглашений</button>' +
         '<button type="button" class="admin-btn full" data-adm="resetShop">Сбросить покупки и ключи</button>' +
         '<button type="button" class="admin-btn full" data-adm="audit">Проверить ' + Dict.TOTAL_LEVELS + ' ур. (повторы/темы/фигуры)</button>' +
         '<button type="button" class="admin-btn full danger" id="btn-adm-fullreset" data-adm="fullReset">Полный сброс прогресса</button>' +
@@ -2102,6 +2400,15 @@
       State.setOnboardingSeen(false);
       closeModal('modal-admin');
       openOnboarding(0);
+    } else if (act === 'testRef') {
+      s.referral.welcomeClaimed = false;
+      s.referral.invitedBy = '';
+      State.save();
+      handleIncomingReferral('ref_999999');
+    } else if (act === 'resetRef') {
+      State.resetReferralForTest();
+      updateInviteButton();
+      showToast('Лимит и статус приглашений сброшены');
     } else if (act === 'resetShop') {
       s.palette = 'graphite';
       s.ownedPalettes = ['graphite', 'paper'];
@@ -2167,6 +2474,7 @@
     $('btn-hint-toggle').innerHTML = Icons.svgIcon('bulb', 19);
     $('btn-clue-prev').innerHTML = Icons.svgIcon('prev', 20);
     $('btn-clue-next').innerHTML = Icons.svgIcon('next', 20);
+    $('invite-title-ico').innerHTML = Icons.svgIcon('users', 18);
     $('settings-title-ico').innerHTML = Icons.svgIcon('settings', 18);
     $('profile-title-ico').innerHTML = Icons.svgIcon('award', 18);
     $('shop-title-ico').innerHTML = Icons.svgIcon('palette', 18);
@@ -2195,7 +2503,6 @@
       openModal('modal-settings');
     };
 
-    // Settings toggles & replay onboarding
     $('settings-body').addEventListener('click', function (e) {
       var tog = e.target.closest('[data-toggle-setting]');
       if (tog) {
@@ -2215,7 +2522,6 @@
       }
     });
 
-    // Onboarding controls & swipe
     var obBody = $('onboarding-body');
     obBody.addEventListener('click', function (e) {
       if (e.target.closest('[data-ob-skip]')) {
@@ -2252,7 +2558,6 @@
       }
     }, { passive: true });
 
-    // Claim achievement reward
     $('profile-body').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-claim-ach]');
       if (!btn) return;
@@ -2279,7 +2584,7 @@
         e.target.id !== 'modal-win' &&
         e.target.id !== 'modal-onboarding'
       ) {
-        e.target.classList.remove('open');
+        closeModal(e.target.id);
         return;
       }
 
@@ -2400,18 +2705,7 @@
     });
 
     $('btn-back').onclick = function () {
-      if (currentPuzzle && currentPuzzle.isWager && !puzzleSolved) {
-        var now = Date.now();
-        if (now - wagerExitArmed > 3000) {
-          wagerExitArmed = now;
-          haptic('medium');
-          playSfx('playError');
-          showToast('Нажмите ещё раз, чтобы сдаться (ставка сгорит)', 2800);
-          return;
-        }
-      }
-      saveDraftNow();
-      showScreen('map');
+      handleGameBack();
     };
 
     $('btn-hint-toggle').onclick = function (e) {
@@ -2435,7 +2729,6 @@
     $('btn-clue-next').onclick = function () { stepClue(1); };
     $('clue-text-wrap').onclick = function () { stepClue(1); };
 
-    // Hidden 5-tap logo admin trigger (ID 1898038424 only)
     $('logo-title').addEventListener('click', function () {
       if (!State.isAdmin()) return;
       logoTapCount++;
@@ -2471,24 +2764,23 @@
     });
   }
 
-  // ==================== TELEGRAM SDK ASYNC INIT ====================
+  // ==================== PLATFORM / TELEGRAM SDK ASYNC INIT ====================
   function initTelegramSDK() {
-    try {
-      var tg = window.Telegram && window.Telegram.WebApp;
-      if (!tg) return;
-      if (typeof tg.ready === 'function') tg.ready();
-      if (typeof tg.expand === 'function') tg.expand();
-      syncTelegramColors();
-      if (typeof tg.onEvent === 'function') {
-        tg.onEvent('viewportChanged', function () {
-          requestAnimationFrame(updateGridSize);
+    if (!Platform) return;
+    Platform.init({
+      onReady: function () {
+        syncPlatformColors();
+        updatePlatformNavigation();
+        handleIncomingReferral();
+        State.mergeWithCloud(function () {
+          applyVisualStyle();
+          renderMap();
         });
+      },
+      onViewport: function () {
+        requestAnimationFrame(updateGridSize);
       }
-      State.mergeWithCloud(function () {
-        applyVisualStyle();
-        renderMap();
-      });
-    } catch (e) {}
+    });
   }
 
   window.CROSSLY.initTelegramSDK = initTelegramSDK;
@@ -2503,8 +2795,10 @@
       bindPhysicalKeyboard();
 
       var streakStatus = State.checkDailyStreakExpiry();
+      handleIncomingReferral();
       renderMap();
       startMainTimer();
+      updatePlatformNavigation();
 
       if (streakStatus === 'shield_used') {
         setTimeout(function () {
@@ -2516,9 +2810,7 @@
         setTimeout(function () { openOnboarding(0); }, 220);
       }
 
-      if (window.Telegram && window.Telegram.WebApp) {
-        initTelegramSDK();
-      }
+      initTelegramSDK();
     } catch (err) {
       var el = $('err-banner');
       var txt = $('err-text');

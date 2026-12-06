@@ -11,10 +11,9 @@
   var DAY_MS = 24 * 60 * 60 * 1000;
   var EXPIRE_MS = 48 * 60 * 60 * 1000;
 
-  // Укажите ссылку на ваш Telegram Mini App (например: 'https://t.me/your_bot/app'),
-  // чтобы она автоматически прикреплялась при отправке результата друзьям.
   var CONFIG = {
-    shareUrl: ''
+    botUrl: 'https://t.me/mini_crossword_play_bot',
+    shareUrl: 'https://t.me/mini_crossword_play_bot'
   };
 
   var ECONOMY = {
@@ -27,6 +26,10 @@
     dailyPuzzleCleanBonus: 10,
     wagerMaxPerDay: 6,
     wagerCooldownMs: 2 * 60 * 60 * 1000,
+    inviteReward: 50,
+    inviteWelcomeBonus: 50,
+    inviteMaxRewards: 5,
+    inviteCooldownMs: 24 * 60 * 60 * 1000,
     wagerTiers: [
       { id: 'w6', size: 6, label: '6×6', desc: 'Средняя сетка', stake: 25, prize: 50 },
       { id: 'w7', size: 7, label: '7×7', desc: 'Плотная сетка', stake: 40, prize: 80 },
@@ -107,9 +110,13 @@
     return parts[2] + '.' + parts[1] + '.' + parts[0];
   }
 
+  function getPlatform() {
+    return window.CROSSLY.Platform || null;
+  }
+
   function defaultState() {
     return {
-      v: 3,
+      v: 4,
       coins: ECONOMY.startCoins,
       completed: [],
       cleanLevels: [],
@@ -152,7 +159,13 @@
         sound: true,
         haptic: true
       },
-      onboardingSeen: false
+      onboardingSeen: false,
+      referral: {
+        invitedBy: '',
+        welcomeClaimed: false,
+        invitesSent: 0,
+        lastInviteTs: 0
+      }
     };
   }
 
@@ -200,15 +213,16 @@
     var rawDP = raw.dailyPuzzle && typeof raw.dailyPuzzle === 'object' ? raw.dailyPuzzle : {};
     var rawWager = raw.wager && typeof raw.wager === 'object' ? raw.wager : {};
     var rawSet = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+    var rawRef = raw.referral && typeof raw.referral === 'object' ? raw.referral : {};
     var compList = uniqSortedNums(raw.completed || raw.completedLevels);
 
     var dpHistory = uniqStrings(rawDP.history, []);
     if (dpHistory.length > 60) dpHistory = dpHistory.slice(dpHistory.length - 60);
 
     var s = {
-      v: 3,
+      v: 4,
       coins: typeof raw.coins === 'number' && isFinite(raw.coins) && raw.coins >= 0 ? Math.floor(raw.coins) : def.coins,
-      completed: uniqSortedNums(raw.completed || raw.completedLevels),
+      completed: compList,
       cleanLevels: uniqSortedNums(raw.cleanLevels),
       unlockedStages: uniqSortedNums((raw.unlockedStages || []).concat([1])),
       dailyDay: Math.max(0, Math.min(6, nonNegInt(raw.dailyDay, 0))),
@@ -249,7 +263,13 @@
         sound: rawSet.sound !== false,
         haptic: rawSet.haptic !== false
       },
-      onboardingSeen: typeof raw.onboardingSeen === 'boolean' ? raw.onboardingSeen : (compList.length > 0)
+      onboardingSeen: typeof raw.onboardingSeen === 'boolean' ? raw.onboardingSeen : (compList.length > 0),
+      referral: {
+        invitedBy: typeof rawRef.invitedBy === 'string' ? rawRef.invitedBy : '',
+        welcomeClaimed: !!rawRef.welcomeClaimed,
+        invitesSent: Math.min(ECONOMY.inviteMaxRewards, nonNegInt(rawRef.invitesSent, 0)),
+        lastInviteTs: nonNegInt(rawRef.lastInviteTs, 0)
+      }
     };
 
     if (s.ownedPalettes.indexOf(s.palette) === -1) s.palette = 'graphite';
@@ -284,24 +304,10 @@
     } catch (e) {}
   }
 
-  function getTG() {
-    return (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
-  }
-
-  function canUseCloud() {
-    try {
-      var tg = getTG();
-      return !!(tg && tg.CloudStorage && typeof tg.isVersionAtLeast === 'function' && tg.isVersionAtLeast('6.9'));
-    } catch (e) {
-      return false;
-    }
-  }
-
   function saveCloud() {
-    if (!canUseCloud()) return;
-    try {
-      getTG().CloudStorage.setItem(STORAGE_KEY, JSON.stringify(data), function () {});
-    } catch (e) {}
+    var pf = getPlatform();
+    if (!pf || !pf.canUseCloud()) return;
+    pf.cloudSet(STORAGE_KEY, JSON.stringify(data));
   }
 
   function save() {
@@ -310,66 +316,65 @@
   }
 
   function mergeWithCloud(onMerged) {
-    if (!canUseCloud()) return;
-    var finished = false;
-    var timer = setTimeout(function () { finished = true; }, 1000);
-    try {
-      getTG().CloudStorage.getItem(STORAGE_KEY, function (err, val) {
-        if (finished) return;
-        clearTimeout(timer);
-        finished = true;
-        if (err || !val) return;
-        try {
-          var remote = sanitizeState(JSON.parse(val));
-          var merged = sanitizeState(data);
-          merged.completed = uniqSortedNums(merged.completed.concat(remote.completed));
-          merged.cleanLevels = uniqSortedNums(merged.cleanLevels.concat(remote.cleanLevels));
-          merged.unlockedStages = uniqSortedNums(merged.unlockedStages.concat(remote.unlockedStages));
-          merged.ownedPalettes = uniqStrings(merged.ownedPalettes, remote.ownedPalettes);
-          merged.ownedTiles = uniqStrings(merged.ownedTiles, remote.ownedTiles);
-          merged.ownedFonts = uniqStrings(merged.ownedFonts, remote.ownedFonts);
-          merged.claimedAchievements = uniqStrings(merged.claimedAchievements, remote.claimedAchievements);
-          if (remote.onboardingSeen) merged.onboardingSeen = true;
+    var pf = getPlatform();
+    if (!pf || !pf.canUseCloud()) return;
+    pf.cloudGet(STORAGE_KEY, function (err, val) {
+      if (err || !val) return;
+      try {
+        var remote = sanitizeState(JSON.parse(val));
+        var merged = sanitizeState(data);
+        merged.completed = uniqSortedNums(merged.completed.concat(remote.completed));
+        merged.cleanLevels = uniqSortedNums(merged.cleanLevels.concat(remote.cleanLevels));
+        merged.unlockedStages = uniqSortedNums(merged.unlockedStages.concat(remote.unlockedStages));
+        merged.ownedPalettes = uniqStrings(merged.ownedPalettes, remote.ownedPalettes);
+        merged.ownedTiles = uniqStrings(merged.ownedTiles, remote.ownedTiles);
+        merged.ownedFonts = uniqStrings(merged.ownedFonts, remote.ownedFonts);
+        merged.claimedAchievements = uniqStrings(merged.claimedAchievements, remote.claimedAchievements);
+        if (remote.onboardingSeen) merged.onboardingSeen = true;
 
-          merged.stats.wordsSolved = Math.max(merged.stats.wordsSolved, remote.stats.wordsSolved);
-          merged.stats.bestCleanStreak = Math.max(merged.stats.bestCleanStreak, remote.stats.bestCleanStreak);
-          merged.stats.wagersPlayed = Math.max(merged.stats.wagersPlayed, remote.stats.wagersPlayed);
-          merged.stats.wagersWon = Math.max(merged.stats.wagersWon, remote.stats.wagersWon);
-          merged.stats.dailySolved = Math.max(merged.stats.dailySolved, remote.stats.dailySolved);
-          merged.stats.bestDailyStreak = Math.max(merged.stats.bestDailyStreak, remote.stats.bestDailyStreak);
-          merged.dailyPuzzle.history = uniqStrings(merged.dailyPuzzle.history, remote.dailyPuzzle.history);
-          if (remote.dailyPuzzle.lastDate > merged.dailyPuzzle.lastDate) {
-            merged.dailyPuzzle.lastDate = remote.dailyPuzzle.lastDate;
-            merged.dailyPuzzle.lastTimeSec = remote.dailyPuzzle.lastTimeSec;
-            merged.dailyPuzzle.lastClean = remote.dailyPuzzle.lastClean;
-            merged.stats.dailyStreak = Math.max(merged.stats.dailyStreak, remote.stats.dailyStreak);
-          }
+        merged.referral.welcomeClaimed = merged.referral.welcomeClaimed || remote.referral.welcomeClaimed;
+        if (!merged.referral.invitedBy && remote.referral.invitedBy) {
+          merged.referral.invitedBy = remote.referral.invitedBy;
+        }
+        merged.referral.invitesSent = Math.max(merged.referral.invitesSent, remote.referral.invitesSent);
+        merged.referral.lastInviteTs = Math.max(merged.referral.lastInviteTs, remote.referral.lastInviteTs);
 
-          if (remote.wager.lastStartTs > merged.wager.lastStartTs) {
-            merged.wager = remote.wager;
-          }
+        merged.stats.wordsSolved = Math.max(merged.stats.wordsSolved, remote.stats.wordsSolved);
+        merged.stats.bestCleanStreak = Math.max(merged.stats.bestCleanStreak, remote.stats.bestCleanStreak);
+        merged.stats.wagersPlayed = Math.max(merged.stats.wagersPlayed, remote.stats.wagersPlayed);
+        merged.stats.wagersWon = Math.max(merged.stats.wagersWon, remote.stats.wagersWon);
+        merged.stats.dailySolved = Math.max(merged.stats.dailySolved, remote.stats.dailySolved);
+        merged.stats.bestDailyStreak = Math.max(merged.stats.bestDailyStreak, remote.stats.bestDailyStreak);
+        merged.dailyPuzzle.history = uniqStrings(merged.dailyPuzzle.history, remote.dailyPuzzle.history);
+        if (remote.dailyPuzzle.lastDate > merged.dailyPuzzle.lastDate) {
+          merged.dailyPuzzle.lastDate = remote.dailyPuzzle.lastDate;
+          merged.dailyPuzzle.lastTimeSec = remote.dailyPuzzle.lastTimeSec;
+          merged.dailyPuzzle.lastClean = remote.dailyPuzzle.lastClean;
+          merged.stats.dailyStreak = Math.max(merged.stats.dailyStreak, remote.stats.dailyStreak);
+        }
 
-          if (remote.completed.length > data.completed.length) {
-            merged.coins = Math.max(merged.coins, remote.coins);
-            merged.dailyDay = remote.dailyDay;
-            merged.weekNum = Math.max(merged.weekNum, remote.weekNum);
-            merged.lastDailyTs = Math.max(merged.lastDailyTs, remote.lastDailyTs);
-            merged.shields = Math.max(merged.shields, remote.shields);
-          }
-          data = merged;
-          saveLocal();
-          if (typeof onMerged === 'function') onMerged();
-        } catch (e2) {}
-      });
-    } catch (e) {
-      clearTimeout(timer);
-    }
+        if (remote.wager.lastStartTs > merged.wager.lastStartTs) {
+          merged.wager = remote.wager;
+        }
+
+        if (remote.completed.length > data.completed.length) {
+          merged.coins = Math.max(merged.coins, remote.coins);
+          merged.dailyDay = remote.dailyDay;
+          merged.weekNum = Math.max(merged.weekNum, remote.weekNum);
+          merged.lastDailyTs = Math.max(merged.lastDailyTs, remote.lastDailyTs);
+          merged.shields = Math.max(merged.shields, remote.shields);
+        }
+        data = merged;
+        saveLocal();
+        if (typeof onMerged === 'function') onMerged();
+      } catch (e2) {}
+    });
   }
 
   function isAdmin() {
     try {
-      var tg = getTG();
-      var uid = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? Number(tg.initDataUnsafe.user.id) : 0;
+      var pf = getPlatform();
+      var uid = pf ? pf.getUser().id : 0;
       return ADMIN_IDS.indexOf(uid) !== -1;
     } catch (e) {
       return false;
@@ -490,6 +495,75 @@
       cleanCoins: cleanCoins,
       totalEarned: totalEarned
     };
+  }
+
+  // ==================== REFERRAL / INVITE FRIENDS ====================
+  function processStartParam(param) {
+    var raw = String(param || '').trim();
+    if (!raw || raw.indexOf('ref_') !== 0) return { granted: false };
+    var refId = raw.slice(4).trim();
+    if (!refId) return { granted: false };
+    if (data.referral.welcomeClaimed) return { granted: false, reason: 'already' };
+
+    var pf = getPlatform();
+    var myId = pf ? String(pf.getUser().id || '') : '';
+    if (myId && myId !== '0' && refId === myId) {
+      return { granted: false, reason: 'self' };
+    }
+
+    data.referral.invitedBy = refId;
+    data.referral.welcomeClaimed = true;
+    data.coins += ECONOMY.inviteWelcomeBonus;
+    save();
+    return { granted: true, bonus: ECONOMY.inviteWelcomeBonus, refId: refId };
+  }
+
+  function getInviteStatus() {
+    var now = Date.now();
+    var sent = data.referral.invitesSent || 0;
+    var max = ECONOMY.inviteMaxRewards;
+    var left = Math.max(0, max - sent);
+    var cooldownMs = data.referral.lastInviteTs > 0
+      ? Math.max(0, (data.referral.lastInviteTs + ECONOMY.inviteCooldownMs) - now)
+      : 0;
+    var canClaimBonus = left > 0 && cooldownMs === 0;
+    return {
+      sent: sent,
+      max: max,
+      left: left,
+      canClaimBonus: canClaimBonus,
+      cooldownMs: cooldownMs,
+      reward: ECONOMY.inviteReward,
+      welcomeBonus: ECONOMY.inviteWelcomeBonus,
+      invitedBy: data.referral.invitedBy || ''
+    };
+  }
+
+  function claimInviteSendBonus() {
+    var st = getInviteStatus();
+    if (!st.canClaimBonus) {
+      return { rewarded: false, reason: st.left <= 0 ? 'max' : 'cooldown', cooldownMs: st.cooldownMs };
+    }
+    data.referral.invitesSent = Math.min(ECONOMY.inviteMaxRewards, (data.referral.invitesSent || 0) + 1);
+    data.referral.lastInviteTs = Date.now();
+    data.coins += ECONOMY.inviteReward;
+    save();
+    return {
+      rewarded: true,
+      bonus: ECONOMY.inviteReward,
+      sent: data.referral.invitesSent,
+      max: ECONOMY.inviteMaxRewards
+    };
+  }
+
+  function resetReferralForTest() {
+    data.referral = {
+      invitedBy: '',
+      welcomeClaimed: false,
+      invitesSent: 0,
+      lastInviteTs: 0
+    };
+    save();
   }
 
   // ==================== DAILY PUZZLE (SHARED BY DATE) ====================
@@ -805,6 +879,10 @@
     getNextPlayableLevel: getNextPlayableLevel,
     recordWordsSolved: recordWordsSolved,
     recordLevelWin: recordLevelWin,
+    processStartParam: processStartParam,
+    getInviteStatus: getInviteStatus,
+    claimInviteSendBonus: claimInviteSendBonus,
+    resetReferralForTest: resetReferralForTest,
     getLocalDateKey: getLocalDateKey,
     formatDateRu: formatDateRu,
     formatDateDot: formatDateDot,
