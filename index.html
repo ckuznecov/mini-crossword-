@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>CROSSLY — Мини-кроссворды</title>
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=2">
   <script>
     (function () {
       function showErr(msg) {
@@ -56,6 +56,10 @@
             </svg>
             <span id="map-coin-val">30</span>
           </div>
+          <button id="btn-open-profile" type="button" class="icon-btn" aria-label="Статистика и достижения">
+            <span id="profile-ico"></span>
+            <span id="profile-dot" class="notify-dot"></span>
+          </button>
           <button id="btn-open-shop" type="button" class="icon-btn accent-ico" aria-label="Магазин стиля"></button>
         </div>
       </div>
@@ -68,10 +72,13 @@
       <!-- 7-Day Daily Gift + Streak Shield -->
       <section id="daily-card" class="daily-card"></section>
 
+      <!-- Shared Daily Crossword (7x7 by date) -->
+      <section id="daily-puzzle-card" class="daily-puzzle-card"></section>
+
       <!-- Main Continue CTA -->
       <button id="btn-continue" type="button" class="btn-cta"></button>
 
-      <!-- Wager Mode CTA -->
+      <!-- Wager Mode CTA (6/day, 2h cooldown) -->
       <button id="btn-wager" type="button" class="btn-wager"></button>
 
       <!-- 6 Collapsible Stages -->
@@ -114,6 +121,17 @@
       <div id="keyboard" class="kb-grid"></div>
     </div>
   </section>
+
+  <!-- MODAL: PROFILE (STATS & ACHIEVEMENTS) -->
+  <div id="modal-profile" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title"><span id="profile-title-ico"></span> Профиль и достижения</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-profile" aria-label="Закрыть"></button>
+      </div>
+      <div id="profile-body" class="modal-body"></div>
+    </div>
+  </div>
 
   <!-- MODAL: STYLE SHOP (3 TABS) -->
   <div id="modal-shop" class="modal-backdrop">
@@ -163,11 +181,12 @@
   <div id="toast"></div>
 
   <!-- Modular CROSSLY scripts (increment ?v= on updates to bust Telegram cache) -->
-  <script src="js/icons.js?v=1"></script>
+  <script src="js/icons.js?v=2"></script>
   <script src="js/dict.js?v=1"></script>
-  <script src="js/generator.js?v=1"></script>
-  <script src="js/state.js?v=1"></script>
-  <script src="js/app.js?v=1"></script>
+  <script src="js/generator.js?v=2"></script>
+  <script src="js/state.js?v=2"></script>
+  <script src="js/achievements.js?v=2"></script>
+  <script src="js/app.js?v=2"></script>
 
   <!-- Async Telegram Mini App SDK at the very end so blocked telegram.org never freezes iOS -->
   <script src="https://telegram.org/js/telegram-web-app.js" async onload="window.CROSSLY && window.CROSSLY.initTelegramSDK && window.CROSSLY.initTelegramSDK()"></script>
