@@ -1819,3 +1819,212 @@ button {
   align-items: center;
   gap: 4px;
 }
+
+
+/* ==================== V3: TACTILITY, AUDIO SETTINGS, WAVE, CONFETTI & ONBOARDING ==================== */
+.header-actions {
+  gap: 6px;
+}
+.coin-pill {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13.5px;
+}
+.icon-btn {
+  width: 34px;
+  height: 34px;
+}
+
+/* Sequential Word-Lock Wave (transform-only: zero cell jumping) */
+.cell-word-wave {
+  animation: wordWave 0.46s cubic-bezier(0.22, 1, 0.36, 1) var(--wave-delay, 0ms) both;
+  will-change: transform;
+}
+@keyframes wordWave {
+  0%   { transform: translateY(0) scale(1); }
+  40%  { transform: translateY(-4px) scale(1.08); box-shadow: 0 4px 12px rgba(62, 168, 111, 0.35); }
+  75%  { transform: translateY(1px) scale(0.98); }
+  100% { transform: translateY(0) scale(1); box-shadow: none; }
+}
+
+/* Confetti Overlay Canvas */
+#confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 860;
+  display: none;
+}
+
+/* Settings Modal */
+.settings-row {
+  padding: 12px;
+  border-radius: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.settings-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.settings-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.settings-title {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.settings-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.switch-btn {
+  width: 48px;
+  height: 28px;
+  border-radius: 99px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  position: relative;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.switch-btn::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+}
+.switch-btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.switch-btn.on::after {
+  transform: translateX(20px);
+  background: var(--accent-text);
+}
+.settings-footer {
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--muted);
+  padding-top: 2px;
+}
+
+/* Onboarding Modal (3 Quick Cards) */
+.onboard-card {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.onboard-visual {
+  height: 116px;
+  border-radius: 14px;
+  background: linear-gradient(155deg, var(--accent-soft), var(--bg) 75%);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.ob-demo-tiles {
+  display: flex;
+  gap: 6px;
+}
+.ob-tile {
+  width: 42px;
+  height: 42px;
+  border-radius: 9px;
+  background: var(--cell-locked-bg);
+  border: 1.5px solid var(--cell-locked-border);
+  color: var(--cell-locked-text);
+  font-size: 20px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: wordWave 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--ob-d, 0ms) both;
+}
+.ob-demo-badges {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ob-badge-box {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--accent-border);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.ob-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.ob-desc {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.45;
+  min-height: 58px;
+}
+.ob-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.ob-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--border);
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+.ob-dot.active {
+  width: 22px;
+  background: var(--accent);
+}
+.ob-actions {
+  display: flex;
+  gap: 8px;
+}
+.ob-actions .btn-secondary {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 0 16px;
+}
+.ob-actions .btn-cta {
+  flex: 1;
+  height: 44px;
+  font-size: 14.5px;
+}

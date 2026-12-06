@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>CROSSLY — Мини-кроссворды</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
   <script>
     (function () {
       function showErr(msg) {
@@ -61,6 +61,7 @@
             <span id="profile-dot" class="notify-dot"></span>
           </button>
           <button id="btn-open-shop" type="button" class="icon-btn accent-ico" aria-label="Магазин стиля"></button>
+          <button id="btn-open-settings" type="button" class="icon-btn" aria-label="Настройки"></button>
         </div>
       </div>
       <div class="progress-track">
@@ -122,6 +123,24 @@
     </div>
   </section>
 
+  <!-- MODAL: SETTINGS (SOUND, HAPTIC, REPLAY ONBOARDING) -->
+  <div id="modal-settings" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title"><span id="settings-title-ico"></span> Настройки</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-settings" aria-label="Закрыть"></button>
+      </div>
+      <div id="settings-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: ONBOARDING (3 QUICK CARDS) -->
+  <div id="modal-onboarding" class="modal-backdrop">
+    <div class="modal-card">
+      <div id="onboarding-body" class="modal-body"></div>
+    </div>
+  </div>
+
   <!-- MODAL: PROFILE (STATS & ACHIEVEMENTS) -->
   <div id="modal-profile" class="modal-backdrop">
     <div class="modal-card">
@@ -178,15 +197,17 @@
     </div>
   </div>
 
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
   <div id="toast"></div>
 
   <!-- Modular CROSSLY scripts (increment ?v= on updates to bust Telegram cache) -->
-  <script src="js/icons.js?v=2"></script>
+  <script src="js/icons.js?v=3"></script>
   <script src="js/dict.js?v=1"></script>
   <script src="js/generator.js?v=2"></script>
-  <script src="js/state.js?v=2"></script>
+  <script src="js/state.js?v=3"></script>
+  <script src="js/audio.js?v=3"></script>
   <script src="js/achievements.js?v=2"></script>
-  <script src="js/app.js?v=2"></script>
+  <script src="js/app.js?v=3"></script>
 
   <!-- Async Telegram Mini App SDK at the very end so blocked telegram.org never freezes iOS -->
   <script src="https://telegram.org/js/telegram-web-app.js" async onload="window.CROSSLY && window.CROSSLY.initTelegramSDK && window.CROSSLY.initTelegramSDK()"></script>
