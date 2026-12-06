@@ -7,6 +7,7 @@
   var LEGACY_KEY = 'crossly_state';
   var DRAFT_PREFIX = 'crossly_draft_';
   var DAILY_DRAFT_KEY = 'crossly_daily_draft';
+  var ARCHIVE_DRAFT_PREFIX = 'crossly_arch_';
 
   var DAY_MS = 24 * 60 * 60 * 1000;
   var EXPIRE_MS = 48 * 60 * 60 * 1000;
@@ -24,8 +25,20 @@
     maxShields: 2,
     dailyPuzzleReward: 25,
     dailyPuzzleCleanBonus: 10,
+    archiveDays: 21,
+    archiveUnlockCost: 15,
+    archiveReward: 20,
+    archiveCleanBonus: 5,
+    duelWinBonus: 20,
+    duelCreateBonus: 10,
+    duelMaxRewardsPerDay: 3,
+    questChestReward: 35,
+    homeScreenBonus: 25,
+    homeScreenMinLevels: 3,
     wagerMaxPerDay: 6,
     wagerCooldownMs: 2 * 60 * 60 * 1000,
+    wagerMaxLives: 3,
+    cleanMaxErrors: 2,
     inviteReward: 50,
     inviteWelcomeBonus: 50,
     inviteMaxRewards: 5,
@@ -77,6 +90,11 @@
     'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'
   ];
 
+  var MONTHS_SHORT = [
+    'янв', 'фев', 'мар', 'апр', 'мая', 'июн',
+    'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'
+  ];
+
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
 
   function getLocalDateKey(ts) {
@@ -84,10 +102,19 @@
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
   }
 
-  function getYesterdayDateKey() {
+  function getDateKeyOffset(daysBack) {
     var d = new Date();
-    d.setDate(d.getDate() - 1);
+    d.setDate(d.getDate() - (daysBack || 0));
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  function getPastDateKeys(count) {
+    var n = Math.max(1, Math.min(30, count || ECONOMY.archiveDays));
+    var out = [];
+    for (var i = 1; i <= n; i++) {
+      out.push(getDateKeyOffset(i));
+    }
+    return out;
   }
 
   function getMsUntilMidnight() {
@@ -104,19 +131,47 @@
     return day + ' ' + MONTHS_GEN[mIdx];
   }
 
+  function formatDateShort(dateKey) {
+    var parts = String(dateKey || '').split('-');
+    if (parts.length !== 3) return dateKey;
+    var mIdx = Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1));
+    var day = parseInt(parts[2], 10) || 1;
+    return day + ' ' + MONTHS_SHORT[mIdx];
+  }
+
   function formatDateDot(dateKey) {
     var parts = String(dateKey || '').split('-');
     if (parts.length !== 3) return dateKey;
     return parts[2] + '.' + parts[1] + '.' + parts[0];
   }
 
+  function getGoldCellReward(gridSize) {
+    if (gridSize >= 9) return 5;
+    if (gridSize >= 7) return 4;
+    return 3;
+  }
+
   function getPlatform() {
     return window.CROSSLY.Platform || null;
   }
 
+  function defaultDailyQuests(today) {
+    return {
+      date: today || '',
+      words: 0,
+      cleanWordStreak: 0,
+      bestCleanWordStreak: 0,
+      goldCells: 0,
+      cleanLevels: 0,
+      anyWins: 0,
+      specialWins: 0,
+      chestClaimed: false
+    };
+  }
+
   function defaultState() {
     return {
-      v: 4,
+      v: 5,
       coins: ECONOMY.startCoins,
       completed: [],
       cleanLevels: [],
@@ -141,7 +196,8 @@
         wagersWon: 0,
         dailySolved: 0,
         dailyStreak: 0,
-        bestDailyStreak: 0
+        bestDailyStreak: 0,
+        goldCellsFound: 0
       },
       dailyPuzzle: {
         lastDate: '',
@@ -149,10 +205,24 @@
         lastClean: false,
         history: []
       },
+      archiveUnlocked: [],
       wager: {
         date: '',
         usedToday: 0,
         lastStartTs: 0
+      },
+      duel: {
+        date: '',
+        rewardsToday: 0,
+        wins: 0,
+        played: 0,
+        beatenIds: []
+      },
+      dailyQuests: defaultDailyQuests(''),
+      homeScreen: {
+        dismissed: false,
+        added: false,
+        bonusClaimed: false
       },
       claimedAchievements: [],
       settings: {
@@ -212,15 +282,24 @@
     var rawStats = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
     var rawDP = raw.dailyPuzzle && typeof raw.dailyPuzzle === 'object' ? raw.dailyPuzzle : {};
     var rawWager = raw.wager && typeof raw.wager === 'object' ? raw.wager : {};
+    var rawDuel = raw.duel && typeof raw.duel === 'object' ? raw.duel : {};
+    var rawDQ = raw.dailyQuests && typeof raw.dailyQuests === 'object' ? raw.dailyQuests : {};
+    var rawHS = raw.homeScreen && typeof raw.homeScreen === 'object' ? raw.homeScreen : {};
     var rawSet = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
     var rawRef = raw.referral && typeof raw.referral === 'object' ? raw.referral : {};
     var compList = uniqSortedNums(raw.completed || raw.completedLevels);
 
     var dpHistory = uniqStrings(rawDP.history, []);
-    if (dpHistory.length > 60) dpHistory = dpHistory.slice(dpHistory.length - 60);
+    if (dpHistory.length > 45) dpHistory = dpHistory.slice(dpHistory.length - 45);
+
+    var archUnl = uniqStrings(raw.archiveUnlocked, []);
+    if (archUnl.length > 35) archUnl = archUnl.slice(archUnl.length - 35);
+
+    var beatenIds = uniqStrings(rawDuel.beatenIds, []);
+    if (beatenIds.length > 25) beatenIds = beatenIds.slice(beatenIds.length - 25);
 
     var s = {
-      v: 4,
+      v: 5,
       coins: typeof raw.coins === 'number' && isFinite(raw.coins) && raw.coins >= 0 ? Math.floor(raw.coins) : def.coins,
       completed: compList,
       cleanLevels: uniqSortedNums(raw.cleanLevels),
@@ -245,7 +324,8 @@
         wagersWon: nonNegInt(rawStats.wagersWon, 0),
         dailySolved: nonNegInt(rawStats.dailySolved, dpHistory.length),
         dailyStreak: nonNegInt(rawStats.dailyStreak, 0),
-        bestDailyStreak: nonNegInt(rawStats.bestDailyStreak, 0)
+        bestDailyStreak: nonNegInt(rawStats.bestDailyStreak, 0),
+        goldCellsFound: nonNegInt(rawStats.goldCellsFound, 0)
       },
       dailyPuzzle: {
         lastDate: typeof rawDP.lastDate === 'string' ? rawDP.lastDate : '',
@@ -253,10 +333,34 @@
         lastClean: !!rawDP.lastClean,
         history: dpHistory
       },
+      archiveUnlocked: archUnl,
       wager: {
         date: typeof rawWager.date === 'string' ? rawWager.date : '',
         usedToday: Math.min(ECONOMY.wagerMaxPerDay, nonNegInt(rawWager.usedToday, 0)),
         lastStartTs: nonNegInt(rawWager.lastStartTs, 0)
+      },
+      duel: {
+        date: typeof rawDuel.date === 'string' ? rawDuel.date : '',
+        rewardsToday: Math.min(ECONOMY.duelMaxRewardsPerDay, nonNegInt(rawDuel.rewardsToday, 0)),
+        wins: nonNegInt(rawDuel.wins, 0),
+        played: nonNegInt(rawDuel.played, 0),
+        beatenIds: beatenIds
+      },
+      dailyQuests: {
+        date: typeof rawDQ.date === 'string' ? rawDQ.date : '',
+        words: nonNegInt(rawDQ.words, 0),
+        cleanWordStreak: nonNegInt(rawDQ.cleanWordStreak, 0),
+        bestCleanWordStreak: nonNegInt(rawDQ.bestCleanWordStreak, 0),
+        goldCells: nonNegInt(rawDQ.goldCells, 0),
+        cleanLevels: nonNegInt(rawDQ.cleanLevels, 0),
+        anyWins: nonNegInt(rawDQ.anyWins, 0),
+        specialWins: nonNegInt(rawDQ.specialWins, 0),
+        chestClaimed: !!rawDQ.chestClaimed
+      },
+      homeScreen: {
+        dismissed: !!rawHS.dismissed,
+        added: !!rawHS.added,
+        bonusClaimed: !!rawHS.bonusClaimed
       },
       claimedAchievements: uniqStrings(raw.claimedAchievements, []),
       settings: {
@@ -307,7 +411,10 @@
   function saveCloud() {
     var pf = getPlatform();
     if (!pf || !pf.canUseCloud()) return;
-    pf.cloudSet(STORAGE_KEY, JSON.stringify(data));
+    var serialized = JSON.stringify(data);
+    if (serialized.length < 4000) {
+      pf.cloudSet(STORAGE_KEY, serialized);
+    }
   }
 
   function save() {
@@ -330,7 +437,16 @@
         merged.ownedTiles = uniqStrings(merged.ownedTiles, remote.ownedTiles);
         merged.ownedFonts = uniqStrings(merged.ownedFonts, remote.ownedFonts);
         merged.claimedAchievements = uniqStrings(merged.claimedAchievements, remote.claimedAchievements);
+        merged.archiveUnlocked = uniqStrings(merged.archiveUnlocked, remote.archiveUnlocked).slice(-35);
+        merged.duel.beatenIds = uniqStrings(merged.duel.beatenIds, remote.duel.beatenIds).slice(-25);
+        merged.duel.wins = Math.max(merged.duel.wins, remote.duel.wins);
+        merged.duel.played = Math.max(merged.duel.played, remote.duel.played);
+
         if (remote.onboardingSeen) merged.onboardingSeen = true;
+        if (remote.homeScreen.bonusClaimed) {
+          merged.homeScreen.bonusClaimed = true;
+          merged.homeScreen.added = true;
+        }
 
         merged.referral.welcomeClaimed = merged.referral.welcomeClaimed || remote.referral.welcomeClaimed;
         if (!merged.referral.invitedBy && remote.referral.invitedBy) {
@@ -345,7 +461,8 @@
         merged.stats.wagersWon = Math.max(merged.stats.wagersWon, remote.stats.wagersWon);
         merged.stats.dailySolved = Math.max(merged.stats.dailySolved, remote.stats.dailySolved);
         merged.stats.bestDailyStreak = Math.max(merged.stats.bestDailyStreak, remote.stats.bestDailyStreak);
-        merged.dailyPuzzle.history = uniqStrings(merged.dailyPuzzle.history, remote.dailyPuzzle.history);
+        merged.stats.goldCellsFound = Math.max(merged.stats.goldCellsFound, remote.stats.goldCellsFound);
+        merged.dailyPuzzle.history = uniqStrings(merged.dailyPuzzle.history, remote.dailyPuzzle.history).slice(-45);
         if (remote.dailyPuzzle.lastDate > merged.dailyPuzzle.lastDate) {
           merged.dailyPuzzle.lastDate = remote.dailyPuzzle.lastDate;
           merged.dailyPuzzle.lastTimeSec = remote.dailyPuzzle.lastTimeSec;
@@ -444,19 +561,73 @@
     return total;
   }
 
-  function recordWordsSolved(count) {
+  // ==================== DAILY QUEST PROGRESS HOOKS ====================
+  function ensureTodayQuests() {
+    var today = getLocalDateKey();
+    if (!data.dailyQuests || data.dailyQuests.date !== today) {
+      data.dailyQuests = defaultDailyQuests(today);
+    }
+    return data.dailyQuests;
+  }
+
+  function recordWordsSolved(count, wordHadError) {
     var c = Math.max(0, Math.floor(Number(count) || 0));
     if (c <= 0) return;
     data.stats.wordsSolved += c;
+    var dq = ensureTodayQuests();
+    dq.words += c;
+    if (wordHadError) {
+      dq.cleanWordStreak = 0;
+    } else {
+      dq.cleanWordStreak += c;
+      if (dq.cleanWordStreak > dq.bestCleanWordStreak) {
+        dq.bestCleanWordStreak = dq.cleanWordStreak;
+      }
+    }
     save();
   }
 
-  function recordLevelWin(lvl, usedHint) {
+  function breakCleanWordStreak() {
+    var dq = ensureTodayQuests();
+    if (dq.cleanWordStreak > 0) {
+      dq.cleanWordStreak = 0;
+      save();
+    }
+  }
+
+  function recordGoldCellCollected(amount) {
+    var add = Math.max(1, Math.floor(Number(amount) || 3));
+    data.coins += add;
+    data.stats.goldCellsFound += 1;
+    var dq = ensureTodayQuests();
+    dq.goldCells += 1;
+    save();
+    return add;
+  }
+
+  function recordQuestWin(isCleanWin, isSpecialMode) {
+    var dq = ensureTodayQuests();
+    dq.anyWins += 1;
+    if (isCleanWin) dq.cleanLevels += 1;
+    if (isSpecialMode) dq.specialWins += 1;
+    save();
+  }
+
+  function resetDailyQuestsForTest() {
+    data.dailyQuests = defaultDailyQuests(getLocalDateKey());
+    save();
+  }
+
+  // ==================== CAMPAIGN WIN (WITH <=2 ERROR THRESHOLD FOR STAR) ====================
+  function recordLevelWin(lvl, usedHint, errorCount) {
     var Dict = window.CROSSLY.Dict;
     var stage = Dict.getStageForLevel(lvl);
     var isThematic = !!Dict.getThemeForLevel(lvl);
+    var errs = Math.max(0, Math.floor(Number(errorCount) || 0));
+    var qualifiedClean = !usedHint && errs <= ECONOMY.cleanMaxErrors;
+
     var firstClear = !isCompleted(lvl);
-    var firstClean = !usedHint && !isClean(lvl);
+    var firstClean = qualifiedClean && !isClean(lvl);
 
     var baseCoins = 0;
     var themeBonus = 0;
@@ -469,7 +640,7 @@
       if (lvl === stage.end && stage.id < Dict.STAGES.length) {
         data.unlockedStages = uniqSortedNums(data.unlockedStages.concat([stage.id + 1]));
       }
-      if (usedHint) {
+      if (!qualifiedClean) {
         data.stats.cleanStreak = 0;
       } else {
         data.stats.cleanStreak += 1;
@@ -485,16 +656,200 @@
 
     var totalEarned = baseCoins + themeBonus + cleanCoins;
     if (totalEarned > 0) data.coins += totalEarned;
-    save();
+    recordQuestWin(qualifiedClean, false);
 
     return {
       firstClear: firstClear,
       firstClean: firstClean,
+      qualifiedClean: qualifiedClean,
       baseCoins: baseCoins,
       themeBonus: themeBonus,
       cleanCoins: cleanCoins,
       totalEarned: totalEarned
     };
+  }
+
+  // ==================== DAILY PUZZLE & ARCHIVE (21 DAYS) ====================
+  function isDailyPuzzleDone(dateKey) {
+    var key = dateKey || getLocalDateKey();
+    return data.dailyPuzzle.lastDate === key || data.dailyPuzzle.history.indexOf(key) !== -1;
+  }
+
+  function getDailyPuzzleStatus() {
+    var today = getLocalDateKey();
+    var yesterday = getDateKeyOffset(1);
+    var done = isDailyPuzzleDone(today);
+    var streak = data.stats.dailyStreak;
+    if (!done && data.dailyPuzzle.lastDate && data.dailyPuzzle.lastDate !== yesterday) {
+      streak = 0;
+    }
+    return {
+      dateKey: today,
+      dateRu: formatDateRu(today),
+      dateDot: formatDateDot(today),
+      done: done,
+      timeSec: done ? data.dailyPuzzle.lastTimeSec : 0,
+      clean: done ? !!data.dailyPuzzle.lastClean : false,
+      streak: streak,
+      bestStreak: data.stats.bestDailyStreak,
+      msUntilNext: getMsUntilMidnight()
+    };
+  }
+
+  function recordDailyPuzzleWin(dateKey, timeSec, usedHint, errorCount) {
+    var key = dateKey || getLocalDateKey();
+    var already = isDailyPuzzleDone(key);
+    var sec = Math.max(1, Math.floor(Number(timeSec) || 1));
+    var errs = Math.max(0, Math.floor(Number(errorCount) || 0));
+    var qualifiedClean = !usedHint && errs <= ECONOMY.cleanMaxErrors;
+    var baseCoins = 0;
+    var cleanCoins = 0;
+
+    if (!already) {
+      var yest = getDateKeyOffset(1);
+      if (data.dailyPuzzle.lastDate === yest) {
+        data.stats.dailyStreak += 1;
+      } else {
+        data.stats.dailyStreak = 1;
+      }
+      if (data.stats.dailyStreak > data.stats.bestDailyStreak) {
+        data.stats.bestDailyStreak = data.stats.dailyStreak;
+      }
+      data.stats.dailySolved += 1;
+      data.dailyPuzzle.lastDate = key;
+      data.dailyPuzzle.lastTimeSec = sec;
+      data.dailyPuzzle.lastClean = qualifiedClean;
+      data.dailyPuzzle.history = uniqStrings(data.dailyPuzzle.history.concat([key]), []).slice(-45);
+
+      if (!qualifiedClean) {
+        data.stats.cleanStreak = 0;
+      } else {
+        data.stats.cleanStreak += 1;
+        if (data.stats.cleanStreak > data.stats.bestCleanStreak) {
+          data.stats.bestCleanStreak = data.stats.cleanStreak;
+        }
+      }
+
+      baseCoins = ECONOMY.dailyPuzzleReward;
+      if (qualifiedClean) cleanCoins = ECONOMY.dailyPuzzleCleanBonus;
+      data.coins += baseCoins + cleanCoins;
+      recordQuestWin(qualifiedClean, true);
+    }
+
+    return {
+      already: already,
+      baseCoins: baseCoins,
+      cleanCoins: cleanCoins,
+      totalEarned: baseCoins + cleanCoins,
+      timeSec: sec,
+      clean: qualifiedClean,
+      streak: data.stats.dailyStreak
+    };
+  }
+
+  function isArchiveUnlocked(dateKey) {
+    if (isDailyPuzzleDone(dateKey)) return true;
+    return data.archiveUnlocked.indexOf(dateKey) !== -1;
+  }
+
+  function unlockArchiveDay(dateKey) {
+    if (isArchiveUnlocked(dateKey)) return { ok: true, already: true };
+    if (!spendCoins(ECONOMY.archiveUnlockCost)) return { ok: false, reason: 'coins' };
+    data.archiveUnlocked = uniqStrings(data.archiveUnlocked.concat([dateKey]), []).slice(-35);
+    save();
+    return { ok: true };
+  }
+
+  function recordArchiveWin(dateKey, timeSec, usedHint, errorCount) {
+    var already = isDailyPuzzleDone(dateKey);
+    var sec = Math.max(1, Math.floor(Number(timeSec) || 1));
+    var errs = Math.max(0, Math.floor(Number(errorCount) || 0));
+    var qualifiedClean = !usedHint && errs <= ECONOMY.cleanMaxErrors;
+    var baseCoins = 0;
+    var cleanCoins = 0;
+
+    if (!already) {
+      data.stats.dailySolved += 1;
+      data.dailyPuzzle.history = uniqStrings(data.dailyPuzzle.history.concat([dateKey]), []).slice(-45);
+      baseCoins = ECONOMY.archiveReward;
+      if (qualifiedClean) cleanCoins = ECONOMY.archiveCleanBonus;
+      data.coins += baseCoins + cleanCoins;
+      recordQuestWin(qualifiedClean, true);
+    }
+
+    return {
+      already: already,
+      baseCoins: baseCoins,
+      cleanCoins: cleanCoins,
+      totalEarned: baseCoins + cleanCoins,
+      timeSec: sec,
+      clean: qualifiedClean
+    };
+  }
+
+  // ==================== DUEL MODE (CLIENT-SIDE SEEDED) ====================
+  function recordDuelFinish(duelKey, beatTarget, isIncomingChallenge) {
+    var today = getLocalDateKey();
+    if (data.duel.date !== today) {
+      data.duel.date = today;
+      data.duel.rewardsToday = 0;
+    }
+    data.duel.played += 1;
+
+    var bonus = 0;
+    var alreadyBeaten = duelKey ? (data.duel.beatenIds.indexOf(duelKey) !== -1) : false;
+
+    if (isIncomingChallenge && beatTarget) {
+      data.duel.wins += 1;
+      if (!alreadyBeaten && data.duel.rewardsToday < ECONOMY.duelMaxRewardsPerDay) {
+        bonus = ECONOMY.duelWinBonus;
+        data.duel.rewardsToday += 1;
+        data.coins += bonus;
+        if (duelKey) {
+          data.duel.beatenIds = uniqStrings(data.duel.beatenIds.concat([duelKey]), []).slice(-25);
+        }
+      }
+    } else if (!isIncomingChallenge) {
+      if (data.duel.rewardsToday < ECONOMY.duelMaxRewardsPerDay) {
+        bonus = ECONOMY.duelCreateBonus;
+        data.duel.rewardsToday += 1;
+        data.coins += bonus;
+      }
+    }
+
+    recordQuestWin(true, true);
+    return {
+      bonus: bonus,
+      beatTarget: !!beatTarget,
+      rewardsLeftToday: Math.max(0, ECONOMY.duelMaxRewardsPerDay - data.duel.rewardsToday)
+    };
+  }
+
+  // ==================== HOME SCREEN SHORTCUT ====================
+  function shouldPromptHomeScreen() {
+    var pf = getPlatform();
+    if (!pf || !pf.supportsHomeScreen()) return false;
+    if (data.homeScreen.dismissed || data.homeScreen.added || data.homeScreen.bonusClaimed) return false;
+    return data.completed.length >= ECONOMY.homeScreenMinLevels;
+  }
+
+  function dismissHomeScreenPrompt() {
+    data.homeScreen.dismissed = true;
+    save();
+  }
+
+  function claimHomeScreenBonus() {
+    data.homeScreen.added = true;
+    if (data.homeScreen.bonusClaimed) return { rewarded: false };
+    data.homeScreen.bonusClaimed = true;
+    data.coins += ECONOMY.homeScreenBonus;
+    save();
+    return { rewarded: true, bonus: ECONOMY.homeScreenBonus };
+  }
+
+  function resetHomeScreenForTest() {
+    data.homeScreen = { dismissed: false, added: false, bonusClaimed: false };
+    save();
   }
 
   // ==================== REFERRAL / INVITE FRIENDS ====================
@@ -566,85 +921,6 @@
     save();
   }
 
-  // ==================== DAILY PUZZLE (SHARED BY DATE) ====================
-  function isDailyPuzzleDone(dateKey) {
-    var key = dateKey || getLocalDateKey();
-    return data.dailyPuzzle.lastDate === key || data.dailyPuzzle.history.indexOf(key) !== -1;
-  }
-
-  function getDailyPuzzleStatus() {
-    var today = getLocalDateKey();
-    var yesterday = getYesterdayDateKey();
-    var done = isDailyPuzzleDone(today);
-    var streak = data.stats.dailyStreak;
-    if (!done && data.dailyPuzzle.lastDate && data.dailyPuzzle.lastDate !== yesterday) {
-      streak = 0;
-    }
-    return {
-      dateKey: today,
-      dateRu: formatDateRu(today),
-      dateDot: formatDateDot(today),
-      done: done,
-      timeSec: done ? data.dailyPuzzle.lastTimeSec : 0,
-      clean: done ? !!data.dailyPuzzle.lastClean : false,
-      streak: streak,
-      bestStreak: data.stats.bestDailyStreak,
-      msUntilNext: getMsUntilMidnight()
-    };
-  }
-
-  function recordDailyPuzzleWin(dateKey, timeSec, usedHint) {
-    var key = dateKey || getLocalDateKey();
-    var already = isDailyPuzzleDone(key);
-    var sec = Math.max(1, Math.floor(Number(timeSec) || 1));
-    var baseCoins = 0;
-    var cleanCoins = 0;
-
-    if (!already) {
-      var yest = getYesterdayDateKey();
-      if (data.dailyPuzzle.lastDate === yest) {
-        data.stats.dailyStreak += 1;
-      } else {
-        data.stats.dailyStreak = 1;
-      }
-      if (data.stats.dailyStreak > data.stats.bestDailyStreak) {
-        data.stats.bestDailyStreak = data.stats.dailyStreak;
-      }
-      data.stats.dailySolved += 1;
-      data.dailyPuzzle.lastDate = key;
-      data.dailyPuzzle.lastTimeSec = sec;
-      data.dailyPuzzle.lastClean = !usedHint;
-      data.dailyPuzzle.history = uniqStrings(data.dailyPuzzle.history.concat([key]), []);
-      if (data.dailyPuzzle.history.length > 60) {
-        data.dailyPuzzle.history = data.dailyPuzzle.history.slice(data.dailyPuzzle.history.length - 60);
-      }
-
-      if (usedHint) {
-        data.stats.cleanStreak = 0;
-      } else {
-        data.stats.cleanStreak += 1;
-        if (data.stats.cleanStreak > data.stats.bestCleanStreak) {
-          data.stats.bestCleanStreak = data.stats.cleanStreak;
-        }
-      }
-
-      baseCoins = ECONOMY.dailyPuzzleReward;
-      if (!usedHint) cleanCoins = ECONOMY.dailyPuzzleCleanBonus;
-      data.coins += baseCoins + cleanCoins;
-      save();
-    }
-
-    return {
-      already: already,
-      baseCoins: baseCoins,
-      cleanCoins: cleanCoins,
-      totalEarned: baseCoins + cleanCoins,
-      timeSec: sec,
-      clean: !usedHint,
-      streak: data.stats.dailyStreak
-    };
-  }
-
   // ==================== WAGER LIMIT (6/DAY + 2H COOLDOWN) ====================
   function getWagerStatus() {
     var now = Date.now();
@@ -698,7 +974,7 @@
     if (data.stats.cleanStreak > data.stats.bestCleanStreak) {
       data.stats.bestCleanStreak = data.stats.cleanStreak;
     }
-    save();
+    recordQuestWin(true, false);
   }
 
   function resetWagerLimits() {
@@ -839,12 +1115,38 @@
     } catch (e) {}
   }
 
+  function loadArchiveDraft(dateKey, sig) {
+    try {
+      var raw = localStorage.getItem(ARCHIVE_DRAFT_PREFIX + dateKey);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || parsed.sig !== sig) return null;
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveArchiveDraft(dateKey, payload) {
+    try {
+      localStorage.setItem(ARCHIVE_DRAFT_PREFIX + dateKey, JSON.stringify(payload));
+    } catch (e) {}
+  }
+
+  function clearArchiveDraft(dateKey) {
+    try {
+      localStorage.removeItem(ARCHIVE_DRAFT_PREFIX + dateKey);
+    } catch (e) {}
+  }
+
   function clearAllDrafts() {
     try {
       var toRemove = [DAILY_DRAFT_KEY];
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
-        if (k && k.indexOf(DRAFT_PREFIX) === 0) toRemove.push(k);
+        if (k && (k.indexOf(DRAFT_PREFIX) === 0 || k.indexOf(ARCHIVE_DRAFT_PREFIX) === 0)) {
+          toRemove.push(k);
+        }
       }
       for (var j = 0; j < toRemove.length; j++) {
         localStorage.removeItem(toRemove[j]);
@@ -855,6 +1157,7 @@
   function fullReset() {
     data = defaultState();
     clearAllDrafts();
+    try { localStorage.removeItem('crossly_v1_vocab'); } catch (e) {}
     save();
   }
 
@@ -877,18 +1180,34 @@
     isStageUnlocked: isStageUnlocked,
     isLevelUnlocked: isLevelUnlocked,
     getNextPlayableLevel: getNextPlayableLevel,
+    getGoldCellReward: getGoldCellReward,
+    ensureTodayQuests: ensureTodayQuests,
     recordWordsSolved: recordWordsSolved,
+    breakCleanWordStreak: breakCleanWordStreak,
+    recordGoldCellCollected: recordGoldCellCollected,
+    recordQuestWin: recordQuestWin,
+    resetDailyQuestsForTest: resetDailyQuestsForTest,
     recordLevelWin: recordLevelWin,
     processStartParam: processStartParam,
     getInviteStatus: getInviteStatus,
     claimInviteSendBonus: claimInviteSendBonus,
     resetReferralForTest: resetReferralForTest,
     getLocalDateKey: getLocalDateKey,
+    getPastDateKeys: getPastDateKeys,
     formatDateRu: formatDateRu,
+    formatDateShort: formatDateShort,
     formatDateDot: formatDateDot,
     isDailyPuzzleDone: isDailyPuzzleDone,
     getDailyPuzzleStatus: getDailyPuzzleStatus,
     recordDailyPuzzleWin: recordDailyPuzzleWin,
+    isArchiveUnlocked: isArchiveUnlocked,
+    unlockArchiveDay: unlockArchiveDay,
+    recordArchiveWin: recordArchiveWin,
+    recordDuelFinish: recordDuelFinish,
+    shouldPromptHomeScreen: shouldPromptHomeScreen,
+    dismissHomeScreenPrompt: dismissHomeScreenPrompt,
+    claimHomeScreenBonus: claimHomeScreenBonus,
+    resetHomeScreenForTest: resetHomeScreenForTest,
     getWagerStatus: getWagerStatus,
     consumeWagerAttempt: consumeWagerAttempt,
     recordWagerWin: recordWagerWin,
@@ -904,6 +1223,9 @@
     loadDailyDraft: loadDailyDraft,
     saveDailyDraft: saveDailyDraft,
     clearDailyDraft: clearDailyDraft,
+    loadArchiveDraft: loadArchiveDraft,
+    saveArchiveDraft: saveArchiveDraft,
+    clearArchiveDraft: clearArchiveDraft,
     getSettings: function () { return data.settings; },
     setSetting: function (key, val) {
       if (!data.settings) data.settings = { sound: true, haptic: true };

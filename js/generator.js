@@ -259,6 +259,21 @@
       sigParts.push(words[s].r + ':' + words[s].c + ':' + (words[s].horiz ? 'H' : 'V') + ':' + words[s].word);
     }
 
+    var sigStr = sigParts.join('|');
+    var goldenCell = null;
+    if (!meta.isWager) {
+      var activeCells = [];
+      for (var gr = 0; gr < sz; gr++) {
+        for (var gc = 0; gc < sz; gc++) {
+          if (grid[gr][gc]) activeCells.push([gr, gc]);
+        }
+      }
+      if (activeCells.length > 0) {
+        var gh = hashString32('GOLD_' + sigStr);
+        goldenCell = activeCells[gh % activeCells.length];
+      }
+    }
+
     return {
       level: meta.level || 0,
       size: sz,
@@ -267,11 +282,17 @@
       isWager: !!meta.isWager,
       wagerTier: meta.wagerTier || null,
       isDaily: !!meta.isDaily,
+      isArchive: !!meta.isArchive,
       dailyDate: meta.dailyDate || '',
+      isDuel: !!meta.isDuel,
+      duelSeed: meta.duelSeed || 0,
+      duelTargetSec: meta.duelTargetSec || 0,
+      duelKey: meta.duelKey || '',
+      goldenCell: goldenCell,
       grid: grid,
       words: words,
       cellNums: cellNums,
-      sig: sigParts.join('|')
+      sig: sigStr
     };
   }
 
@@ -567,22 +588,50 @@
 
   var dailyCache = {};
 
-  function buildDailyPuzzle(dateKey) {
+  function buildDailyPuzzle(dateKey, isArchive) {
     var key = String(dateKey || '2026-01-01');
-    if (dailyCache[key]) return dailyCache[key];
+    var cacheKey = key + (isArchive ? '_arch' : '');
+    if (dailyCache[cacheKey]) return dailyCache[cacheKey];
     var Dict = window.CROSSLY.Dict;
     var sz = 7;
     var target = 8;
     var seed = hashString32('CROSSLY_DAILY_V1_' + key) || 987654321;
     var res = runLayoutEngine(sz, target, seed, false, Dict.CATEGORIES, {}, 24);
     var puz = finalizePuzzle(
-      { level: 0, isThematic: false, theme: null, isWager: false, isDaily: true, dailyDate: key },
+      { level: 0, isThematic: false, theme: null, isWager: false, isDaily: !isArchive, isArchive: !!isArchive, dailyDate: key },
       sz,
       res.grid,
       res.placed
     );
-    dailyCache[key] = puz;
+    dailyCache[cacheKey] = puz;
     return puz;
+  }
+
+  function buildDuelPuzzle(size, seedOverride, targetSec, duelKey) {
+    var Dict = window.CROSSLY.Dict;
+    var sz = (size === 6 || size === 7) ? size : 6;
+    var target = TARGET_NORMAL[sz] || 7;
+    var rawSeed = (typeof seedOverride === 'number' && seedOverride > 0)
+      ? (seedOverride >>> 0)
+      : ((((Date.now() & 0xFFFFFF) ^ (Math.floor(Math.random() * 900000) + 100000)) >>> 0) % 899999 + 100000);
+    var seed = (rawSeed >>> 0) || 135791;
+    var res = runLayoutEngine(sz, target, seed, false, Dict.CATEGORIES, {}, 24);
+    return finalizePuzzle(
+      {
+        level: 0,
+        isThematic: false,
+        theme: null,
+        isWager: false,
+        isDaily: false,
+        isDuel: true,
+        duelSeed: seed,
+        duelTargetSec: Math.max(0, Math.floor(Number(targetSec) || 0)),
+        duelKey: duelKey || ''
+      },
+      sz,
+      res.grid,
+      res.placed
+    );
   }
 
   window.CROSSLY.Generator = {
@@ -590,6 +639,7 @@
     ensureLevelsUpTo: ensureLevelsUpTo,
     buildWagerPuzzle: buildWagerPuzzle,
     buildDailyPuzzle: buildDailyPuzzle,
+    buildDuelPuzzle: buildDuelPuzzle,
     hasForbiddenShape: hasForbiddenShape,
     auditAllLevels: auditAllLevels
   };

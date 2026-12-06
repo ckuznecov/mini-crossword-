@@ -9,6 +9,7 @@
   var backHandler = null;
   var backVisible = false;
   var closingConfirmEnabled = false;
+  var homeScreenAddedCallbacks = [];
   var onReadyCallbacks = [];
   var onViewportCallbacks = [];
 
@@ -18,7 +19,7 @@
 
   function isTelegram() {
     var tg = getTG();
-    return !!(tg && (tg.initData || (tg.initDataUnsafe && tg.initDataUnsafe.user) || tg.platform && tg.platform !== 'unknown'));
+    return !!(tg && (tg.initData || (tg.initDataUnsafe && tg.initDataUnsafe.user) || (tg.platform && tg.platform !== 'unknown')));
   }
 
   function getPlatformName() {
@@ -65,6 +66,35 @@
       }
     } catch (e2) {}
     return '';
+  }
+
+  function parseStartParam(rawParam) {
+    var raw = String(rawParam || getStartParam() || '').trim();
+    if (!raw) return null;
+    if (raw.indexOf('ref_') === 0) {
+      var refId = raw.slice(4).trim();
+      if (refId) return { type: 'ref', refId: refId, raw: raw };
+    }
+    if (raw.indexOf('duel_') === 0) {
+      var parts = raw.split('_');
+      // duel_<seed>_<size>_<timeSec>
+      if (parts.length >= 4) {
+        var seed = parseInt(parts[1], 10);
+        var size = parseInt(parts[2], 10);
+        var sec = parseInt(parts[3], 10);
+        if (isFinite(seed) && seed > 0 && (size === 6 || size === 7) && isFinite(sec) && sec >= 1) {
+          return {
+            type: 'duel',
+            seed: (seed >>> 0),
+            size: size,
+            targetSec: sec,
+            duelKey: (seed >>> 0) + '_' + size + '_' + sec,
+            raw: raw
+          };
+        }
+      }
+    }
+    return null;
   }
 
   function haptic(type) {
@@ -142,6 +172,48 @@
     applyClosingConfirmationState();
   }
 
+  // Telegram 8.0+ Add to Home Screen API
+  function supportsHomeScreen() {
+    try {
+      var tg = getTG();
+      return !!(tg && typeof tg.addToHomeScreen === 'function' && versionAtLeast('8.0'));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function checkHomeScreenStatus(cb) {
+    if (!supportsHomeScreen()) {
+      if (typeof cb === 'function') cb('unsupported');
+      return;
+    }
+    try {
+      var tg = getTG();
+      if (typeof tg.checkHomeScreenStatus === 'function') {
+        tg.checkHomeScreenStatus(function (status) {
+          if (typeof cb === 'function') cb(status || 'unknown');
+        });
+      } else {
+        if (typeof cb === 'function') cb('unknown');
+      }
+    } catch (e) {
+      if (typeof cb === 'function') cb('unsupported');
+    }
+  }
+
+  function addToHomeScreen(onAdded) {
+    if (typeof onAdded === 'function') {
+      homeScreenAddedCallbacks.push(onAdded);
+    }
+    if (!supportsHomeScreen()) return false;
+    try {
+      getTG().addToHomeScreen();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function canUseCloud() {
     try {
       var tg = getTG();
@@ -193,6 +265,13 @@
     return BOT_URL + '?startapp=' + encodeURIComponent(param);
   }
 
+  function buildDuelLink(seed, size, timeSec) {
+    var s = (Number(seed) >>> 0) || 12345;
+    var sz = (size === 6 || size === 7) ? size : 6;
+    var t = Math.max(1, Math.floor(Number(timeSec) || 60));
+    return BOT_URL + '?startapp=' + encodeURIComponent('duel_' + s + '_' + sz + '_' + t);
+  }
+
   function shareUrl(url, text, fallbackCopyFn) {
     var targetUrl = url || BOT_URL;
     var msg = text || '';
@@ -220,7 +299,6 @@
     return false;
   }
 
-  // Ready hook for future Telegram Stars payments
   function openInvoice(invoiceUrl, cb) {
     try {
       var tg = getTG();
@@ -239,6 +317,7 @@
     if (callbacks) {
       if (typeof callbacks.onReady === 'function') onReadyCallbacks.push(callbacks.onReady);
       if (typeof callbacks.onViewport === 'function') onViewportCallbacks.push(callbacks.onViewport);
+      if (typeof callbacks.onHomeScreenAdded === 'function') homeScreenAddedCallbacks.push(callbacks.onHomeScreenAdded);
     }
 
     var tg = getTG();
@@ -253,6 +332,11 @@
           tg.onEvent('viewportChanged', function () {
             for (var i = 0; i < onViewportCallbacks.length; i++) {
               try { onViewportCallbacks[i](); } catch (e) {}
+            }
+          });
+          tg.onEvent('homeScreenAdded', function () {
+            for (var j = 0; j < homeScreenAddedCallbacks.length; j++) {
+              try { homeScreenAddedCallbacks[j](); } catch (e2) {}
             }
           });
         }
@@ -276,14 +360,19 @@
     getPlatformName: getPlatformName,
     getUser: getUser,
     getStartParam: getStartParam,
+    parseStartParam: parseStartParam,
     haptic: haptic,
     setColors: setColors,
     setBackButton: setBackButton,
     setClosingConfirmation: setClosingConfirmation,
+    supportsHomeScreen: supportsHomeScreen,
+    checkHomeScreenStatus: checkHomeScreenStatus,
+    addToHomeScreen: addToHomeScreen,
     canUseCloud: canUseCloud,
     cloudGet: cloudGet,
     cloudSet: cloudSet,
     buildInviteLink: buildInviteLink,
+    buildDuelLink: buildDuelLink,
     shareUrl: shareUrl,
     openInvoice: openInvoice
   };
