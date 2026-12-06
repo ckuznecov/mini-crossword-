@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>CROSSLY — Мини-кроссворды</title>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <script>
     (function () {
       function showErr(msg) {
@@ -30,18 +30,18 @@
     <button type="button" onclick="document.getElementById('err-banner').style.display='none'">OK</button>
   </div>
 
-  <!-- SCREEN 1: MAP -->
-  <section id="screen-map" class="screen">
+  <!-- SCREEN 1: MAIN MENU LOBBY -->
+  <section id="screen-home" class="screen">
     <header class="map-header">
       <div class="map-header-top">
         <div class="brand-block">
           <h1 id="logo-title" class="brand-title">CROSSLY</h1>
           <div class="brand-sub">
-            Пройдено: <span id="map-progress-text">0 / 105</span> · <span id="map-rank-text" class="brand-rank">Новичок</span>
+            <span id="home-progress-text">0 / 105</span> · <span id="home-rank-text" class="brand-rank">Новичок</span>
           </div>
         </div>
         <div class="header-actions">
-          <div id="map-coin-pill" class="coin-pill">
+          <div id="home-coin-pill" class="coin-pill">
             <svg class="svg-coin" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
               <defs>
                 <linearGradient id="cgInit" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -54,7 +54,7 @@
               <circle cx="12" cy="12" r="7.5" fill="none" stroke="#FFF1B8" stroke-width="1.1" opacity="0.85"/>
               <path d="M12 7.2L13.5 10.4L17 10.9L14.5 13.3L15.1 16.8L12 15.1L8.9 16.8L9.5 13.3L7 10.9L10.5 10.4Z" fill="#FFF4C6" opacity="0.95"/>
             </svg>
-            <span id="map-coin-val">30</span>
+            <span id="home-coin-val">30</span>
           </div>
           <button id="btn-open-profile" type="button" class="icon-btn" aria-label="Статистика, достижения и словарь">
             <span id="profile-ico"></span>
@@ -65,45 +65,116 @@
         </div>
       </div>
       <div class="progress-track">
-        <div id="map-progress-fill" class="progress-fill"></div>
+        <div id="home-progress-fill" class="progress-fill"></div>
       </div>
     </header>
 
-    <main class="map-scroll">
-      <!-- 7-Day Daily Gift + Streak Shield -->
-      <section id="daily-card" class="daily-card"></section>
+    <main class="lobby-wrap">
+      <div class="lobby-arena">
+        <!-- LEFT SIDE RAIL -->
+        <div class="lobby-rail lobby-rail-left">
+          <button id="rail-gift" type="button" class="rail-btn" aria-label="Ежедневный подарок">
+            <span class="rail-ico-box">
+              <span id="rail-gift-ico"></span>
+              <span id="rail-gift-badge" class="rail-badge empty"></span>
+            </span>
+            <span class="rail-label">Подарок</span>
+          </button>
 
-      <!-- Compact Expandable 3 Daily Quests Strip -->
-      <section id="quests-strip" class="quests-strip collapsed"></section>
+          <button id="rail-quests" type="button" class="rail-btn" aria-label="Задания дня">
+            <span class="rail-ico-box">
+              <span id="rail-quests-ico"></span>
+              <span id="rail-quests-badge" class="rail-badge">0/3</span>
+            </span>
+            <span class="rail-label">Задания</span>
+          </button>
 
-      <!-- Shared Daily Crossword (7x7 by date) + Archive trigger -->
-      <section id="daily-puzzle-card" class="daily-puzzle-card"></section>
+          <button id="rail-levels" type="button" class="rail-btn" aria-label="Выбор уровней">
+            <span class="rail-ico-box">
+              <span id="rail-levels-ico"></span>
+              <span id="rail-levels-badge" class="rail-badge">0/105</span>
+            </span>
+            <span class="rail-label">Уровни</span>
+          </button>
+        </div>
 
-      <!-- Main Continue CTA -->
-      <button id="btn-continue" type="button" class="btn-cta"></button>
+        <!-- CENTER HERO: PENCIL MASCOT + BIG PLAY BUTTON -->
+        <div class="lobby-center">
+          <div id="mascot-speech" class="mascot-speech">С наступающим! Поиграем?</div>
+          <button id="mascot-btn" type="button" class="mascot-stage-btn" aria-label="Персонаж CROSSLY"></button>
+          <button id="btn-play-main" type="button" class="btn-play-hero">
+            <span class="btn-play-main-row"><span id="btn-play-ico"></span> ИГРАТЬ</span>
+            <span id="btn-play-sub" class="btn-play-sub">Уровень 1 · 5×5</span>
+          </button>
+        </div>
 
-      <!-- Wager Mode CTA (6/day, 2h cooldown, 3 lives) -->
-      <button id="btn-wager" type="button" class="btn-wager"></button>
+        <!-- RIGHT SIDE RAIL -->
+        <div class="lobby-rail lobby-rail-right">
+          <button id="rail-daily" type="button" class="rail-btn" aria-label="Кроссворд дня">
+            <span class="rail-ico-box">
+              <span id="rail-daily-ico"></span>
+              <span id="rail-daily-badge" class="rail-badge empty"></span>
+            </span>
+            <span class="rail-label">Кроссворд<br>дня</span>
+          </button>
 
-      <!-- Compact 2-Column Row: Duel with Friend + Invite Friend -->
-      <div class="dual-cta-row">
-        <button id="btn-duel" type="button" class="dual-btn"></button>
-        <button id="btn-invite" type="button" class="dual-btn"></button>
+          <button id="rail-wager" type="button" class="rail-btn" aria-label="Вызов на ставку">
+            <span class="rail-ico-box">
+              <span id="rail-wager-ico"></span>
+              <span id="rail-wager-badge" class="rail-badge">6/6</span>
+            </span>
+            <span class="rail-label">Ставка ×2</span>
+          </button>
+
+          <button id="rail-duel" type="button" class="rail-btn" aria-label="Дуэль с другом">
+            <span class="rail-ico-box">
+              <span id="rail-duel-ico"></span>
+              <span id="rail-duel-badge" class="rail-badge">+20</span>
+            </span>
+            <span class="rail-label">Дуэль</span>
+          </button>
+
+          <button id="rail-invite" type="button" class="rail-btn" aria-label="Пригласить друга">
+            <span class="rail-ico-box">
+              <span id="rail-invite-ico"></span>
+              <span id="rail-invite-badge" class="rail-badge">+50</span>
+            </span>
+            <span class="rail-label">Друзья</span>
+          </button>
+        </div>
       </div>
 
       <!-- One-time Add to Home Screen Banner (Telegram 8.0+, after 3 levels) -->
       <section id="home-banner" class="home-banner"></section>
+    </main>
+  </section>
 
-      <!-- 6 Collapsible Stages -->
+  <!-- SCREEN 2: CLEAN LEVELS MAP (ONLY 6 COLLAPSIBLE STAGES) -->
+  <section id="screen-map" class="screen">
+    <header class="levels-header">
+      <div class="levels-head-left">
+        <button id="btn-map-back" type="button" class="icon-btn" aria-label="В главное меню"></button>
+        <div>
+          <h2 class="levels-title">Уровни</h2>
+          <div class="levels-sub">Пройдено: <span id="map-progress-text">0 / 105</span></div>
+        </div>
+      </div>
+      <div id="map-coin-pill" class="coin-pill">
+        <span id="map-coin-ico"></span>
+        <span id="map-coin-val">30</span>
+      </div>
+    </header>
+
+    <main class="map-scroll">
       <div id="stages-list" class="stages-list"></div>
     </main>
   </section>
 
-  <!-- SCREEN 2: GAME -->
+  <!-- SCREEN 3: GAME -->
   <section id="screen-game" class="screen">
     <header class="game-header">
       <div class="game-head-left">
-        <button id="btn-back" type="button" class="icon-btn" aria-label="Назад к карте"></button>
+        <button id="btn-back" type="button" class="icon-btn" aria-label="Назад"></button>
         <div id="game-level-pill" class="level-pill">Уровень 1</div>
       </div>
       <div class="game-head-right">
@@ -142,6 +213,43 @@
       <div id="keyboard" class="kb-grid"></div>
     </div>
   </section>
+
+  <!-- MODAL: DAILY GIFT (7-DAY CALENDAR + STREAK SHIELD) -->
+  <div id="modal-daily-gift" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title"><span id="gift-title-ico"></span> Ежедневный подарок</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-daily-gift" aria-label="Закрыть"></button>
+      </div>
+      <div class="modal-body">
+        <section id="daily-card" class="daily-card"></section>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: 3 DAILY QUESTS + CHEST -->
+  <div id="modal-quests" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title"><span id="quests-title-ico"></span> Задания дня</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-quests" aria-label="Закрыть"></button>
+      </div>
+      <div id="quests-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: DAILY CROSSWORD + ARCHIVE ENTRY -->
+  <div id="modal-daily-puzzle" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title"><span id="dp-title-ico"></span> Кроссворд дня</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-daily-puzzle" aria-label="Закрыть"></button>
+      </div>
+      <div class="modal-body">
+        <section id="daily-puzzle-card" class="daily-puzzle-card"></section>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL: ALL CLUES DRAWER -->
   <div id="modal-clues" class="modal-backdrop">
@@ -277,14 +385,15 @@
 
   <!-- Modular CROSSLY scripts (increment ?v= on updates to bust Telegram cache) -->
   <script src="js/platform.js?v=5"></script>
-  <script src="js/icons.js?v=5"></script>
+  <script src="js/icons.js?v=6"></script>
+  <script src="js/mascot.js?v=6"></script>
   <script src="js/dict.js?v=1"></script>
   <script src="js/generator.js?v=5"></script>
   <script src="js/state.js?v=5"></script>
   <script src="js/audio.js?v=3"></script>
   <script src="js/achievements.js?v=2"></script>
   <script src="js/quests.js?v=5"></script>
-  <script src="js/app.js?v=5"></script>
+  <script src="js/app.js?v=6"></script>
 
   <!-- Async Telegram Mini App SDK at the very end so blocked telegram.org never freezes iOS -->
   <script src="https://telegram.org/js/telegram-web-app.js" async onload="window.CROSSLY && window.CROSSLY.initTelegramSDK && window.CROSSLY.initTelegramSDK()"></script>
