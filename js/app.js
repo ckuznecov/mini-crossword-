@@ -6,24 +6,26 @@
   var Dict = window.CROSSLY.Dict;
   var Generator = window.CROSSLY.Generator;
   var State = window.CROSSLY.State;
+  var Achievements = window.CROSSLY.Achievements;
 
-  // DOM helpers
   function $(id) { return document.getElementById(id); }
 
   // UI state
   var collapsedStages = {};
   var stagesInitDone = false;
   var activeShopTab = 'palettes';
-  var dailyTimerId = null;
+  var mainTimerId = null;
   var toastTimerId = null;
   var logoTapCount = 0;
   var logoTapResetId = null;
   var adminResetArmed = false;
+  var lastRenderedDateKey = '';
 
   // Active game state
   var currentPuzzle = null;
   var userGrid = [];
   var lockedGrid = [];
+  var countedWords = {};
   var cellEls = {};
   var activeWordIdx = 0;
   var activeCell = [0, 0];
@@ -33,6 +35,10 @@
   var wagerExitArmed = 0;
   var skippedLockedQueue = [];
   var SKIP_TTL_MS = 2500;
+
+  // Daily Crossword timer
+  var dailyElapsedSec = 0;
+  var dailyTickId = null;
 
   // Multi-touch keyboard state
   var activePointers = new Map();
@@ -46,6 +52,13 @@
     var m = Math.floor((sec % 3600) / 60);
     var s = sec % 60;
     return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function formatMS(totalSec) {
+    var sec = Math.max(0, Math.floor(Number(totalSec) || 0));
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
   }
 
   function showToast(msg, duration) {
@@ -113,6 +126,12 @@
     }
   }
 
+  function updateProfileBadge() {
+    var dot = $('profile-dot');
+    if (!dot || !Achievements) return;
+    dot.classList.toggle('show', Achievements.getUnclaimedCount() > 0);
+  }
+
   function openModal(id) {
     var el = $(id);
     if (el) el.classList.add('open');
@@ -126,6 +145,89 @@
   function closeHintMenu() {
     var hm = $('hint-menu');
     if (hm) hm.classList.remove('open');
+  }
+
+  // ==================== SHARE HELPERS (SPOILER-FREE) ====================
+  function buildGridSilhouette(puzzle) {
+    var lines = [];
+    for (var r = 0; r < puzzle.size; r++) {
+      var row = [];
+      for (var c = 0; c < puzzle.size; c++) {
+        row.push(puzzle.grid[r][c] ? '■' : '·');
+      }
+      lines.push(row.join(' '));
+    }
+    return lines.join('\n');
+  }
+
+  function buildDailyShareText(puzzle, timeSec, clean, streak) {
+    var dateDot = State.formatDateDot(puzzle.dailyDate || State.getLocalDateKey());
+    var lines = [
+      'CROSSLY · Кроссворд дня (' + dateDot + ')',
+      'Время: ' + formatMS(timeSec) + ' | ' + (clean ? 'Без подсказок' : 'С подсказками')
+    ];
+    if (streak > 1) {
+      lines.push('Серия дней: ' + streak);
+    }
+    lines.push('');
+    lines.push(buildGridSilhouette(puzzle));
+    lines.push('');
+    lines.push('Попробуй побить мой результат!');
+    return lines.join('\n');
+  }
+
+  function copyResultText(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).then(function () {
+        haptic('ok');
+        showToast('Результат скопирован! Вставьте в любой чат');
+      }, function () {
+        fallbackCopyText(text);
+      });
+    } else {
+      fallbackCopyText(text);
+    }
+  }
+
+  function fallbackCopyText(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      haptic('ok');
+      showToast('Результат скопирован! Вставьте в любой чат');
+    } catch (e) {
+      showToast('Не удалось скопировать текст');
+    }
+  }
+
+  function shareResultText(text) {
+    var shareLink = (State.CONFIG && State.CONFIG.shareUrl) ? State.CONFIG.shareUrl : '';
+    try {
+      var tg = window.Telegram && window.Telegram.WebApp;
+      if (tg && typeof tg.openTelegramLink === 'function') {
+        var targetUrl = shareLink || (window.location.href && window.location.href.indexOf('http') === 0 ? window.location.href : 'https://t.me');
+        var tgShare = 'https://t.me/share/url?url=' + encodeURIComponent(targetUrl) + '&text=' + encodeURIComponent(text);
+        tg.openTelegramLink(tgShare);
+        return;
+      }
+    } catch (e) {}
+
+    if (navigator.share) {
+      navigator.share({
+        title: 'CROSSLY',
+        text: text + (shareLink ? '\n' + shareLink : '')
+      }).catch(function () {});
+      return;
+    }
+
+    copyResultText(text + (shareLink ? '\n' + shareLink : ''));
   }
 
   // ==================== MAP SCREEN ====================
@@ -219,17 +321,139 @@
     }
   }
 
-  function startDailyTimer() {
-    if (dailyTimerId) clearInterval(dailyTimerId);
-    dailyTimerId = setInterval(function () {
+  function renderDailyPuzzleCard() {
+    var card = $('daily-puzzle-card');
+    if (!card) return;
+    var dp = State.getDailyPuzzleStatus();
+    lastRenderedDateKey = dp.dateKey;
+
+    var streakHtml = dp.streak > 0
+      ? '<span class="dp-streak">' + Icons.svgIcon('flame', 12) + ' ' + dp.streak + ' дн.</span>'
+      : '<span class="week-badge">Общий 7×7</span>';
+
+    var leftMetaHtml = '';
+    var btnHtml = '';
+
+    if (dp.done) {
+      var starTag = dp.clean ? ' ' + Icons.svgIcon('star', 13) : '';
+      leftMetaHtml =
+        '<div class="dp-meta">' +
+          '<span class="ok-txt">Пройдено · ' + formatMS(dp.timeSec) + starTag + '</span>' +
+          '<span>· Новый через <strong id="dp-next-timer">' + formatHMS(dp.msUntilNext) + '</strong></span>' +
+        '</div>';
+      btnHtml =
+        '<button type="button" id="btn-dp-share" class="btn-mini primary">' +
+          Icons.svgIcon('share', 13) + ' Поделиться' +
+        '</button>';
+    } else {
+      leftMetaHtml =
+        '<div class="dp-meta">' +
+          'Награда: <strong>+' + State.ECONOMY.dailyPuzzleReward + '</strong> ' + Icons.coinSVG(13) +
+          ' <span>(+' + State.ECONOMY.dailyPuzzleCleanBonus + ' ' + Icons.svgIcon('star', 11) + ')</span>' +
+        '</div>';
+      btnHtml =
+        '<button type="button" id="btn-dp-play" class="btn-mini primary">' +
+          Icons.svgIcon('play', 12) + ' Играть' +
+        '</button>';
+    }
+
+    card.innerHTML =
+      '<div class="dp-top">' +
+        '<div class="dp-left">' +
+          '<div class="dp-ico' + (dp.done ? ' done' : '') + '">' + Icons.svgIcon(dp.done ? 'check' : 'calendar', 19) + '</div>' +
+          '<div>' +
+            '<div class="dp-title">Кроссворд дня</div>' +
+            '<div class="dp-sub">' + dp.dateRu + ' · один кроссворд для всех игроков</div>' +
+          '</div>' +
+        '</div>' +
+        streakHtml +
+      '</div>' +
+      '<div class="dp-bottom">' +
+        leftMetaHtml +
+        btnHtml +
+      '</div>';
+
+    var playBtn = $('btn-dp-play');
+    if (playBtn) {
+      playBtn.onclick = function () { openDailyPuzzle(); };
+    }
+
+    var shareBtn = $('btn-dp-share');
+    if (shareBtn) {
+      shareBtn.onclick = function () {
+        var puz = Generator.buildDailyPuzzle(dp.dateKey);
+        var txt = buildDailyShareText(puz, dp.timeSec, dp.clean, dp.streak);
+        shareResultText(txt);
+      };
+    }
+  }
+
+  function updateWagerButton() {
+    var wagerBtn = $('btn-wager');
+    if (!wagerBtn) return;
+    var ws = State.getWagerStatus();
+    var pillCls = 'wager-pill' + (ws.canPlay ? ' ready' : '');
+    var pillContent = '';
+    if (ws.canPlay) {
+      pillContent = ws.leftToday + '/' + ws.maxPerDay;
+    } else if (ws.reason === 'cooldown') {
+      pillContent = Icons.svgIcon('clock', 11) + ' ' + formatHMS(ws.waitMs);
+    } else {
+      pillContent = '0/' + ws.maxPerDay + ' · завтра';
+    }
+    wagerBtn.innerHTML =
+      '<span class="wager-btn-left">' + Icons.svgIcon('flame', 16) + ' Вызов на ставку · ×2</span>' +
+      '<span id="wager-btn-pill" class="' + pillCls + '">' + pillContent + '</span>';
+    wagerBtn.onclick = function () {
+      renderWagerModal();
+      openModal('modal-wager');
+    };
+  }
+
+  function startMainTimer() {
+    if (mainTimerId) clearInterval(mainTimerId);
+    mainTimerId = setInterval(function () {
+      var today = State.getLocalDateKey();
       var mapScreen = $('screen-map');
-      if (!mapScreen || mapScreen.style.display === 'none') return;
-      var st = State.getDailyStatus();
-      var subEl = $('daily-sub-text');
-      if (!st.canClaim && subEl) {
-        subEl.textContent = 'Следующий через ' + formatHMS(st.remainingMs);
-      } else if (st.canClaim && !$('btn-claim-daily')) {
-        renderDailyCard();
+      var mapVisible = mapScreen && mapScreen.style.display !== 'none';
+
+      // Midnight rollover check
+      if (lastRenderedDateKey && today !== lastRenderedDateKey && mapVisible) {
+        renderDailyPuzzleCard();
+        updateWagerButton();
+      }
+
+      if (mapVisible) {
+        // Daily gift timer
+        var st = State.getDailyStatus();
+        var subEl = $('daily-sub-text');
+        if (!st.canClaim && subEl) {
+          subEl.textContent = 'Следующий через ' + formatHMS(st.remainingMs);
+        } else if (st.canClaim && !$('btn-claim-daily')) {
+          renderDailyCard();
+        }
+
+        // Daily crossword midnight countdown
+        var dpTimer = $('dp-next-timer');
+        if (dpTimer) {
+          var dp = State.getDailyPuzzleStatus();
+          dpTimer.textContent = formatHMS(dp.msUntilNext);
+        }
+
+        // Wager button live status
+        updateWagerButton();
+      }
+
+      // Wager modal live countdown if open
+      var wagerModal = $('modal-wager');
+      if (wagerModal && wagerModal.classList.contains('open')) {
+        var ws = State.getWagerStatus();
+        var modalTimer = $('wager-modal-timer');
+        if (modalTimer && !ws.canPlay) {
+          modalTimer.textContent = formatHMS(ws.waitMs);
+        } else if (modalTimer && ws.canPlay) {
+          renderWagerModal();
+        }
       }
     }, 1000);
   }
@@ -245,6 +469,7 @@
     $('map-rank-text').textContent = State.getRank(doneCount);
     $('map-progress-fill').style.width = Math.round((doneCount / total) * 100) + '%';
     updateCoinDisplays();
+    updateProfileBadge();
 
     var ctaBtn = $('btn-continue');
     ctaBtn.innerHTML = Icons.svgIcon('play', 15) + ' Продолжить: Уровень ' + nextLvl + ' · ' + nextStage.size + '×' + nextStage.size;
@@ -252,16 +477,10 @@
       openCampaignLevel(nextLvl);
     };
 
-    var wagerBtn = $('btn-wager');
-    wagerBtn.innerHTML = Icons.svgIcon('flame', 16) + ' Вызов на ставку · ×2';
-    wagerBtn.onclick = function () {
-      renderWagerModal();
-      openModal('modal-wager');
-    };
-
     renderDailyCard();
+    renderDailyPuzzleCard();
+    updateWagerButton();
 
-    // Initialize default collapsed state once: completed stages collapsed, current stage open
     if (!stagesInitDone) {
       stagesInitDone = true;
       for (var si = 0; si < Dict.STAGES.length; si++) {
@@ -339,6 +558,65 @@
         '</section>';
     }
     listEl.innerHTML = html;
+  }
+
+  // ==================== PROFILE & ACHIEVEMENTS MODAL ====================
+  function renderProfileModal() {
+    var s = State.get();
+    var allAch = Achievements.getAllWithStatus();
+    var claimedCount = 0;
+    for (var i = 0; i < allAch.length; i++) {
+      if (allAch[i].claimed) claimedCount++;
+    }
+
+    // Sort: claimable first, then in-progress, then claimed
+    allAch.sort(function (a, b) {
+      var rankA = a.canClaim ? 0 : (a.claimed ? 2 : 1);
+      var rankB = b.canClaim ? 0 : (b.claimed ? 2 : 1);
+      return rankA - rankB;
+    });
+
+    var statsHtml =
+      '<div class="stats-grid">' +
+        '<div class="stat-box"><div class="stat-val">' + s.completed.length + '/' + Dict.TOTAL_LEVELS + '</div><div class="stat-lbl">Уровни</div></div>' +
+        '<div class="stat-box"><div class="stat-val">' + s.stats.wordsSolved + '</div><div class="stat-lbl">Слов отгадано</div></div>' +
+        '<div class="stat-box"><div class="stat-val">' + s.cleanLevels.length + '</div><div class="stat-lbl">Чистых побед</div></div>' +
+        '<div class="stat-box"><div class="stat-val">' + s.stats.bestCleanStreak + '</div><div class="stat-lbl">Серия чистоты</div></div>' +
+        '<div class="stat-box"><div class="stat-val">' + s.stats.dailySolved + '</div><div class="stat-lbl">Кроссворд дня</div></div>' +
+        '<div class="stat-box"><div class="stat-val">' + s.stats.wagersWon + '/' + s.stats.wagersPlayed + '</div><div class="stat-lbl">Ставок выиграно</div></div>' +
+      '</div>';
+
+    var achHtml = '<div class="section-subhead"><span>Достижения</span><span>' + claimedCount + ' / ' + allAch.length + '</span></div>';
+
+    for (var k = 0; k < allAch.length; k++) {
+      var a = allAch[k];
+      var pct = Math.min(100, Math.round((a.current / a.target) * 100));
+      var cls = 'ach-card' + (a.canClaim ? ' ready' : '') + (a.claimed ? ' claimed' : '');
+      var rightHtml = '';
+      if (a.canClaim) {
+        rightHtml = '<button type="button" class="btn-mini primary" data-claim-ach="' + a.id + '">+' + a.reward + ' ' + Icons.coinSVG(13) + '</button>';
+      } else if (a.claimed) {
+        rightHtml = '<span class="shop-action active-tag">' + Icons.svgIcon('check', 13) + '</span>';
+      } else {
+        rightHtml = '<span class="ach-reward-pill">+' + a.reward + ' ' + Icons.coinSVG(13) + '</span>';
+      }
+
+      achHtml +=
+        '<div class="' + cls + '">' +
+          '<div class="ach-ico">' + Icons.svgIcon(a.icon, 17) + '</div>' +
+          '<div class="ach-main">' +
+            '<div class="ach-title">' + a.title + '</div>' +
+            '<div class="ach-desc">' + a.desc + '</div>' +
+            '<div class="ach-prog-row">' +
+              '<div class="ach-prog-track"><div class="ach-prog-fill" style="width:' + pct + '%"></div></div>' +
+              '<div class="ach-prog-txt">' + a.current + '/' + a.target + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ach-right">' + rightHtml + '</div>' +
+        '</div>';
+    }
+
+    $('profile-body').innerHTML = statsHtml + achHtml;
   }
 
   // ==================== SHOP MODAL (3 TABS) ====================
@@ -426,10 +704,35 @@
     listEl.innerHTML = html;
   }
 
-  // ==================== WAGER MODAL ====================
+  // ==================== WAGER MODAL (6/DAY + 2H COOLDOWN) ====================
   function renderWagerModal() {
+    var ws = State.getWagerStatus();
     var tiers = State.ECONOMY.wagerTiers;
-    var html = '<div class="wager-note">Случайный кроссворд без подсказок. Решите целиком и заберите удвоенную ставку. Выход до победы сжигает ставку.</div>';
+
+    var limitSub = '';
+    var limitBadge = '';
+    if (ws.canPlay) {
+      limitSub = 'Интервал между вызовами: 2 часа';
+      limitBadge = Icons.svgIcon('check', 13) + ' Доступен';
+    } else if (ws.reason === 'cooldown') {
+      limitSub = 'Перерыв 2 часа между вызовами';
+      limitBadge = Icons.svgIcon('clock', 13) + ' <span id="wager-modal-timer">' + formatHMS(ws.waitMs) + '</span>';
+    } else {
+      limitSub = 'Лимит на сегодня исчерпан (обновится в 00:00)';
+      limitBadge = Icons.svgIcon('clock', 13) + ' <span id="wager-modal-timer">' + formatHMS(ws.waitMs) + '</span>';
+    }
+
+    var html =
+      '<div class="wager-limit-banner' + (!ws.canPlay ? ' locked' : '') + '">' +
+        '<div class="wager-limit-left">' +
+          '<div class="wager-limit-title">Осталось сегодня: ' + ws.leftToday + ' из ' + ws.maxPerDay + '</div>' +
+          '<div class="wager-limit-sub">' + limitSub + '</div>' +
+        '</div>' +
+        '<div class="wager-limit-badge">' + limitBadge + '</div>' +
+      '</div>' +
+      '<div class="wager-note">Случайный кроссворд без подсказок. Решите целиком и заберите удвоенную ставку. Выход до победы сжигает ставку.</div>';
+
+    var disAttr = ws.canPlay ? '' : ' disabled';
     for (var i = 0; i < tiers.length; i++) {
       var t = tiers[i];
       html +=
@@ -438,17 +741,37 @@
             '<div class="shop-name">Поле ' + t.label + ' · Приз ' + t.prize + ' ' + Icons.coinSVG(13) + '</div>' +
             '<div class="shop-desc">' + t.desc + '</div>' +
           '</div>' +
-          '<button type="button" class="shop-action buy" data-start-wager="' + t.id + '">' + t.stake + ' ' + Icons.coinSVG(13) + '</button>' +
+          '<button type="button" class="shop-action buy" data-start-wager="' + t.id + '"' + disAttr + '>' + t.stake + ' ' + Icons.coinSVG(13) + '</button>' +
         '</div>';
     }
     $('wager-body').innerHTML = html;
   }
 
   // ==================== GAMEPLAY ====================
+  function stopDailyTick() {
+    if (dailyTickId) {
+      clearInterval(dailyTickId);
+      dailyTickId = null;
+    }
+  }
+
+  function startDailyTick() {
+    stopDailyTick();
+    if (!currentPuzzle || !currentPuzzle.isDaily || puzzleSolved) return;
+    dailyTickId = setInterval(function () {
+      if (!currentPuzzle || !currentPuzzle.isDaily || puzzleSolved || document.hidden) return;
+      if ($('screen-game').style.display !== 'flex') return;
+      dailyElapsedSec += 1;
+      var tEl = $('game-daily-timer');
+      if (tEl) tEl.textContent = formatMS(dailyElapsedSec);
+    }, 1000);
+  }
+
   function showScreen(name) {
     $('screen-map').style.display = name === 'map' ? 'flex' : 'none';
     $('screen-game').style.display = name === 'game' ? 'flex' : 'none';
     if (name === 'map') {
+      stopDailyTick();
       closeHintMenu();
       renderMap();
     }
@@ -459,7 +782,29 @@
     startPuzzle(puzzle);
   }
 
+  function openDailyPuzzle() {
+    var dp = State.getDailyPuzzleStatus();
+    if (dp.done) {
+      showToast('Сегодняшний кроссворд дня уже пройден');
+      return;
+    }
+    var puzzle = Generator.buildDailyPuzzle(dp.dateKey);
+    startPuzzle(puzzle);
+  }
+
   function startWager(tierId) {
+    var ws = State.getWagerStatus();
+    if (!ws.canPlay) {
+      haptic('err');
+      if (ws.reason === 'cooldown') {
+        showToast('Следующий вызов будет доступен через ' + formatHMS(ws.waitMs));
+      } else {
+        showToast('Лимит 6 вызовов в сутки исчерпан. Возвращайтесь завтра!');
+      }
+      renderWagerModal();
+      return;
+    }
+
     var tiers = State.ECONOMY.wagerTiers;
     var tier = null;
     for (var i = 0; i < tiers.length; i++) {
@@ -472,9 +817,13 @@
       showToast('Недостаточно монет для ставки (' + tier.stake + ')');
       return;
     }
+
+    State.consumeWagerAttempt();
     haptic('medium');
     updateCoinDisplays('pop');
+    updateWagerButton();
     closeModal('modal-wager');
+
     var puzzle = Generator.buildWagerPuzzle(tier);
     startPuzzle(puzzle);
   }
@@ -485,6 +834,9 @@
     usedHint = false;
     wagerExitArmed = 0;
     skippedLockedQueue = [];
+    countedWords = {};
+    dailyElapsedSec = 0;
+    stopDailyTick();
     closeHintMenu();
 
     var sz = puzzle.size;
@@ -499,19 +851,29 @@
       }
     }
 
-    // Load saved draft for campaign levels if signature matches
-    if (!puzzle.isWager && puzzle.level > 0) {
-      var draft = State.loadDraft(puzzle.level, puzzle.sig);
-      if (draft && Array.isArray(draft.userGrid)) {
-        usedHint = !!draft.usedHint;
-        for (var dr = 0; dr < sz; dr++) {
-          for (var dc = 0; dc < sz; dc++) {
-            if (puzzle.grid[dr][dc] && draft.userGrid[dr] && draft.userGrid[dr][dc]) {
-              userGrid[dr][dc] = String(draft.userGrid[dr][dc]).toUpperCase().replace(/Ё/g, 'Е');
-            }
-            if (draft.lockedGrid && draft.lockedGrid[dr] && draft.lockedGrid[dr][dc]) {
-              lockedGrid[dr][dc] = true;
-            }
+    // Load saved draft for campaign or daily puzzle
+    var draft = null;
+    if (puzzle.isDaily && puzzle.dailyDate) {
+      draft = State.loadDailyDraft(puzzle.dailyDate, puzzle.sig);
+    } else if (!puzzle.isWager && puzzle.level > 0) {
+      draft = State.loadDraft(puzzle.level, puzzle.sig);
+    }
+
+    if (draft && Array.isArray(draft.userGrid)) {
+      usedHint = !!draft.usedHint;
+      if (typeof draft.elapsedSec === 'number' && draft.elapsedSec > 0) {
+        dailyElapsedSec = Math.floor(draft.elapsedSec);
+      }
+      if (draft.countedWords && typeof draft.countedWords === 'object') {
+        countedWords = draft.countedWords;
+      }
+      for (var dr = 0; dr < sz; dr++) {
+        for (var dc = 0; dc < sz; dc++) {
+          if (puzzle.grid[dr][dc] && draft.userGrid[dr] && draft.userGrid[dr][dc]) {
+            userGrid[dr][dc] = String(draft.userGrid[dr][dc]).toUpperCase().replace(/Ё/g, 'Е');
+          }
+          if (draft.lockedGrid && draft.lockedGrid[dr] && draft.lockedGrid[dr][dc]) {
+            lockedGrid[dr][dc] = true;
           }
         }
       }
@@ -519,23 +881,30 @@
 
     // Header badge
     var pill = $('game-level-pill');
-    pill.className = 'level-pill' + (puzzle.isWager ? ' wager' : (puzzle.isThematic ? ' thematic' : ''));
+    pill.className = 'level-pill' + ((puzzle.isWager || puzzle.isDaily || puzzle.isThematic) ? ' thematic' : '');
     if (puzzle.isWager) {
       pill.innerHTML = Icons.svgIcon('flame', 14) + ' Ставка ' + puzzle.wagerTier.label + ' · ×2';
+    } else if (puzzle.isDaily) {
+      pill.innerHTML = Icons.svgIcon('calendar', 14) + ' Дня · <span id="game-daily-timer">' + formatMS(dailyElapsedSec) + '</span>';
     } else if (puzzle.isThematic && puzzle.theme) {
       pill.innerHTML = Icons.svgIcon(puzzle.theme.icon, 14) + ' Тема: ' + puzzle.theme.fullTitle;
     } else {
       pill.textContent = 'Уровень ' + puzzle.level + ' · ' + sz + '×' + sz;
     }
 
-    // Hide hint button in Wager mode
     $('btn-hint-toggle').style.display = puzzle.isWager ? 'none' : 'inline-flex';
 
     updateCoinDisplays();
     buildGridDOM();
-    syncLockedWords(false);
+    syncLockedWords(false, false);
 
-    // Select first unsolved word & cell
+    // Mark already-solved words from restored draft as counted so we never double-count
+    for (var ci = 0; ci < puzzle.words.length; ci++) {
+      if (isWordLocked(puzzle.words[ci])) {
+        countedWords[puzzle.words[ci].id] = true;
+      }
+    }
+
     activeWordIdx = 0;
     for (var wi = 0; wi < puzzle.words.length; wi++) {
       if (!isWordLocked(puzzle.words[wi])) {
@@ -546,6 +915,7 @@
     selectFirstEditableInWord(activeWordIdx, false);
 
     showScreen('game');
+    if (puzzle.isDaily) startDailyTick();
     updateGridSize();
     requestAnimationFrame(updateGridSize);
   }
@@ -626,8 +996,9 @@
     return true;
   }
 
-  function syncLockedWords(animateNew) {
-    var newlyLocked = 0;
+  function syncLockedWords(animateNew, recordStats) {
+    var newlyLockedCells = 0;
+    var newlySolvedWords = 0;
     for (var i = 0; i < currentPuzzle.words.length; i++) {
       var wObj = currentPuzzle.words[i];
       var match = true;
@@ -640,20 +1011,27 @@
         }
       }
       if (match) {
+        if (recordStats && !countedWords[wObj.id]) {
+          countedWords[wObj.id] = true;
+          newlySolvedWords++;
+        }
         for (var j = 0; j < wObj.cells.length; j++) {
           var lr = wObj.cells[j][0];
           var lc = wObj.cells[j][1];
           if (!lockedGrid[lr][lc]) {
             lockedGrid[lr][lc] = true;
-            newlyLocked++;
+            newlyLockedCells++;
           }
           var ref = cellEls[lr + ',' + lc];
           if (ref) ref.root.classList.add('locked');
         }
       }
     }
-    if (animateNew && newlyLocked > 0) haptic('ok');
-    return newlyLocked;
+    if (newlySolvedWords > 0) {
+      State.recordWordsSolved(newlySolvedWords);
+    }
+    if (animateNew && newlyLockedCells > 0) haptic('ok');
+    return newlyLockedCells;
   }
 
   function updateHighlightsAndClue() {
@@ -705,7 +1083,6 @@
         enqueueSkippedLocked(r, c);
       }
     }
-    // If all filled (but maybe some wrong & unlocked), pick first unlocked
     if (lockedGrid[chosen[0]][chosen[1]]) {
       for (var j = 0; j < wObj.cells.length; j++) {
         var rr = wObj.cells[j][0];
@@ -745,7 +1122,6 @@
       var pos = matching.indexOf(activeWordIdx);
       activeWordIdx = matching[(pos + 1) % matching.length];
     } else if (matching.indexOf(activeWordIdx) === -1) {
-      // Prefer unsolved word if crossing
       var picked = matching[0];
       for (var i = 0; i < matching.length; i++) {
         if (!isWordLocked(currentPuzzle.words[matching[i]])) {
@@ -769,7 +1145,7 @@
   }
 
   function scheduleDraftSave() {
-    if (!currentPuzzle || currentPuzzle.isWager || !currentPuzzle.level) return;
+    if (!currentPuzzle || currentPuzzle.isWager) return;
     if (draftSaveTimer) clearTimeout(draftSaveTimer);
     draftSaveTimer = setTimeout(saveDraftNow, 150);
   }
@@ -779,13 +1155,21 @@
       clearTimeout(draftSaveTimer);
       draftSaveTimer = null;
     }
-    if (!currentPuzzle || currentPuzzle.isWager || !currentPuzzle.level || puzzleSolved) return;
-    State.saveDraft(currentPuzzle.level, {
+    if (!currentPuzzle || currentPuzzle.isWager || puzzleSolved) return;
+    var payload = {
       sig: currentPuzzle.sig,
       userGrid: userGrid,
       lockedGrid: lockedGrid,
-      usedHint: usedHint
-    });
+      usedHint: usedHint,
+      countedWords: countedWords
+    };
+    if (currentPuzzle.isDaily && currentPuzzle.dailyDate) {
+      payload.dateKey = currentPuzzle.dailyDate;
+      payload.elapsedSec = dailyElapsedSec;
+      State.saveDailyDraft(payload);
+    } else if (currentPuzzle.level > 0) {
+      State.saveDraft(currentPuzzle.level, payload);
+    }
   }
 
   function advanceCursorAfterInput() {
@@ -798,7 +1182,6 @@
       }
     }
 
-    // Look ahead in current word, queueing skipped locked cells
     for (var j = curIdx + 1; j < wObj.cells.length; j++) {
       var r = wObj.cells[j][0];
       var c = wObj.cells[j][1];
@@ -811,7 +1194,6 @@
       return;
     }
 
-    // Reached end of current word: look for any remaining empty unlocked cell in this word
     for (var k = 0; k < curIdx; k++) {
       var kr = wObj.cells[k][0];
       var kc = wObj.cells[k][1];
@@ -822,7 +1204,6 @@
       }
     }
 
-    // Jump to next unsolved word (recording leading locked cells in skippedLockedQueue)
     var totalW = currentPuzzle.words.length;
     for (var offset = 1; offset <= totalW; offset++) {
       var candIdx = (activeWordIdx + offset) % totalW;
@@ -848,7 +1229,6 @@
     var ch = Dict.normalizeWord(rawCh);
     if (!ch) return;
 
-    // Smart locked-letter skip check (2500ms TTL)
     var now = Date.now();
     while (skippedLockedQueue.length > 0 && now - skippedLockedQueue[0].ts > SKIP_TTL_MS) {
       skippedLockedQueue.shift();
@@ -875,7 +1255,7 @@
     if (ref) ref.letter.textContent = ch;
     haptic('light');
 
-    syncLockedWords(true);
+    syncLockedWords(true, true);
     scheduleDraftSave();
 
     if (checkBoardCompletion(true)) return;
@@ -897,7 +1277,6 @@
       return;
     }
 
-    // Move backward in current word to previous unlocked cell and erase it
     var wObj = currentPuzzle.words[activeWordIdx];
     var curIdx = -1;
     for (var i = 0; i < wObj.cells.length; i++) {
@@ -952,6 +1331,7 @@
 
   function handleVictory() {
     puzzleSolved = true;
+    stopDailyTick();
     closeHintMenu();
     haptic('ok');
 
@@ -959,16 +1339,44 @@
     var titleText = '';
     var subText = '';
     var nextBtnHtml = '';
+    var shareBlockHtml = '';
+    var shareTextToUse = '';
 
-    if (currentPuzzle.isWager) {
+    if (currentPuzzle.isDaily) {
+      State.clearDailyDraft();
+      var dpRes = State.recordDailyPuzzleWin(currentPuzzle.dailyDate, dailyElapsedSec, usedHint);
+      updateCoinDisplays(dpRes.totalEarned > 0 ? 'pop' : null);
+      titleText = 'Кроссворд дня пройден!';
+      subText = State.formatDateRu(currentPuzzle.dailyDate) + ' · Время ' + formatMS(dpRes.timeSec) + (dpRes.clean ? ' · Без подсказок' : '');
+
+      rowsHtml += '<div class="reward-row"><span>За кроссворд дня</span><span class="reward-val">+' + dpRes.baseCoins + ' ' + Icons.coinSVG(15) + '</span></div>';
+      if (dpRes.cleanCoins > 0) {
+        rowsHtml += '<div class="reward-row"><span>Чистая победа ' + Icons.svgIcon('star', 13) + '</span><span class="reward-val">+' + dpRes.cleanCoins + ' ' + Icons.coinSVG(15) + '</span></div>';
+      }
+      rowsHtml += '<div class="reward-row"><span>Серия дней</span><span class="reward-val">' + Icons.svgIcon('flame', 14) + ' ' + dpRes.streak + '</span></div>';
+
+      shareTextToUse = buildDailyShareText(currentPuzzle, dpRes.timeSec, dpRes.clean, dpRes.streak);
+      shareBlockHtml =
+        '<div class="share-preview">' + buildGridSilhouette(currentPuzzle) + '</div>' +
+        '<div class="share-row">' +
+          '<button type="button" id="btn-win-share" class="btn-share-main">' + Icons.svgIcon('share', 16) + ' Поделиться</button>' +
+          '<button type="button" id="btn-win-copy" class="btn-copy-icon" aria-label="Скопировать результат">' + Icons.svgIcon('copy', 17) + '</button>' +
+        '</div>';
+    } else if (currentPuzzle.isWager) {
       var prize = currentPuzzle.wagerTier.prize;
       State.addCoins(prize);
+      State.recordWagerWin();
       updateCoinDisplays('pop');
       titleText = 'Ставка сыграла!';
       subText = 'Поле ' + currentPuzzle.wagerTier.label + ' решено без подсказок';
       rowsHtml =
         '<div class="reward-row"><span>Выигрыш ×2</span><span class="reward-val">+' + prize + ' ' + Icons.coinSVG(15) + '</span></div>';
-      nextBtnHtml = '<button type="button" id="btn-win-again" class="btn-cta">Новая ставка</button>';
+      var ws = State.getWagerStatus();
+      if (ws.canPlay) {
+        nextBtnHtml = '<button type="button" id="btn-win-again" class="btn-cta">Новая ставка</button>';
+      } else {
+        rowsHtml += '<div class="reward-row"><span>Следующий вызов</span><span class="reward-val">' + Icons.svgIcon('clock', 13) + ' ' + formatHMS(ws.waitMs) + '</span></div>';
+      }
     } else {
       State.clearDraft(currentPuzzle.level);
       var res = State.recordLevelWin(currentPuzzle.level, usedHint);
@@ -994,6 +1402,12 @@
       }
     }
 
+    updateProfileBadge();
+    var unclaimedAch = Achievements.getUnclaimedCount();
+    var achAlertHtml = unclaimedAch > 0
+      ? '<button type="button" id="btn-win-ach" class="win-ach-alert">' + Icons.svgIcon('award', 15) + ' Доступна награда в достижениях (' + unclaimedAch + ')</button>'
+      : '';
+
     $('win-body').innerHTML =
       '<div class="win-hero">' +
         '<div class="win-ico">' + Icons.svgIcon('trophy', 28) + '</div>' +
@@ -1001,6 +1415,8 @@
         '<div class="win-sub">' + subText + '</div>' +
       '</div>' +
       '<div class="reward-list">' + rowsHtml + '</div>' +
+      achAlertHtml +
+      shareBlockHtml +
       '<div class="win-actions">' +
         nextBtnHtml +
         '<button type="button" id="btn-win-map" class="btn-secondary">К карте уровней</button>' +
@@ -1008,6 +1424,26 @@
 
     openModal('modal-win');
 
+    var shareBtn = $('btn-win-share');
+    if (shareBtn && shareTextToUse) {
+      shareBtn.onclick = function () { shareResultText(shareTextToUse); };
+    }
+    var copyBtn = $('btn-win-copy');
+    if (copyBtn && shareTextToUse) {
+      copyBtn.onclick = function () {
+        var link = (State.CONFIG && State.CONFIG.shareUrl) ? '\n' + State.CONFIG.shareUrl : '';
+        copyResultText(shareTextToUse + link);
+      };
+    }
+    var achBtn = $('btn-win-ach');
+    if (achBtn) {
+      achBtn.onclick = function () {
+        closeModal('modal-win');
+        showScreen('map');
+        renderProfileModal();
+        openModal('modal-profile');
+      };
+    }
     var nextBtn = $('btn-win-next');
     if (nextBtn) {
       nextBtn.onclick = function () {
@@ -1144,7 +1580,7 @@
     for (var t = 0; t < targets.length; t++) {
       revealCellWithGlow(targets[t][0], targets[t][1]);
     }
-    syncLockedWords(false);
+    syncLockedWords(false, true);
     scheduleDraftSave();
 
     if (!checkBoardCompletion(false)) {
@@ -1199,13 +1635,11 @@
       var alt = btn.getAttribute('data-alt');
       if (!ch) return;
 
-      // Instant input on pointerdown for zero lag!
       inputLetter(ch);
 
       var entry = { btn: btn, ch: ch, alt: alt, longTimer: null };
       if (alt) {
         entry.longTimer = setTimeout(function () {
-          // Replace the just-typed base letter with alt (Ь -> Ъ; Е -> Ё normalized to Е)
           btn.setAttribute('data-preview', alt);
           if (alt === 'Ъ') {
             handleBackspace();
@@ -1237,7 +1671,6 @@
     if (backHoldInterval) { clearInterval(backHoldInterval); backHoldInterval = null; }
   }
 
-  // Physical desktop keyboard support for easy testing on PC
   function bindPhysicalKeyboard() {
     window.addEventListener('keydown', function (e) {
       if ($('screen-game').style.display !== 'flex') return;
@@ -1278,6 +1711,9 @@
         '<button type="button" class="admin-btn" data-adm="skip50h">Пропуск 50ч (Щит)</button>' +
         '<button type="button" class="admin-btn" data-adm="addShield">+1 Щит серии</button>' +
         '<button type="button" class="admin-btn" data-adm="resetWeek">Сброс недели</button>' +
+        '<button type="button" class="admin-btn" data-adm="resetWager">Сброс лимита ставок</button>' +
+        '<button type="button" class="admin-btn" data-adm="resetDailyPuz">Сброс Кроссворда дня</button>' +
+        '<button type="button" class="admin-btn full" data-adm="resetAch">Сбросить достижения</button>' +
         '<button type="button" class="admin-btn full" data-adm="resetShop">Сбросить покупки и ключи</button>' +
         '<button type="button" class="admin-btn full" data-adm="audit">Проверить ' + Dict.TOTAL_LEVELS + ' ур. (повторы/темы/фигуры)</button>' +
         '<button type="button" class="admin-btn full danger" id="btn-adm-fullreset" data-adm="fullReset">Полный сброс прогресса</button>' +
@@ -1341,6 +1777,25 @@
       State.save();
       renderDailyCard();
       showToast('Неделя сброшена');
+    } else if (act === 'resetWager') {
+      State.resetWagerLimits();
+      updateWagerButton();
+      showToast('Лимит и кулдаун ставок сброшены (6/6)');
+    } else if (act === 'resetDailyPuz') {
+      var today = State.getLocalDateKey();
+      s.dailyPuzzle.lastDate = '';
+      s.dailyPuzzle.lastTimeSec = 0;
+      s.dailyPuzzle.lastClean = false;
+      s.dailyPuzzle.history = s.dailyPuzzle.history.filter(function (d) { return d !== today; });
+      State.clearDailyDraft();
+      State.save();
+      renderDailyPuzzleCard();
+      showToast('Кроссворд дня снова доступен');
+    } else if (act === 'resetAch') {
+      s.claimedAchievements = [];
+      State.save();
+      updateProfileBadge();
+      showToast('Полученные достижения сброшены');
     } else if (act === 'resetShop') {
       s.palette = 'graphite';
       s.ownedPalettes = ['graphite', 'paper'];
@@ -1398,12 +1853,14 @@
 
   // ==================== EVENT BINDINGS ====================
   function bindStaticIcons() {
+    $('profile-ico').innerHTML = Icons.svgIcon('award', 19);
     $('btn-open-shop').innerHTML = Icons.svgIcon('palette', 19);
     $('btn-back').innerHTML = Icons.svgIcon('back', 20);
     $('game-coin-ico').innerHTML = Icons.coinSVG(16);
     $('btn-hint-toggle').innerHTML = Icons.svgIcon('bulb', 19);
     $('btn-clue-prev').innerHTML = Icons.svgIcon('prev', 20);
     $('btn-clue-next').innerHTML = Icons.svgIcon('next', 20);
+    $('profile-title-ico').innerHTML = Icons.svgIcon('award', 18);
     $('shop-title-ico').innerHTML = Icons.svgIcon('palette', 18);
     $('wager-title-ico').innerHTML = Icons.svgIcon('flame', 18);
 
@@ -1415,13 +1872,31 @@
   }
 
   function bindEvents() {
-    // Open shop
+    $('btn-open-profile').onclick = function () {
+      renderProfileModal();
+      openModal('modal-profile');
+    };
+
     $('btn-open-shop').onclick = function () {
       renderShopModal();
       openModal('modal-shop');
     };
 
-    // Close modals by button or backdrop click
+    // Claim achievement reward
+    $('profile-body').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-claim-ach]');
+      if (!btn) return;
+      var id = btn.getAttribute('data-claim-ach');
+      var res = Achievements.claim(id);
+      if (res.ok) {
+        haptic('ok');
+        updateCoinDisplays('pop');
+        updateProfileBadge();
+        renderProfileModal();
+        showToast('«' + res.title + '»: +' + res.reward + ' монет');
+      }
+    });
+
     document.addEventListener('click', function (e) {
       var closeBtn = e.target.closest('[data-close-modal]');
       if (closeBtn) {
@@ -1433,7 +1908,6 @@
         return;
       }
 
-      // Close hint menu if tapping outside
       var hm = $('hint-menu');
       if (hm && hm.classList.contains('open')) {
         if (!e.target.closest('#hint-menu') && !e.target.closest('#btn-hint-toggle')) {
@@ -1442,7 +1916,6 @@
       }
     });
 
-    // Stages list delegation (toggle stage, unlock early key, open level)
     $('stages-list').addEventListener('click', function (e) {
       var unlockBtn = e.target.closest('[data-unlock-stage]');
       if (unlockBtn) {
@@ -1488,7 +1961,6 @@
       }
     });
 
-    // Shop tabs & purchases
     var shopModal = $('modal-shop');
     shopModal.addEventListener('click', function (e) {
       var tab = e.target.closest('[data-shop-tab]');
@@ -1534,19 +2006,18 @@
         State.save();
         applyVisualStyle();
         updateCoinDisplays('pop');
+        updateProfileBadge();
         renderShopModal();
         haptic('ok');
         showToast('Куплено и применено!');
       }
     });
 
-    // Wager modal start
     $('wager-body').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-start-wager]');
       if (btn) startWager(btn.getAttribute('data-start-wager'));
     });
 
-    // Game controls
     $('btn-back').onclick = function () {
       if (currentPuzzle && currentPuzzle.isWager && !puzzleSolved) {
         var now = Date.now();
@@ -1608,7 +2079,6 @@
       if (btn) handleAdminAction(btn.getAttribute('data-adm'));
     });
 
-    // Resize & visibility listeners
     window.addEventListener('resize', updateGridSize);
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(function () { updateGridSize(); });
@@ -1652,7 +2122,7 @@
 
       var streakStatus = State.checkDailyStreakExpiry();
       renderMap();
-      startDailyTimer();
+      startMainTimer();
 
       if (streakStatus === 'shield_used') {
         setTimeout(function () {

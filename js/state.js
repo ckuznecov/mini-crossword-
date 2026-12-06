@@ -6,9 +6,16 @@
   var STORAGE_KEY = 'crossly_v1_state';
   var LEGACY_KEY = 'crossly_state';
   var DRAFT_PREFIX = 'crossly_draft_';
+  var DAILY_DRAFT_KEY = 'crossly_daily_draft';
 
   var DAY_MS = 24 * 60 * 60 * 1000;
   var EXPIRE_MS = 48 * 60 * 60 * 1000;
+
+  // Укажите ссылку на ваш Telegram Mini App (например: 'https://t.me/your_bot/app'),
+  // чтобы она автоматически прикреплялась при отправке результата друзьям.
+  var CONFIG = {
+    shareUrl: ''
+  };
 
   var ECONOMY = {
     startCoins: 30,
@@ -16,6 +23,10 @@
     dailyRewards: [10, 15, 20, 25, 30, 40, 75],
     shieldCost: 75,
     maxShields: 2,
+    dailyPuzzleReward: 25,
+    dailyPuzzleCleanBonus: 10,
+    wagerMaxPerDay: 6,
+    wagerCooldownMs: 2 * 60 * 60 * 1000,
     wagerTiers: [
       { id: 'w6', size: 6, label: '6×6', desc: 'Средняя сетка', stake: 25, prize: 50 },
       { id: 'w7', size: 7, label: '7×7', desc: 'Плотная сетка', stake: 40, prize: 80 },
@@ -58,9 +69,47 @@
     { min: 90, title: 'Легенда слов' }
   ];
 
+  var MONTHS_GEN = [
+    'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+    'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'
+  ];
+
+  function pad2(n) { return n < 10 ? '0' + n : String(n); }
+
+  function getLocalDateKey(ts) {
+    var d = typeof ts === 'number' ? new Date(ts) : new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  function getYesterdayDateKey() {
+    var d = new Date();
+    d.setDate(d.getDate() - 1);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  function getMsUntilMidnight() {
+    var now = new Date();
+    var next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+    return Math.max(0, next.getTime() - now.getTime());
+  }
+
+  function formatDateRu(dateKey) {
+    var parts = String(dateKey || '').split('-');
+    if (parts.length !== 3) return dateKey;
+    var mIdx = Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1));
+    var day = parseInt(parts[2], 10) || 1;
+    return day + ' ' + MONTHS_GEN[mIdx];
+  }
+
+  function formatDateDot(dateKey) {
+    var parts = String(dateKey || '').split('-');
+    if (parts.length !== 3) return dateKey;
+    return parts[2] + '.' + parts[1] + '.' + parts[0];
+  }
+
   function defaultState() {
     return {
-      v: 2,
+      v: 3,
       coins: ECONOMY.startCoins,
       completed: [],
       cleanLevels: [],
@@ -76,7 +125,29 @@
       fontStyle: 'standard',
       ownedFonts: ['standard'],
       unlimitedCoins: false,
-      unlockAll: false
+      unlockAll: false,
+      stats: {
+        wordsSolved: 0,
+        cleanStreak: 0,
+        bestCleanStreak: 0,
+        wagersPlayed: 0,
+        wagersWon: 0,
+        dailySolved: 0,
+        dailyStreak: 0,
+        bestDailyStreak: 0
+      },
+      dailyPuzzle: {
+        lastDate: '',
+        lastTimeSec: 0,
+        lastClean: false,
+        history: []
+      },
+      wager: {
+        date: '',
+        usedToday: 0,
+        lastStartTs: 0
+      },
+      claimedAchievements: []
     };
   }
 
@@ -111,19 +182,32 @@
     return out;
   }
 
+  function nonNegInt(v, fallback) {
+    var n = Number(v);
+    return (typeof n === 'number' && isFinite(n) && n >= 0) ? Math.floor(n) : (fallback || 0);
+  }
+
   function sanitizeState(raw) {
     var def = defaultState();
     if (!raw || typeof raw !== 'object') return def;
+
+    var rawStats = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
+    var rawDP = raw.dailyPuzzle && typeof raw.dailyPuzzle === 'object' ? raw.dailyPuzzle : {};
+    var rawWager = raw.wager && typeof raw.wager === 'object' ? raw.wager : {};
+
+    var dpHistory = uniqStrings(rawDP.history, []);
+    if (dpHistory.length > 60) dpHistory = dpHistory.slice(dpHistory.length - 60);
+
     var s = {
-      v: 2,
+      v: 3,
       coins: typeof raw.coins === 'number' && isFinite(raw.coins) && raw.coins >= 0 ? Math.floor(raw.coins) : def.coins,
       completed: uniqSortedNums(raw.completed || raw.completedLevels),
       cleanLevels: uniqSortedNums(raw.cleanLevels),
       unlockedStages: uniqSortedNums((raw.unlockedStages || []).concat([1])),
-      dailyDay: Math.max(0, Math.min(6, Math.floor(Number(raw.dailyDay) || 0))),
-      weekNum: Math.max(1, Math.floor(Number(raw.weekNum) || 1)),
-      lastDailyTs: Number(raw.lastDailyTs) > 0 ? Number(raw.lastDailyTs) : 0,
-      shields: Math.max(0, Math.min(ECONOMY.maxShields, Math.floor(Number(raw.shields) || 0))),
+      dailyDay: Math.max(0, Math.min(6, nonNegInt(raw.dailyDay, 0))),
+      weekNum: Math.max(1, nonNegInt(raw.weekNum, 1)),
+      lastDailyTs: nonNegInt(raw.lastDailyTs, 0),
+      shields: Math.max(0, Math.min(ECONOMY.maxShields, nonNegInt(raw.shields, 0))),
       palette: typeof raw.palette === 'string' ? raw.palette : def.palette,
       ownedPalettes: uniqStrings(raw.ownedPalettes, ['graphite', 'paper']),
       tileStyle: typeof raw.tileStyle === 'string' ? raw.tileStyle : def.tileStyle,
@@ -131,8 +215,31 @@
       fontStyle: typeof raw.fontStyle === 'string' ? raw.fontStyle : def.fontStyle,
       ownedFonts: uniqStrings(raw.ownedFonts, ['standard']),
       unlimitedCoins: !!raw.unlimitedCoins,
-      unlockAll: !!raw.unlockAll
+      unlockAll: !!raw.unlockAll,
+      stats: {
+        wordsSolved: nonNegInt(rawStats.wordsSolved, 0),
+        cleanStreak: nonNegInt(rawStats.cleanStreak, 0),
+        bestCleanStreak: nonNegInt(rawStats.bestCleanStreak, 0),
+        wagersPlayed: nonNegInt(rawStats.wagersPlayed, 0),
+        wagersWon: nonNegInt(rawStats.wagersWon, 0),
+        dailySolved: nonNegInt(rawStats.dailySolved, dpHistory.length),
+        dailyStreak: nonNegInt(rawStats.dailyStreak, 0),
+        bestDailyStreak: nonNegInt(rawStats.bestDailyStreak, 0)
+      },
+      dailyPuzzle: {
+        lastDate: typeof rawDP.lastDate === 'string' ? rawDP.lastDate : '',
+        lastTimeSec: nonNegInt(rawDP.lastTimeSec, 0),
+        lastClean: !!rawDP.lastClean,
+        history: dpHistory
+      },
+      wager: {
+        date: typeof rawWager.date === 'string' ? rawWager.date : '',
+        usedToday: Math.min(ECONOMY.wagerMaxPerDay, nonNegInt(rawWager.usedToday, 0)),
+        lastStartTs: nonNegInt(rawWager.lastStartTs, 0)
+      },
+      claimedAchievements: uniqStrings(raw.claimedAchievements, [])
     };
+
     if (s.ownedPalettes.indexOf(s.palette) === -1) s.palette = 'graphite';
     if (s.ownedTiles.indexOf(s.tileStyle) === -1) s.tileStyle = 'classic';
     if (s.ownedFonts.indexOf(s.fontStyle) === -1) s.fontStyle = 'standard';
@@ -202,7 +309,6 @@
         if (err || !val) return;
         try {
           var remote = sanitizeState(JSON.parse(val));
-          // Merge progress safely (union of completed, stars, unlocks, shop items; max coins if remote ahead)
           var merged = sanitizeState(data);
           merged.completed = uniqSortedNums(merged.completed.concat(remote.completed));
           merged.cleanLevels = uniqSortedNums(merged.cleanLevels.concat(remote.cleanLevels));
@@ -210,6 +316,26 @@
           merged.ownedPalettes = uniqStrings(merged.ownedPalettes, remote.ownedPalettes);
           merged.ownedTiles = uniqStrings(merged.ownedTiles, remote.ownedTiles);
           merged.ownedFonts = uniqStrings(merged.ownedFonts, remote.ownedFonts);
+          merged.claimedAchievements = uniqStrings(merged.claimedAchievements, remote.claimedAchievements);
+
+          merged.stats.wordsSolved = Math.max(merged.stats.wordsSolved, remote.stats.wordsSolved);
+          merged.stats.bestCleanStreak = Math.max(merged.stats.bestCleanStreak, remote.stats.bestCleanStreak);
+          merged.stats.wagersPlayed = Math.max(merged.stats.wagersPlayed, remote.stats.wagersPlayed);
+          merged.stats.wagersWon = Math.max(merged.stats.wagersWon, remote.stats.wagersWon);
+          merged.stats.dailySolved = Math.max(merged.stats.dailySolved, remote.stats.dailySolved);
+          merged.stats.bestDailyStreak = Math.max(merged.stats.bestDailyStreak, remote.stats.bestDailyStreak);
+          merged.dailyPuzzle.history = uniqStrings(merged.dailyPuzzle.history, remote.dailyPuzzle.history);
+          if (remote.dailyPuzzle.lastDate > merged.dailyPuzzle.lastDate) {
+            merged.dailyPuzzle.lastDate = remote.dailyPuzzle.lastDate;
+            merged.dailyPuzzle.lastTimeSec = remote.dailyPuzzle.lastTimeSec;
+            merged.dailyPuzzle.lastClean = remote.dailyPuzzle.lastClean;
+            merged.stats.dailyStreak = Math.max(merged.stats.dailyStreak, remote.stats.dailyStreak);
+          }
+
+          if (remote.wager.lastStartTs > merged.wager.lastStartTs) {
+            merged.wager = remote.wager;
+          }
+
           if (remote.completed.length > data.completed.length) {
             merged.coins = Math.max(merged.coins, remote.coins);
             merged.dailyDay = remote.dailyDay;
@@ -300,6 +426,13 @@
     return total;
   }
 
+  function recordWordsSolved(count) {
+    var c = Math.max(0, Math.floor(Number(count) || 0));
+    if (c <= 0) return;
+    data.stats.wordsSolved += c;
+    save();
+  }
+
   function recordLevelWin(lvl, usedHint) {
     var Dict = window.CROSSLY.Dict;
     var stage = Dict.getStageForLevel(lvl);
@@ -315,9 +448,16 @@
       data.completed = uniqSortedNums(data.completed.concat([lvl]));
       baseCoins = stage.baseReward;
       if (isThematic) themeBonus = stage.baseReward;
-      // Auto-unlock next stage if we finished the last level of current stage
       if (lvl === stage.end && stage.id < Dict.STAGES.length) {
         data.unlockedStages = uniqSortedNums(data.unlockedStages.concat([stage.id + 1]));
+      }
+      if (usedHint) {
+        data.stats.cleanStreak = 0;
+      } else {
+        data.stats.cleanStreak += 1;
+        if (data.stats.cleanStreak > data.stats.bestCleanStreak) {
+          data.stats.bestCleanStreak = data.stats.cleanStreak;
+        }
       }
     }
     if (firstClean) {
@@ -339,13 +479,153 @@
     };
   }
 
+  // ==================== DAILY PUZZLE (SHARED BY DATE) ====================
+  function isDailyPuzzleDone(dateKey) {
+    var key = dateKey || getLocalDateKey();
+    return data.dailyPuzzle.lastDate === key || data.dailyPuzzle.history.indexOf(key) !== -1;
+  }
+
+  function getDailyPuzzleStatus() {
+    var today = getLocalDateKey();
+    var yesterday = getYesterdayDateKey();
+    var done = isDailyPuzzleDone(today);
+    var streak = data.stats.dailyStreak;
+    if (!done && data.dailyPuzzle.lastDate && data.dailyPuzzle.lastDate !== yesterday) {
+      streak = 0;
+    }
+    return {
+      dateKey: today,
+      dateRu: formatDateRu(today),
+      dateDot: formatDateDot(today),
+      done: done,
+      timeSec: done ? data.dailyPuzzle.lastTimeSec : 0,
+      clean: done ? !!data.dailyPuzzle.lastClean : false,
+      streak: streak,
+      bestStreak: data.stats.bestDailyStreak,
+      msUntilNext: getMsUntilMidnight()
+    };
+  }
+
+  function recordDailyPuzzleWin(dateKey, timeSec, usedHint) {
+    var key = dateKey || getLocalDateKey();
+    var already = isDailyPuzzleDone(key);
+    var sec = Math.max(1, Math.floor(Number(timeSec) || 1));
+    var baseCoins = 0;
+    var cleanCoins = 0;
+
+    if (!already) {
+      var yest = getYesterdayDateKey();
+      if (data.dailyPuzzle.lastDate === yest) {
+        data.stats.dailyStreak += 1;
+      } else {
+        data.stats.dailyStreak = 1;
+      }
+      if (data.stats.dailyStreak > data.stats.bestDailyStreak) {
+        data.stats.bestDailyStreak = data.stats.dailyStreak;
+      }
+      data.stats.dailySolved += 1;
+      data.dailyPuzzle.lastDate = key;
+      data.dailyPuzzle.lastTimeSec = sec;
+      data.dailyPuzzle.lastClean = !usedHint;
+      data.dailyPuzzle.history = uniqStrings(data.dailyPuzzle.history.concat([key]), []);
+      if (data.dailyPuzzle.history.length > 60) {
+        data.dailyPuzzle.history = data.dailyPuzzle.history.slice(data.dailyPuzzle.history.length - 60);
+      }
+
+      if (usedHint) {
+        data.stats.cleanStreak = 0;
+      } else {
+        data.stats.cleanStreak += 1;
+        if (data.stats.cleanStreak > data.stats.bestCleanStreak) {
+          data.stats.bestCleanStreak = data.stats.cleanStreak;
+        }
+      }
+
+      baseCoins = ECONOMY.dailyPuzzleReward;
+      if (!usedHint) cleanCoins = ECONOMY.dailyPuzzleCleanBonus;
+      data.coins += baseCoins + cleanCoins;
+      save();
+    }
+
+    return {
+      already: already,
+      baseCoins: baseCoins,
+      cleanCoins: cleanCoins,
+      totalEarned: baseCoins + cleanCoins,
+      timeSec: sec,
+      clean: !usedHint,
+      streak: data.stats.dailyStreak
+    };
+  }
+
+  // ==================== WAGER LIMIT (6/DAY + 2H COOLDOWN) ====================
+  function getWagerStatus() {
+    var now = Date.now();
+    var today = getLocalDateKey(now);
+    var usedToday = (data.wager.date === today) ? data.wager.usedToday : 0;
+    var leftToday = Math.max(0, ECONOMY.wagerMaxPerDay - usedToday);
+    var cooldownMs = data.wager.lastStartTs > 0
+      ? Math.max(0, (data.wager.lastStartTs + ECONOMY.wagerCooldownMs) - now)
+      : 0;
+
+    var canPlay = true;
+    var reason = 'ok';
+    var waitMs = 0;
+
+    if (usedToday >= ECONOMY.wagerMaxPerDay) {
+      canPlay = false;
+      reason = 'daily_limit';
+      waitMs = getMsUntilMidnight();
+    } else if (cooldownMs > 0) {
+      canPlay = false;
+      reason = 'cooldown';
+      waitMs = cooldownMs;
+    }
+
+    return {
+      canPlay: canPlay,
+      reason: reason,
+      waitMs: waitMs,
+      usedToday: usedToday,
+      leftToday: leftToday,
+      maxPerDay: ECONOMY.wagerMaxPerDay
+    };
+  }
+
+  function consumeWagerAttempt() {
+    var now = Date.now();
+    var today = getLocalDateKey(now);
+    if (data.wager.date !== today) {
+      data.wager.date = today;
+      data.wager.usedToday = 0;
+    }
+    data.wager.usedToday = Math.min(ECONOMY.wagerMaxPerDay, data.wager.usedToday + 1);
+    data.wager.lastStartTs = now;
+    data.stats.wagersPlayed += 1;
+    save();
+  }
+
+  function recordWagerWin() {
+    data.stats.wagersWon += 1;
+    data.stats.cleanStreak += 1;
+    if (data.stats.cleanStreak > data.stats.bestCleanStreak) {
+      data.stats.bestCleanStreak = data.stats.cleanStreak;
+    }
+    save();
+  }
+
+  function resetWagerLimits() {
+    data.wager = { date: '', usedToday: 0, lastStartTs: 0 };
+    save();
+  }
+
+  // ==================== DAILY GIFT CALENDAR (7 DAYS + SHIELD) ====================
   function checkDailyStreakExpiry() {
     if (!data.lastDailyTs) return 'ok';
     var elapsed = Date.now() - data.lastDailyTs;
     if (elapsed >= EXPIRE_MS) {
       if (data.shields > 0) {
         data.shields -= 1;
-        // Shift lastDailyTs so gift is immediately claimable while preserving dailyDay
         data.lastDailyTs = Date.now() - DAY_MS - 1000;
         save();
         return 'shield_used';
@@ -420,6 +700,7 @@
     return { ok: true };
   }
 
+  // ==================== DRAFTS ====================
   function loadDraft(lvl, sig) {
     if (!lvl) return null;
     try {
@@ -447,9 +728,33 @@
     } catch (e) {}
   }
 
+  function loadDailyDraft(dateKey, sig) {
+    try {
+      var raw = localStorage.getItem(DAILY_DRAFT_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || parsed.dateKey !== dateKey || parsed.sig !== sig) return null;
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveDailyDraft(payload) {
+    try {
+      localStorage.setItem(DAILY_DRAFT_KEY, JSON.stringify(payload));
+    } catch (e) {}
+  }
+
+  function clearDailyDraft() {
+    try {
+      localStorage.removeItem(DAILY_DRAFT_KEY);
+    } catch (e) {}
+  }
+
   function clearAllDrafts() {
     try {
-      var toRemove = [];
+      var toRemove = [DAILY_DRAFT_KEY];
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
         if (k && k.indexOf(DRAFT_PREFIX) === 0) toRemove.push(k);
@@ -469,6 +774,7 @@
   loadLocal();
 
   window.CROSSLY.State = {
+    CONFIG: CONFIG,
     ECONOMY: ECONOMY,
     SHOP: SHOP,
     get: function () { return data; },
@@ -484,7 +790,18 @@
     isStageUnlocked: isStageUnlocked,
     isLevelUnlocked: isLevelUnlocked,
     getNextPlayableLevel: getNextPlayableLevel,
+    recordWordsSolved: recordWordsSolved,
     recordLevelWin: recordLevelWin,
+    getLocalDateKey: getLocalDateKey,
+    formatDateRu: formatDateRu,
+    formatDateDot: formatDateDot,
+    isDailyPuzzleDone: isDailyPuzzleDone,
+    getDailyPuzzleStatus: getDailyPuzzleStatus,
+    recordDailyPuzzleWin: recordDailyPuzzleWin,
+    getWagerStatus: getWagerStatus,
+    consumeWagerAttempt: consumeWagerAttempt,
+    recordWagerWin: recordWagerWin,
+    resetWagerLimits: resetWagerLimits,
     checkDailyStreakExpiry: checkDailyStreakExpiry,
     getDailyStatus: getDailyStatus,
     claimDailyReward: claimDailyReward,
@@ -493,6 +810,9 @@
     loadDraft: loadDraft,
     saveDraft: saveDraft,
     clearDraft: clearDraft,
+    loadDailyDraft: loadDailyDraft,
+    saveDailyDraft: saveDailyDraft,
+    clearDailyDraft: clearDailyDraft,
     fullReset: fullReset,
     DAY_MS: DAY_MS
   };

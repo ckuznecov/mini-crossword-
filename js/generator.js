@@ -266,6 +266,8 @@
       theme: meta.theme || null,
       isWager: !!meta.isWager,
       wagerTier: meta.wagerTier || null,
+      isDaily: !!meta.isDaily,
+      dailyDate: meta.dailyDate || '',
       grid: grid,
       words: words,
       cellNums: cellNums,
@@ -554,10 +556,40 @@
     };
   }
 
+  function hashString32(str) {
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  var dailyCache = {};
+
+  function buildDailyPuzzle(dateKey) {
+    var key = String(dateKey || '2026-01-01');
+    if (dailyCache[key]) return dailyCache[key];
+    var Dict = window.CROSSLY.Dict;
+    var sz = 7;
+    var target = 8;
+    var seed = hashString32('CROSSLY_DAILY_V1_' + key) || 987654321;
+    var res = runLayoutEngine(sz, target, seed, false, Dict.CATEGORIES, {}, 24);
+    var puz = finalizePuzzle(
+      { level: 0, isThematic: false, theme: null, isWager: false, isDaily: true, dailyDate: key },
+      sz,
+      res.grid,
+      res.placed
+    );
+    dailyCache[key] = puz;
+    return puz;
+  }
+
   window.CROSSLY.Generator = {
     getLevel: getLevel,
     ensureLevelsUpTo: ensureLevelsUpTo,
     buildWagerPuzzle: buildWagerPuzzle,
+    buildDailyPuzzle: buildDailyPuzzle,
     hasForbiddenShape: hasForbiddenShape,
     auditAllLevels: auditAllLevels
   };
