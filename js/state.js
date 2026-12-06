@@ -1,0 +1,499 @@
+(function () {
+  'use strict';
+  window.CROSSLY = window.CROSSLY || {};
+
+  var ADMIN_IDS = [1898038424];
+  var STORAGE_KEY = 'crossly_v1_state';
+  var LEGACY_KEY = 'crossly_state';
+  var DRAFT_PREFIX = 'crossly_draft_';
+
+  var DAY_MS = 24 * 60 * 60 * 1000;
+  var EXPIRE_MS = 48 * 60 * 60 * 1000;
+
+  var ECONOMY = {
+    startCoins: 30,
+    hints: { letter: 25, three: 60, word: 90 },
+    dailyRewards: [10, 15, 20, 25, 30, 40, 75],
+    shieldCost: 75,
+    maxShields: 2,
+    wagerTiers: [
+      { id: 'w6', size: 6, label: '6×6', desc: 'Средняя сетка', stake: 25, prize: 50 },
+      { id: 'w7', size: 7, label: '7×7', desc: 'Плотная сетка', stake: 40, prize: 80 },
+      { id: 'w8', size: 8, label: '8×8', desc: 'Сложный вызов', stake: 60, prize: 120 },
+      { id: 'w9', size: 9, label: '9×9', desc: 'Для мастеров',  stake: 80, prize: 160 }
+    ]
+  };
+
+  var SHOP = {
+    palettes: [
+      { id: 'graphite', name: 'Графит',      price: 0,   swatches: ['#15171c', '#e6a84c', '#3c8d62'] },
+      { id: 'paper',    name: 'Бумага',      price: 0,   swatches: ['#f5f1e8', '#c87d20', '#2e7d52'] },
+      { id: 'emerald',  name: 'Изумруд',     price: 150, swatches: ['#0f1c18', '#56c28f', '#d9a441'] },
+      { id: 'midnight', name: 'Полуночный',  price: 220, swatches: ['#0e1424', '#60a5fa', '#34d399'] },
+      { id: 'amethyst', name: 'Аметист',     price: 300, swatches: ['#1a1324', '#c084fc', '#4ade80'] },
+      { id: 'obsidian', name: 'Обсидиан',    price: 450, swatches: ['#0b0b0d', '#f472b6', '#34d399'] },
+      { id: 'gold',     name: 'Золотой век', price: 600, swatches: ['#17130d', '#f5c451', '#52b788'] }
+    ],
+    tiles: [
+      { id: 'classic',  name: 'Классика', price: 0,   desc: 'Строгие ровные грани' },
+      { id: 'soft',     name: 'Мягкие',   price: 120, desc: 'Скругленные уютные клетки' },
+      { id: 'glass',    name: 'Стекло',   price: 250, desc: 'Легкий глянец и глубина' },
+      { id: 'scrabble', name: 'Фишки',    price: 400, desc: 'Объемные костяшки с тенью' },
+      { id: 'neon',     name: 'Неон',     price: 550, desc: 'Светящийся акцентный контур' }
+    ],
+    fonts: [
+      { id: 'standard', name: 'Стандарт',  price: 0,   sample: 'АБВ' },
+      { id: 'serif',    name: 'Газетный',  price: 150, sample: 'АБВ' },
+      { id: 'mono',     name: 'Машинка',   price: 250, sample: 'АБВ' },
+      { id: 'round',    name: 'Округлый',  price: 350, sample: 'АБВ' }
+    ]
+  };
+
+  var RANKS = [
+    { min: 0,  title: 'Новичок' },
+    { min: 5,  title: 'Знаток' },
+    { min: 15, title: 'Эрудит' },
+    { min: 35, title: 'Мастер слов' },
+    { min: 60, title: 'Гроссмейстер' },
+    { min: 90, title: 'Легенда слов' }
+  ];
+
+  function defaultState() {
+    return {
+      v: 2,
+      coins: ECONOMY.startCoins,
+      completed: [],
+      cleanLevels: [],
+      unlockedStages: [1],
+      dailyDay: 0,
+      weekNum: 1,
+      lastDailyTs: 0,
+      shields: 0,
+      palette: 'graphite',
+      ownedPalettes: ['graphite', 'paper'],
+      tileStyle: 'classic',
+      ownedTiles: ['classic'],
+      fontStyle: 'standard',
+      ownedFonts: ['standard'],
+      unlimitedCoins: false,
+      unlockAll: false
+    };
+  }
+
+  var data = defaultState();
+
+  function uniqSortedNums(arr) {
+    var map = {};
+    var out = [];
+    if (!Array.isArray(arr)) return out;
+    for (var i = 0; i < arr.length; i++) {
+      var n = Number(arr[i]);
+      if (n > 0 && !map[n]) {
+        map[n] = true;
+        out.push(n);
+      }
+    }
+    out.sort(function (a, b) { return a - b; });
+    return out;
+  }
+
+  function uniqStrings(arr, fallback) {
+    var map = {};
+    var out = [];
+    var src = (Array.isArray(arr) ? arr : []).concat(fallback || []);
+    for (var i = 0; i < src.length; i++) {
+      var s = String(src[i] || '');
+      if (s && !map[s]) {
+        map[s] = true;
+        out.push(s);
+      }
+    }
+    return out;
+  }
+
+  function sanitizeState(raw) {
+    var def = defaultState();
+    if (!raw || typeof raw !== 'object') return def;
+    var s = {
+      v: 2,
+      coins: typeof raw.coins === 'number' && isFinite(raw.coins) && raw.coins >= 0 ? Math.floor(raw.coins) : def.coins,
+      completed: uniqSortedNums(raw.completed || raw.completedLevels),
+      cleanLevels: uniqSortedNums(raw.cleanLevels),
+      unlockedStages: uniqSortedNums((raw.unlockedStages || []).concat([1])),
+      dailyDay: Math.max(0, Math.min(6, Math.floor(Number(raw.dailyDay) || 0))),
+      weekNum: Math.max(1, Math.floor(Number(raw.weekNum) || 1)),
+      lastDailyTs: Number(raw.lastDailyTs) > 0 ? Number(raw.lastDailyTs) : 0,
+      shields: Math.max(0, Math.min(ECONOMY.maxShields, Math.floor(Number(raw.shields) || 0))),
+      palette: typeof raw.palette === 'string' ? raw.palette : def.palette,
+      ownedPalettes: uniqStrings(raw.ownedPalettes, ['graphite', 'paper']),
+      tileStyle: typeof raw.tileStyle === 'string' ? raw.tileStyle : def.tileStyle,
+      ownedTiles: uniqStrings(raw.ownedTiles, ['classic']),
+      fontStyle: typeof raw.fontStyle === 'string' ? raw.fontStyle : def.fontStyle,
+      ownedFonts: uniqStrings(raw.ownedFonts, ['standard']),
+      unlimitedCoins: !!raw.unlimitedCoins,
+      unlockAll: !!raw.unlockAll
+    };
+    if (s.ownedPalettes.indexOf(s.palette) === -1) s.palette = 'graphite';
+    if (s.ownedTiles.indexOf(s.tileStyle) === -1) s.tileStyle = 'classic';
+    if (s.ownedFonts.indexOf(s.fontStyle) === -1) s.fontStyle = 'standard';
+    return s;
+  }
+
+  function loadLocal() {
+    try {
+      var str = localStorage.getItem(STORAGE_KEY);
+      if (str) {
+        data = sanitizeState(JSON.parse(str));
+        return;
+      }
+      var legacy = localStorage.getItem(LEGACY_KEY);
+      if (legacy) {
+        var parsed = JSON.parse(legacy);
+        var migrated = defaultState();
+        migrated.completed = uniqSortedNums(parsed.completedLevels || parsed.completed);
+        data = sanitizeState(migrated);
+        saveLocal();
+      }
+    } catch (e) {
+      data = defaultState();
+    }
+  }
+
+  function saveLocal() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (e) {}
+  }
+
+  function getTG() {
+    return (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+  }
+
+  function canUseCloud() {
+    try {
+      var tg = getTG();
+      return !!(tg && tg.CloudStorage && typeof tg.isVersionAtLeast === 'function' && tg.isVersionAtLeast('6.9'));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function saveCloud() {
+    if (!canUseCloud()) return;
+    try {
+      getTG().CloudStorage.setItem(STORAGE_KEY, JSON.stringify(data), function () {});
+    } catch (e) {}
+  }
+
+  function save() {
+    saveLocal();
+    saveCloud();
+  }
+
+  function mergeWithCloud(onMerged) {
+    if (!canUseCloud()) return;
+    var finished = false;
+    var timer = setTimeout(function () { finished = true; }, 1000);
+    try {
+      getTG().CloudStorage.getItem(STORAGE_KEY, function (err, val) {
+        if (finished) return;
+        clearTimeout(timer);
+        finished = true;
+        if (err || !val) return;
+        try {
+          var remote = sanitizeState(JSON.parse(val));
+          // Merge progress safely (union of completed, stars, unlocks, shop items; max coins if remote ahead)
+          var merged = sanitizeState(data);
+          merged.completed = uniqSortedNums(merged.completed.concat(remote.completed));
+          merged.cleanLevels = uniqSortedNums(merged.cleanLevels.concat(remote.cleanLevels));
+          merged.unlockedStages = uniqSortedNums(merged.unlockedStages.concat(remote.unlockedStages));
+          merged.ownedPalettes = uniqStrings(merged.ownedPalettes, remote.ownedPalettes);
+          merged.ownedTiles = uniqStrings(merged.ownedTiles, remote.ownedTiles);
+          merged.ownedFonts = uniqStrings(merged.ownedFonts, remote.ownedFonts);
+          if (remote.completed.length > data.completed.length) {
+            merged.coins = Math.max(merged.coins, remote.coins);
+            merged.dailyDay = remote.dailyDay;
+            merged.weekNum = Math.max(merged.weekNum, remote.weekNum);
+            merged.lastDailyTs = Math.max(merged.lastDailyTs, remote.lastDailyTs);
+            merged.shields = Math.max(merged.shields, remote.shields);
+          }
+          data = merged;
+          saveLocal();
+          if (typeof onMerged === 'function') onMerged();
+        } catch (e2) {}
+      });
+    } catch (e) {
+      clearTimeout(timer);
+    }
+  }
+
+  function isAdmin() {
+    try {
+      var tg = getTG();
+      var uid = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? Number(tg.initDataUnsafe.user.id) : 0;
+      return ADMIN_IDS.indexOf(uid) !== -1;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function hasInfiniteCoins() {
+    return isAdmin() && !!data.unlimitedCoins;
+  }
+
+  function spendCoins(amount) {
+    var cost = Math.max(0, Math.floor(Number(amount) || 0));
+    if (hasInfiniteCoins()) return true;
+    if (data.coins < cost) return false;
+    data.coins -= cost;
+    save();
+    return true;
+  }
+
+  function addCoins(amount) {
+    var add = Math.max(0, Math.floor(Number(amount) || 0));
+    if (add <= 0) return;
+    data.coins += add;
+    save();
+  }
+
+  function getRank(completedCount) {
+    var cnt = typeof completedCount === 'number' ? completedCount : data.completed.length;
+    var title = RANKS[0].title;
+    for (var i = 0; i < RANKS.length; i++) {
+      if (cnt >= RANKS[i].min) title = RANKS[i].title;
+    }
+    return title;
+  }
+
+  function isCompleted(lvl) {
+    return data.completed.indexOf(lvl) !== -1;
+  }
+
+  function isClean(lvl) {
+    return data.cleanLevels.indexOf(lvl) !== -1;
+  }
+
+  function isStageUnlocked(stage) {
+    if (!stage) return false;
+    if (stage.id === 1) return true;
+    if (isAdmin() && data.unlockAll) return true;
+    if (data.unlockedStages.indexOf(stage.id) !== -1) return true;
+    if (isCompleted(stage.start - 1)) return true;
+    return false;
+  }
+
+  function isLevelUnlocked(lvl) {
+    if (lvl <= 1) return true;
+    if (isAdmin() && data.unlockAll) return true;
+    if (isCompleted(lvl) || isCompleted(lvl - 1)) return true;
+    var stage = window.CROSSLY.Dict.getStageForLevel(lvl);
+    if (stage && lvl === stage.start && isStageUnlocked(stage)) return true;
+    return false;
+  }
+
+  function getNextPlayableLevel() {
+    var total = window.CROSSLY.Dict.TOTAL_LEVELS;
+    for (var i = 1; i <= total; i++) {
+      if (!isCompleted(i) && isLevelUnlocked(i)) return i;
+    }
+    return total;
+  }
+
+  function recordLevelWin(lvl, usedHint) {
+    var Dict = window.CROSSLY.Dict;
+    var stage = Dict.getStageForLevel(lvl);
+    var isThematic = !!Dict.getThemeForLevel(lvl);
+    var firstClear = !isCompleted(lvl);
+    var firstClean = !usedHint && !isClean(lvl);
+
+    var baseCoins = 0;
+    var themeBonus = 0;
+    var cleanCoins = 0;
+
+    if (firstClear) {
+      data.completed = uniqSortedNums(data.completed.concat([lvl]));
+      baseCoins = stage.baseReward;
+      if (isThematic) themeBonus = stage.baseReward;
+      // Auto-unlock next stage if we finished the last level of current stage
+      if (lvl === stage.end && stage.id < Dict.STAGES.length) {
+        data.unlockedStages = uniqSortedNums(data.unlockedStages.concat([stage.id + 1]));
+      }
+    }
+    if (firstClean) {
+      data.cleanLevels = uniqSortedNums(data.cleanLevels.concat([lvl]));
+      cleanCoins = stage.cleanBonus;
+    }
+
+    var totalEarned = baseCoins + themeBonus + cleanCoins;
+    if (totalEarned > 0) data.coins += totalEarned;
+    save();
+
+    return {
+      firstClear: firstClear,
+      firstClean: firstClean,
+      baseCoins: baseCoins,
+      themeBonus: themeBonus,
+      cleanCoins: cleanCoins,
+      totalEarned: totalEarned
+    };
+  }
+
+  function checkDailyStreakExpiry() {
+    if (!data.lastDailyTs) return 'ok';
+    var elapsed = Date.now() - data.lastDailyTs;
+    if (elapsed >= EXPIRE_MS) {
+      if (data.shields > 0) {
+        data.shields -= 1;
+        // Shift lastDailyTs so gift is immediately claimable while preserving dailyDay
+        data.lastDailyTs = Date.now() - DAY_MS - 1000;
+        save();
+        return 'shield_used';
+      } else {
+        data.dailyDay = 0;
+        data.lastDailyTs = 0;
+        save();
+        return 'reset';
+      }
+    }
+    return 'ok';
+  }
+
+  function getDailyStatus() {
+    var now = Date.now();
+    var remaining = 0;
+    var canClaim = true;
+    if (data.lastDailyTs > 0) {
+      var nextTs = data.lastDailyTs + DAY_MS;
+      if (now < nextTs) {
+        canClaim = false;
+        remaining = nextTs - now;
+      }
+    }
+    return {
+      canClaim: canClaim,
+      remainingMs: remaining,
+      dayIndex: data.dailyDay,
+      weekNum: data.weekNum,
+      rewardAmount: ECONOMY.dailyRewards[data.dailyDay] || 10,
+      shields: data.shields
+    };
+  }
+
+  function claimDailyReward() {
+    var st = getDailyStatus();
+    if (!st.canClaim) return null;
+    var reward = ECONOMY.dailyRewards[data.dailyDay] || 10;
+    var claimedDay = data.dailyDay + 1;
+    var finishedWeek = (data.dailyDay >= 6);
+    data.coins += reward;
+    data.lastDailyTs = Date.now();
+    if (finishedWeek) {
+      data.dailyDay = 0;
+      data.weekNum += 1;
+    } else {
+      data.dailyDay += 1;
+    }
+    save();
+    return { reward: reward, claimedDay: claimedDay, finishedWeek: finishedWeek };
+  }
+
+  function buyShield() {
+    if (data.shields >= ECONOMY.maxShields) return { ok: false, reason: 'max' };
+    if (!spendCoins(ECONOMY.shieldCost)) return { ok: false, reason: 'coins' };
+    data.shields += 1;
+    save();
+    return { ok: true };
+  }
+
+  function unlockStageEarly(stageId) {
+    var Dict = window.CROSSLY.Dict;
+    var st = null;
+    for (var i = 0; i < Dict.STAGES.length; i++) {
+      if (Dict.STAGES[i].id === stageId) { st = Dict.STAGES[i]; break; }
+    }
+    if (!st) return { ok: false, reason: 'missing' };
+    if (isStageUnlocked(st)) return { ok: true, already: true };
+    if (!spendCoins(st.unlockCost)) return { ok: false, reason: 'coins' };
+    data.unlockedStages = uniqSortedNums(data.unlockedStages.concat([stageId]));
+    save();
+    return { ok: true };
+  }
+
+  function loadDraft(lvl, sig) {
+    if (!lvl) return null;
+    try {
+      var raw = localStorage.getItem(DRAFT_PREFIX + lvl);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || parsed.sig !== sig) return null;
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveDraft(lvl, payload) {
+    if (!lvl) return;
+    try {
+      localStorage.setItem(DRAFT_PREFIX + lvl, JSON.stringify(payload));
+    } catch (e) {}
+  }
+
+  function clearDraft(lvl) {
+    if (!lvl) return;
+    try {
+      localStorage.removeItem(DRAFT_PREFIX + lvl);
+    } catch (e) {}
+  }
+
+  function clearAllDrafts() {
+    try {
+      var toRemove = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(DRAFT_PREFIX) === 0) toRemove.push(k);
+      }
+      for (var j = 0; j < toRemove.length; j++) {
+        localStorage.removeItem(toRemove[j]);
+      }
+    } catch (e) {}
+  }
+
+  function fullReset() {
+    data = defaultState();
+    clearAllDrafts();
+    save();
+  }
+
+  loadLocal();
+
+  window.CROSSLY.State = {
+    ECONOMY: ECONOMY,
+    SHOP: SHOP,
+    get: function () { return data; },
+    save: save,
+    mergeWithCloud: mergeWithCloud,
+    isAdmin: isAdmin,
+    hasInfiniteCoins: hasInfiniteCoins,
+    spendCoins: spendCoins,
+    addCoins: addCoins,
+    getRank: getRank,
+    isCompleted: isCompleted,
+    isClean: isClean,
+    isStageUnlocked: isStageUnlocked,
+    isLevelUnlocked: isLevelUnlocked,
+    getNextPlayableLevel: getNextPlayableLevel,
+    recordLevelWin: recordLevelWin,
+    checkDailyStreakExpiry: checkDailyStreakExpiry,
+    getDailyStatus: getDailyStatus,
+    claimDailyReward: claimDailyReward,
+    buyShield: buyShield,
+    unlockStageEarly: unlockStageEarly,
+    loadDraft: loadDraft,
+    saveDraft: saveDraft,
+    clearDraft: clearDraft,
+    fullReset: fullReset,
+    DAY_MS: DAY_MS
+  };
+})();

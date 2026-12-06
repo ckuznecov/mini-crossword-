@@ -1,0 +1,564 @@
+(function () {
+  'use strict';
+  window.CROSSLY = window.CROSSLY || {};
+
+  var SWASTIKA_A = [
+    [1, 0, 1, 1, 1],
+    [1, 0, 1, 0, 0],
+    [1, 1, 1, 1, 1],
+    [0, 0, 1, 0, 1],
+    [1, 1, 1, 0, 1]
+  ];
+  var SWASTIKA_B = [
+    [1, 1, 1, 0, 1],
+    [0, 0, 1, 0, 1],
+    [1, 1, 1, 1, 1],
+    [1, 0, 1, 0, 0],
+    [1, 0, 1, 1, 1]
+  ];
+
+  var TARGET_NORMAL = { 5: 5, 6: 6, 7: 8, 8: 9, 9: 11, 10: 12 };
+  var TARGET_THEME  = { 5: 5, 6: 6, 7: 7, 8: 8, 9: 9,  10: 10 };
+
+  function mulberry32(seed) {
+    var a = (seed >>> 0);
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a) >>> 0;
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      t = t >>> 0;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function safeMod(i, n) {
+    if (!n || n <= 0) return 0;
+    return ((i % n) + n) % n;
+  }
+
+  function shuffleInPlace(arr, rng) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(rng() * (i + 1));
+      var tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  function checkMaskForbidden(mask, sz) {
+    if (sz < 5) return false;
+    for (var r0 = 0; r0 <= sz - 5; r0++) {
+      for (var c0 = 0; c0 <= sz - 5; c0++) {
+        var mA = 0;
+        var mB = 0;
+        for (var dr = 0; dr < 5; dr++) {
+          var row = mask[r0 + dr];
+          var sa = SWASTIKA_A[dr];
+          var sb = SWASTIKA_B[dr];
+          for (var dc = 0; dc < 5; dc++) {
+            var v = row[c0 + dc];
+            if (v === sa[dc]) mA++;
+            if (v === sb[dc]) mB++;
+          }
+        }
+        if (mA >= 22 || mB >= 22) return true;
+
+        // Chiral C4 rotational symmetry on 5x5 window
+        if (mask[r0 + 2][c0 + 2] === 1) {
+          var c4 = true;
+          for (var r1 = 0; r1 < 5 && c4; r1++) {
+            for (var c1 = 0; c1 < 5; c1++) {
+              if (mask[r0 + r1][c0 + c1] !== mask[r0 + c1][c0 + 4 - r1]) {
+                c4 = false;
+                break;
+              }
+            }
+          }
+          if (c4) {
+            var mirrorH = true;
+            for (var r2 = 0; r2 < 5 && mirrorH; r2++) {
+              for (var c2 = 0; c2 < 5; c2++) {
+                if (mask[r0 + r2][c0 + c2] !== mask[r0 + r2][c0 + 4 - c2]) {
+                  mirrorH = false;
+                  break;
+                }
+              }
+            }
+            if (!mirrorH) return true;
+          }
+        }
+
+        // 4-quadrant pinwheel arms around cross center
+        if (
+          mask[r0 + 2][c0 + 2] &&
+          mask[r0 + 1][c0 + 2] &&
+          mask[r0 + 3][c0 + 2] &&
+          mask[r0 + 2][c0 + 1] &&
+          mask[r0 + 2][c0 + 3]
+        ) {
+          var cw =
+            (mask[r0][c0 + 3] || mask[r0 + 1][c0 + 3]) && !mask[r0][c0 + 1] &&
+            (mask[r0 + 3][c0 + 4] || mask[r0 + 3][c0 + 3]) && !mask[r0 + 1][c0 + 4] &&
+            (mask[r0 + 4][c0 + 1] || mask[r0 + 3][c0 + 1]) && !mask[r0 + 4][c0 + 3] &&
+            (mask[r0 + 1][c0] || mask[r0 + 1][c0 + 1]) && !mask[r0 + 3][c0];
+          var ccw =
+            (mask[r0][c0 + 1] || mask[r0 + 1][c0 + 1]) && !mask[r0][c0 + 3] &&
+            (mask[r0 + 1][c0 + 4] || mask[r0 + 1][c0 + 3]) && !mask[r0 + 3][c0 + 4] &&
+            (mask[r0 + 4][c0 + 3] || mask[r0 + 3][c0 + 3]) && !mask[r0 + 4][c0 + 1] &&
+            (mask[r0 + 3][c0] || mask[r0 + 3][c0 + 1]) && !mask[r0 + 1][c0];
+          if (cw || ccw) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function hasForbiddenShape(grid, sz) {
+    var active = new Array(sz);
+    var voidM = new Array(sz);
+    for (var r = 0; r < sz; r++) {
+      var aRow = new Array(sz);
+      var vRow = new Array(sz);
+      for (var c = 0; c < sz; c++) {
+        var has = grid[r][c] ? 1 : 0;
+        aRow[c] = has;
+        vRow[c] = has ? 0 : 1;
+      }
+      active[r] = aRow;
+      voidM[r] = vRow;
+    }
+    return checkMaskForbidden(active, sz) || checkMaskForbidden(voidM, sz);
+  }
+
+  function canPlace(grid, sz, word, r, c, horiz, requireIntersect) {
+    var L = word.length;
+    if (horiz) {
+      if (c < 0 || c + L > sz || r < 0 || r >= sz) return -1;
+      if (c > 0 && grid[r][c - 1] !== null) return -1;
+      if (c + L < sz && grid[r][c + L] !== null) return -1;
+    } else {
+      if (r < 0 || r + L > sz || c < 0 || c >= sz) return -1;
+      if (r > 0 && grid[r - 1][c] !== null) return -1;
+      if (r + L < sz && grid[r + L][c] !== null) return -1;
+    }
+
+    var intersects = 0;
+    for (var i = 0; i < L; i++) {
+      var rr = horiz ? r : r + i;
+      var cc = horiz ? c + i : c;
+      var ch = grid[rr][cc];
+      if (ch !== null) {
+        if (ch !== word[i]) return -1;
+        intersects++;
+      } else {
+        if (horiz) {
+          if ((rr > 0 && grid[rr - 1][cc] !== null) || (rr + 1 < sz && grid[rr + 1][cc] !== null)) {
+            return -1;
+          }
+        } else {
+          if ((cc > 0 && grid[rr][cc - 1] !== null) || (cc + 1 < sz && grid[rr][cc + 1] !== null)) {
+            return -1;
+          }
+        }
+      }
+    }
+    if (requireIntersect && intersects === 0) return -1;
+    if (!requireIntersect && intersects > 0) return -1;
+    return intersects;
+  }
+
+  function tryPutWordSafe(grid, charMap, sz, word, r, c, horiz, requireIntersect) {
+    var inter = canPlace(grid, sz, word, r, c, horiz, requireIntersect);
+    if (inter < 0) return -1;
+    var placedCoords = [];
+    for (var i = 0; i < word.length; i++) {
+      var rr = horiz ? r : r + i;
+      var cc = horiz ? c + i : c;
+      if (grid[rr][cc] === null) {
+        grid[rr][cc] = word[i];
+        placedCoords.push([rr, cc, word[i]]);
+      }
+    }
+    if (hasForbiddenShape(grid, sz)) {
+      for (var k = 0; k < placedCoords.length; k++) {
+        grid[placedCoords[k][0]][placedCoords[k][1]] = null;
+      }
+      return -1;
+    }
+    for (var m = 0; m < placedCoords.length; m++) {
+      var ch = placedCoords[m][2];
+      if (!charMap[ch]) charMap[ch] = [];
+      charMap[ch].push([placedCoords[m][0], placedCoords[m][1]]);
+    }
+    return inter;
+  }
+
+  function makeEmptyGrid(sz) {
+    var g = new Array(sz);
+    for (var r = 0; r < sz; r++) {
+      var row = new Array(sz);
+      for (var c = 0; c < sz; c++) row[c] = null;
+      g[r] = row;
+    }
+    return g;
+  }
+
+  function finalizePuzzle(meta, sz, grid, placed) {
+    // Assign standard crossword cell numbers (top-to-bottom, left-to-right)
+    var startCells = {};
+    for (var i = 0; i < placed.length; i++) {
+      var p = placed[i];
+      startCells[p.r + ',' + p.c] = true;
+    }
+    var cellNums = {};
+    var numCounter = 1;
+    for (var r = 0; r < sz; r++) {
+      for (var c = 0; c < sz; c++) {
+        var key = r + ',' + c;
+        if (startCells[key]) {
+          cellNums[key] = numCounter++;
+        }
+      }
+    }
+
+    var words = [];
+    for (var j = 0; j < placed.length; j++) {
+      var item = placed[j];
+      var cells = [];
+      for (var k = 0; k < item.word.length; k++) {
+        var rr = item.horiz ? item.r : item.r + k;
+        var cc = item.horiz ? item.c + k : item.c;
+        cells.push([rr, cc]);
+      }
+      words.push({
+        id: j,
+        num: cellNums[item.r + ',' + item.c] || (j + 1),
+        word: item.word,
+        clue: item.clue,
+        cat: item.cat,
+        r: item.r,
+        c: item.c,
+        horiz: item.horiz,
+        cells: cells
+      });
+    }
+
+    // Sort words: Across first by num, then Down by num
+    words.sort(function (a, b) {
+      if (a.horiz !== b.horiz) return a.horiz ? -1 : 1;
+      return a.num - b.num;
+    });
+    for (var wIdx = 0; wIdx < words.length; wIdx++) {
+      words[wIdx].id = wIdx;
+    }
+
+    // Layout signature for draft validation
+    var sigParts = [String(sz)];
+    for (var s = 0; s < words.length; s++) {
+      sigParts.push(words[s].r + ':' + words[s].c + ':' + (words[s].horiz ? 'H' : 'V') + ':' + words[s].word);
+    }
+
+    return {
+      level: meta.level || 0,
+      size: sz,
+      isThematic: !!meta.isThematic,
+      theme: meta.theme || null,
+      isWager: !!meta.isWager,
+      wagerTier: meta.wagerTier || null,
+      grid: grid,
+      words: words,
+      cellNums: cellNums,
+      sig: sigParts.join('|')
+    };
+  }
+
+  function runLayoutEngine(sz, target, baseSeed, isThematic, poolOrCats, excludeSet, maxAttempts) {
+    var best = null;
+    var attempts = maxAttempts || 18;
+
+    for (var attempt = 0; attempt < attempts; attempt++) {
+      var rng = mulberry32(((baseSeed + Math.imul(attempt, 7919)) >>> 0));
+      var grid = makeEmptyGrid(sz);
+      var charMap = {};
+      var placed = [];
+      var usedLocal = {};
+      var usedCats = {};
+      var cand = [];
+
+      if (isThematic) {
+        for (var t = 0; t < poolOrCats.length; t++) {
+          var tw = poolOrCats[t];
+          if (tw && tw.w && tw.w.length <= sz) cand.push(tw);
+        }
+        shuffleInPlace(cand, rng);
+      } else {
+        // Order categories by largest remaining word stock (+ slight jitter) for even distribution across 105 levels
+        var catsOrder = [];
+        var catIds = Object.keys(poolOrCats);
+        for (var ci = 0; ci < catIds.length; ci++) {
+          var cid = catIds[ci];
+          var list = poolOrCats[cid];
+          var avail = [];
+          for (var li = 0; li < list.length; li++) {
+            var it = list[li];
+            if (it && it.w && it.w.length <= sz && !excludeSet[it.w]) {
+              avail.push(it);
+            }
+          }
+          if (avail.length > 0) {
+            catsOrder.push({ score: avail.length + rng() * 3.0, cid: cid, avail: avail });
+          }
+        }
+        catsOrder.sort(function (a, b) { return b.score - a.score; });
+        for (var co = 0; co < catsOrder.length; co++) {
+          var av = catsOrder[co].avail;
+          shuffleInPlace(av, rng);
+          var lim = Math.min(av.length, 10);
+          for (var q = 0; q < lim; q++) cand.push(av[q]);
+        }
+      }
+
+      if (cand.length === 0) continue;
+
+      var firstIdx = safeMod(attempt, Math.min(cand.length, 10));
+      var first = cand[firstIdx];
+      if (!first || !first.w) continue;
+
+      var horiz0 = (attempt % 2 === 0);
+      var r0 = horiz0 ? Math.floor(sz / 2) : Math.max(0, Math.floor((sz - first.w.length) / 2));
+      var c0 = horiz0 ? Math.max(0, Math.floor((sz - first.w.length) / 2)) : Math.floor(sz / 2);
+
+      if (tryPutWordSafe(grid, charMap, sz, first.w, r0, c0, horiz0, false) >= 0) {
+        placed.push({ word: first.w, clue: first.c, cat: first.cat, r: r0, c: c0, horiz: horiz0 });
+        usedLocal[first.w] = true;
+        if (!isThematic) usedCats[first.cat] = true;
+      }
+
+      for (var pass = 0; pass < 3; pass++) {
+        if (placed.length >= target) break;
+        var progress = false;
+        for (var idxC = 0; idxC < cand.length; idxC++) {
+          if (placed.length >= target) break;
+          var item = cand[idxC];
+          if (!item || !item.w) continue;
+          var w = item.w;
+          if (usedLocal[w]) continue;
+          if (!isThematic && usedCats[item.cat]) continue;
+
+          var bestPos = null;
+          var bestScore = -1;
+          for (var chIdx = 0; chIdx < w.length; chIdx++) {
+            var coords = charMap[w[chIdx]];
+            if (!coords) continue;
+            for (var pIdx = 0; pIdx < coords.length; pIdx++) {
+              var cr = coords[pIdx][0];
+              var cc = coords[pIdx][1];
+              var ih = canPlace(grid, sz, w, cr, cc - chIdx, true, true);
+              if (ih > 0) {
+                var sch = ih * 10 + w.length + rng();
+                if (sch > bestScore) {
+                  bestScore = sch;
+                  bestPos = [cr, cc - chIdx, true];
+                }
+              }
+              var iv = canPlace(grid, sz, w, cr - chIdx, cc, false, true);
+              if (iv > 0) {
+                var scv = iv * 10 + w.length + rng();
+                if (scv > bestScore) {
+                  bestScore = scv;
+                  bestPos = [cr - chIdx, cc, false];
+                }
+              }
+            }
+          }
+
+          if (bestPos) {
+            if (tryPutWordSafe(grid, charMap, sz, w, bestPos[0], bestPos[1], bestPos[2], true) > 0) {
+              placed.push({ word: w, clue: item.c, cat: item.cat, r: bestPos[0], c: bestPos[1], horiz: bestPos[2] });
+              usedLocal[w] = true;
+              if (!isThematic) usedCats[item.cat] = true;
+              progress = true;
+            }
+          }
+        }
+        if (!progress) break;
+      }
+
+      if (!hasForbiddenShape(grid, sz) && placed.length > 0) {
+        if (!best || placed.length > best.placed.length) {
+          best = { grid: grid, placed: placed };
+        }
+        if (placed.length >= target) break;
+      }
+    }
+
+    // Guaranteed clean fallback cross (never returns null/undefined)
+    if (!best) {
+      var fbGrid = makeEmptyGrid(sz);
+      var fbChar = {};
+      var fbPlaced = [];
+      var fallbackList = isThematic ? poolOrCats : [];
+      if (!isThematic) {
+        var fCats = Object.keys(poolOrCats);
+        for (var fi = 0; fi < fCats.length; fi++) {
+          var fl = poolOrCats[fCats[fi]];
+          for (var fj = 0; fj < fl.length; fj++) {
+            if (fl[fj] && fl[fj].w && fl[fj].w.length <= sz) {
+              fallbackList.push(fl[fj]);
+              break;
+            }
+          }
+        }
+      }
+      if (fallbackList.length > 0) {
+        var fw = fallbackList[0];
+        var fr = Math.floor(sz / 2);
+        var fc = Math.max(0, Math.floor((sz - fw.w.length) / 2));
+        if (tryPutWordSafe(fbGrid, fbChar, sz, fw.w, fr, fc, true, false) >= 0) {
+          fbPlaced.push({ word: fw.w, clue: fw.c, cat: fw.cat, r: fr, c: fc, horiz: true });
+        }
+      }
+      best = { grid: fbGrid, placed: fbPlaced };
+    }
+
+    return best;
+  }
+
+  // Campaign sequential cache (ensures 0 duplicates & deterministic levels 1..105)
+  var levelCache = {};
+  var builtUpTo = 0;
+  var globalUsedWords = {};
+  var initialized = false;
+
+  function initGlobalUsed() {
+    if (initialized) return;
+    initialized = true;
+    var Dict = window.CROSSLY.Dict;
+    var resKeys = Object.keys(Dict.THEMATIC_RESERVED);
+    for (var i = 0; i < resKeys.length; i++) {
+      globalUsedWords[resKeys[i]] = true;
+    }
+  }
+
+  function buildSingleCampaignLevel(lvl) {
+    initGlobalUsed();
+    var Dict = window.CROSSLY.Dict;
+    var stage = Dict.getStageForLevel(lvl);
+    var sz = stage.size;
+    var theme = Dict.getThemeForLevel(lvl);
+    var isThematic = !!theme;
+    var target = isThematic ? (TARGET_THEME[sz] || 7) : (TARGET_NORMAL[sz] || 8);
+    var baseSeed = (Math.imul(lvl, 2654435761) + (lvl === 8 ? 79193 : 1013904223)) >>> 0;
+
+    var res = runLayoutEngine(
+      sz,
+      target,
+      baseSeed,
+      isThematic,
+      isThematic ? theme.words : Dict.CATEGORIES,
+      globalUsedWords,
+      18
+    );
+
+    if (!isThematic) {
+      for (var i = 0; i < res.placed.length; i++) {
+        globalUsedWords[res.placed[i].word] = true;
+      }
+    }
+
+    return finalizePuzzle(
+      { level: lvl, isThematic: isThematic, theme: theme, isWager: false },
+      sz,
+      res.grid,
+      res.placed
+    );
+  }
+
+  function ensureLevelsUpTo(n) {
+    var Dict = window.CROSSLY.Dict;
+    var cap = Math.min(Math.max(1, n), Dict.TOTAL_LEVELS);
+    initGlobalUsed();
+    for (var lvl = builtUpTo + 1; lvl <= cap; lvl++) {
+      levelCache[lvl] = buildSingleCampaignLevel(lvl);
+      builtUpTo = lvl;
+    }
+  }
+
+  function getLevel(lvl) {
+    var Dict = window.CROSSLY.Dict;
+    var clamped = Math.min(Math.max(1, Number(lvl) || 1), Dict.TOTAL_LEVELS);
+    if (!levelCache[clamped]) {
+      ensureLevelsUpTo(clamped);
+    }
+    return levelCache[clamped];
+  }
+
+  function buildWagerPuzzle(tier, seedOverride) {
+    var Dict = window.CROSSLY.Dict;
+    var sz = tier.size;
+    var target = TARGET_NORMAL[sz] || 7;
+    var rawSeed = typeof seedOverride === 'number' ? seedOverride : ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
+    var baseSeed = (rawSeed >>> 0) || 123456789;
+    var res = runLayoutEngine(sz, target, baseSeed, false, Dict.CATEGORIES, {}, 24);
+    return finalizePuzzle(
+      { level: 0, isThematic: false, theme: null, isWager: true, wagerTier: tier },
+      sz,
+      res.grid,
+      res.placed
+    );
+  }
+
+  function auditAllLevels() {
+    var Dict = window.CROSSLY.Dict;
+    ensureLevelsUpTo(Dict.TOTAL_LEVELS);
+    var seen = {};
+    var duplicates = 0;
+    var catConflicts = 0;
+    var forbiddenCount = 0;
+    var issueLevels = [];
+
+    for (var lvl = 1; lvl <= Dict.TOTAL_LEVELS; lvl++) {
+      var puz = levelCache[lvl];
+      var hasIssue = false;
+      if (hasForbiddenShape(puz.grid, puz.size)) {
+        forbiddenCount++;
+        hasIssue = true;
+      }
+      var catsHere = {};
+      for (var i = 0; i < puz.words.length; i++) {
+        var wObj = puz.words[i];
+        if (seen[wObj.word]) {
+          duplicates++;
+          hasIssue = true;
+        }
+        seen[wObj.word] = lvl;
+        if (!puz.isThematic) {
+          if (catsHere[wObj.cat]) {
+            catConflicts++;
+            hasIssue = true;
+          }
+          catsHere[wObj.cat] = true;
+        }
+      }
+      if (hasIssue) issueLevels.push(lvl);
+    }
+
+    return {
+      totalLevels: Dict.TOTAL_LEVELS,
+      totalWords: Object.keys(seen).length,
+      duplicates: duplicates,
+      catConflicts: catConflicts,
+      forbiddenCount: forbiddenCount,
+      issueLevels: issueLevels
+    };
+  }
+
+  window.CROSSLY.Generator = {
+    getLevel: getLevel,
+    ensureLevelsUpTo: ensureLevelsUpTo,
+    buildWagerPuzzle: buildWagerPuzzle,
+    hasForbiddenShape: hasForbiddenShape,
+    auditAllLevels: auditAllLevels
+  };
+})();
