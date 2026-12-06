@@ -2028,3 +2028,108 @@ button {
   height: 44px;
   font-size: 14.5px;
 }
+
+
+/* ==================== V4: WRONG WORD AUTO-CLEAR, INVITE & TELEGRAM INTEGRATION ==================== */
+/* Wrong cell shake + subtle red flash (transform/color only — zero grid shift) */
+.cell-wrong-flash {
+  border-color: var(--danger) !important;
+  background: rgba(224, 90, 90, 0.22) !important;
+  animation: cellWrongShake 0.26s ease;
+}
+.cell-wrong-flash .cell-letter {
+  color: #ffb3b3;
+}
+[data-palette="paper"] .cell-wrong-flash .cell-letter {
+  color: #b52424;
+}
+@keyframes cellWrongShake {
+  0%, 100% { transform: translateX(0); }
+  22%      { transform: translateX(-3px); }
+  48%      { transform: translateX(3px); }
+  74%      { transform: translateX(-2px); }
+}
+
+/* Invite Friend Button on Map */
+.btn-invite {
+  width: 100%;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.btn-invite:active {
+  transform: scale(0.985);
+}
+.btn-invite-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.btn-invite-left .svg-ico {
+  color: var(--accent);
+}
+
+/* Invite Modal */
+.invite-hero {
+  text-align: center;
+  padding: 4px 0;
+}
+.invite-ico {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 8px;
+  border-radius: 15px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.invite-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.invite-desc {
+  margin-top: 5px;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.invite-link-box {
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--muted);
+  word-break: break-all;
+  text-align: center;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.invite-status-row {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.invite-status-row strong {
+  color: var(--accent);
+}
