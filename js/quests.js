@@ -24,7 +24,18 @@
     feelings: 'Чувства',
     time: 'Время',
     arch: 'Архитектура',
-    materials: 'Материалы'
+    materials: 'Материалы',
+    furniture: 'Мебель и интерьер',
+    food_dish: 'Еда и блюда',
+    veggies: 'Овощи и фрукты',
+    animals_wild: 'Дикие звери',
+    pets_farm: 'Питомцы и ферма',
+    family: 'Семья и люди',
+    holidays: 'Праздники',
+    household: 'Быт и уборка',
+    medicine: 'Здоровье',
+    dacha: 'Дача и лес',
+    hobby: 'Игры и хобби'
   };
 
   function hashStr(str) {
