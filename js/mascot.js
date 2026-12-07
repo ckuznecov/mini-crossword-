@@ -3,7 +3,7 @@
   window.CROSSLY = window.CROSSLY || {};
 
   var HAT_STORAGE_KEY = 'crossly_mascot_santa';
-  var DEFAULT_SANTA_HAT = true;
+  var SEASON_STORAGE_KEY = 'crossly_mascot_season';
 
   var PHRASES_WINTER = [
     'С наступающим! Разгадаем пару слов?',
@@ -26,19 +26,41 @@
 
   var phraseIdx = 0;
 
-  function isSantaHatEnabled() {
+  // Auto winter season: December (11) and January (0)
+  function isWinterSeasonDate() {
+    var m = new Date().getMonth();
+    return m === 11 || m === 0;
+  }
+
+  function getSeasonMode() {
     try {
-      var saved = localStorage.getItem(HAT_STORAGE_KEY);
-      if (saved === '0') return false;
-      if (saved === '1') return true;
+      var mode = localStorage.getItem(SEASON_STORAGE_KEY);
+      if (mode === 'auto' || mode === 'winter' || mode === 'classic') return mode;
+      var legacy = localStorage.getItem(HAT_STORAGE_KEY);
+      if (legacy === '0') return 'classic';
+      if (legacy === '1') return 'winter';
     } catch (e) {}
-    return DEFAULT_SANTA_HAT;
+    return 'auto';
+  }
+
+  function setSeasonMode(mode) {
+    var m = (mode === 'winter' || mode === 'classic') ? mode : 'auto';
+    try {
+      localStorage.setItem(SEASON_STORAGE_KEY, m);
+      if (m === 'auto') localStorage.removeItem(HAT_STORAGE_KEY);
+      else localStorage.setItem(HAT_STORAGE_KEY, m === 'winter' ? '1' : '0');
+    } catch (e) {}
+  }
+
+  function isSantaHatEnabled() {
+    var mode = getSeasonMode();
+    if (mode === 'winter') return true;
+    if (mode === 'classic') return false;
+    return isWinterSeasonDate();
   }
 
   function setSantaHatEnabled(val) {
-    try {
-      localStorage.setItem(HAT_STORAGE_KEY, val ? '1' : '0');
-    } catch (e) {}
+    setSeasonMode(val ? 'winter' : 'classic');
   }
 
   function nextPhrase() {
@@ -328,6 +350,9 @@
   }
 
   window.CROSSLY.Mascot = {
+    isWinterSeasonDate: isWinterSeasonDate,
+    getSeasonMode: getSeasonMode,
+    setSeasonMode: setSeasonMode,
     isSantaHatEnabled: isSantaHatEnabled,
     setSantaHatEnabled: setSantaHatEnabled,
     renderPencilSVG: renderPencilSVG,

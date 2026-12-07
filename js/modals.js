@@ -22,6 +22,8 @@
   var activeProfileTab = 'stats';
   var vocabFilter = 'learned';
   var vocabQuery = '';
+  var vocabTopicId = '';
+  var vocabTopicLabel = '';
   var onboardStep = 0;
   var onboardTouchX = 0;
   var adminResetArmed = false;
@@ -619,6 +621,11 @@
     var effectsOn = set.effects !== false;
     var hs = State.get().homeScreen || {};
     var canHome = Platform && Platform.supportsHomeScreen();
+    var seasonMode = (Mascot && typeof Mascot.getSeasonMode === 'function') ? Mascot.getSeasonMode() : 'auto';
+    var isWinterNow = (Mascot && typeof Mascot.isSantaHatEnabled === 'function') ? Mascot.isSantaHatEnabled() : false;
+    var seasonSub = seasonMode === 'auto'
+      ? ('Дек–янв: зимний · сейчас ' + (isWinterNow ? 'Зима' : 'Классика'))
+      : (seasonMode === 'winter' ? 'Новогодний колпак и снежинки' : 'Классический маскот и звёзды');
 
     var homeRowHtml = '';
     if (canHome) {
@@ -669,11 +676,25 @@
         '</div>' +
         '<button type="button" class="switch-btn' + (effectsOn ? ' on' : '') + '" data-toggle-setting="effects" role="switch" aria-checked="' + effectsOn + '" aria-label="Анимация фона"></button>' +
       '</div>' +
+      '<div class="settings-row settings-row-col">' +
+        '<div class="settings-left">' +
+          '<div class="settings-ico">' + Icons.svgIcon('crown', 18) + '</div>' +
+          '<div>' +
+            '<div class="settings-title">Сезонный стиль</div>' +
+            '<div class="settings-sub">' + seasonSub + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="seg-control" role="radiogroup" aria-label="Сезонный стиль">' +
+          '<button type="button" class="seg-btn' + (seasonMode === 'auto' ? ' active' : '') + '" data-season-mode="auto">Авто</button>' +
+          '<button type="button" class="seg-btn' + (seasonMode === 'winter' ? ' active' : '') + '" data-season-mode="winter">Зима</button>' +
+          '<button type="button" class="seg-btn' + (seasonMode === 'classic' ? ' active' : '') + '" data-season-mode="classic">Классика</button>' +
+        '</div>' +
+      '</div>' +
       homeRowHtml +
       '<button type="button" class="btn-secondary" data-replay-onboard="1">' +
         Icons.svgIcon('help', 16) + ' Показать обучение' +
       '</button>' +
-      '<div class="settings-footer">CROSSLY · v9.1.1</div>';
+      '<div class="settings-footer">CROSSLY · v9.2</div>';
   }
 
   // ==================== ONBOARDING (3 QUICK CARDS) ====================
@@ -749,11 +770,35 @@
     ui.haptic('light');
   }
 
-  // ==================== PROFILE MODAL (2 TABS: STATS/ACH + ERUDITE DICTIONARY) ====================
+  // ==================== PROFILE MODAL (2 TABS: STATS/ACH/SHARE + ERUDITE DICTIONARY & 50 TOPICS) ====================
   function openProfile(tab) {
     if (tab) activeProfileTab = tab;
     renderProfileModal();
     UI().openModal('modal-profile');
+  }
+
+  function buildProfileShareText() {
+    var s = State.get();
+    var rank = State.getRank(s.completed.length);
+    var summary = Vocab ? Vocab.getVocabSummary() : { learnedCount: 0, totalCount: 4029 };
+    var vocabPct = summary.totalCount > 0 ? Math.round((summary.learnedCount / summary.totalCount) * 100) : 0;
+
+    var lines = [
+      'CROSSLY · Профиль игрока',
+      'Ранг: ' + rank,
+      'Уровни: ' + s.completed.length + ' / ' + Dict.TOTAL_LEVELS + ' | Чистых побед: ' + s.cleanLevels.length,
+      'Словарь эрудита: ' + summary.learnedCount + ' / ' + summary.totalCount + ' (' + vocabPct + '%)',
+      'Всего слов отгадано: ' + s.stats.wordsSolved
+    ];
+    if (s.stats.bestDailyStreak > 1) {
+      lines.push('Рекорд серии «Кроссворд дня»: ' + s.stats.bestDailyStreak + ' дн.');
+    }
+    if (s.duel && s.duel.wins > 0) {
+      lines.push('Побед в дуэлях: ' + s.duel.wins);
+    }
+    lines.push('');
+    lines.push('Присоединяйся и забирай +50 монет на старт:');
+    return lines.join('\n');
   }
 
   function renderProfileModal() {
@@ -788,6 +833,10 @@
         '<div class="stat-box"><div class="stat-val">' + s.stats.bestCleanStreak + '</div><div class="stat-lbl">Серия чистоты</div></div>' +
         '<div class="stat-box"><div class="stat-val">' + s.stats.dailySolved + '</div><div class="stat-lbl">Кроссворд дня</div></div>' +
         '<div class="stat-box"><div class="stat-val">' + s.stats.wagersWon + '/' + s.stats.wagersPlayed + '</div><div class="stat-lbl">Ставок выиграно</div></div>' +
+      '</div>' +
+      '<div class="profile-share-row">' +
+        '<button type="button" class="btn-profile-share" data-share-profile="1">' + Icons.svgIcon('share', 15) + ' Поделиться прогрессом</button>' +
+        '<button type="button" class="btn-profile-copy" data-copy-profile="1" aria-label="Скопировать профиль">' + Icons.svgIcon('copy', 16) + '</button>' +
       '</div>';
 
     var achHtml = '<div class="section-subhead"><span>Достижения</span><span>' + claimedCount + ' / ' + allAch.length + '</span></div>';
@@ -827,6 +876,17 @@
     var summary = Vocab ? Vocab.getVocabSummary() : { learnedCount: 0, totalCount: 0, learnedMap: {}, catalog: [] };
     var pct = summary.totalCount > 0 ? Math.round((summary.learnedCount / summary.totalCount) * 100) : 0;
 
+    var activeTopicHtml = '';
+    if (vocabTopicId && vocabFilter !== 'topics') {
+      activeTopicHtml =
+        '<div class="vocab-active-topic">' +
+          '<span>Тема: <strong>' + vocabTopicLabel + '</strong></span>' +
+          '<button type="button" class="vocab-topic-clear" data-clear-vocab-topic="1">' + Icons.svgIcon('close', 13) + ' Сбросить</button>' +
+        '</div>';
+    }
+
+    var placeholder = vocabFilter === 'topics' ? 'Поиск среди 50 тем...' : 'Поиск слова или темы...';
+
     $('profile-body').innerHTML =
       '<div class="vocab-head">' +
         '<div class="vocab-bar-wrap">' +
@@ -837,23 +897,76 @@
         '<div class="vocab-search-row">' +
           '<div class="vocab-search-box">' +
             Icons.svgIcon('search', 14) +
-            '<input id="vocab-search-input" type="text" placeholder="Поиск слова или темы..." value="' + vocabQuery.replace(/"/g, '&quot;') + '">' +
+            '<input id="vocab-search-input" type="text" placeholder="' + placeholder + '" value="' + vocabQuery.replace(/"/g, '&quot;') + '">' +
           '</div>' +
-          '<button type="button" class="vocab-filter-btn' + (vocabFilter === 'learned' ? ' active' : '') + '" data-vocab-filter="learned">Открытые</button>' +
-          '<button type="button" class="vocab-filter-btn' + (vocabFilter === 'all' ? ' active' : '') + '" data-vocab-filter="all">Все</button>' +
+          '<div class="vocab-filter-group">' +
+            '<button type="button" class="vocab-filter-btn' + (vocabFilter === 'learned' ? ' active' : '') + '" data-vocab-filter="learned">Открытые</button>' +
+            '<button type="button" class="vocab-filter-btn' + (vocabFilter === 'topics' ? ' active' : '') + '" data-vocab-filter="topics">Темы</button>' +
+            '<button type="button" class="vocab-filter-btn' + (vocabFilter === 'all' ? ' active' : '') + '" data-vocab-filter="all">Все</button>' +
+          '</div>' +
         '</div>' +
+        activeTopicHtml +
       '</div>' +
       '<div id="vocab-list" class="vocab-list"></div>';
 
-    renderVocabListOnly(summary);
+    if (vocabFilter === 'topics') {
+      renderVocabTopicsOnly();
+    } else {
+      renderVocabListOnly(summary);
+    }
 
     var inp = $('vocab-search-input');
     if (inp) {
       inp.oninput = function () {
         vocabQuery = inp.value || '';
-        renderVocabListOnly(summary);
+        if (vocabFilter === 'topics') renderVocabTopicsOnly();
+        else renderVocabListOnly(summary);
       };
     }
+  }
+
+  function renderVocabTopicsOnly() {
+    var listEl = $('vocab-list');
+    if (!listEl || !Vocab || typeof Vocab.getTopicProgress !== 'function') return;
+    var tp = Vocab.getTopicProgress();
+    var q = vocabQuery.trim().toLowerCase().replace(/ё/g, 'е');
+
+    var matched = [];
+    for (var i = 0; i < tp.topics.length; i++) {
+      var item = tp.topics[i];
+      if (q && item.label.toLowerCase().replace(/ё/g, 'е').indexOf(q) === -1) continue;
+      matched.push(item);
+    }
+
+    if (matched.length === 0) {
+      listEl.innerHTML = '<div class="vocab-empty">Темы по вашему запросу не найдены.</div>';
+      return;
+    }
+
+    var headHtml =
+      '<div class="vocab-topics-summary">' +
+        '<span>Всего категорий: <strong>' + tp.coreCount + '</strong></span>' +
+        '<span>Собрано на 100%: <strong>' + tp.completedTopics + ' / ' + tp.coreCount + '</strong></span>' +
+      '</div>';
+
+    var cardsHtml = '';
+    for (var j = 0; j < matched.length; j++) {
+      var t = matched[j];
+      var cls = 'vocab-topic-card' + (t.done ? ' done' : '') + (t.isSpecial ? ' special' : '');
+      var badge = t.done
+        ? Icons.svgIcon('check', 12) + ' 100%'
+        : (t.learned + '/' + t.total);
+      cardsHtml +=
+        '<button type="button" class="' + cls + '" data-pick-vocab-topic="' + t.id + '" data-pick-vocab-label="' + t.label.replace(/"/g, '&quot;') + '">' +
+          '<div class="vocab-topic-top">' +
+            '<span class="vocab-topic-name">' + t.label + '</span>' +
+            '<span class="vocab-topic-stat">' + badge + '</span>' +
+          '</div>' +
+          '<div class="vocab-topic-track"><div class="vocab-topic-fill" style="width:' + t.pct + '%"></div></div>' +
+        '</button>';
+    }
+
+    listEl.innerHTML = headHtml + '<div class="vocab-topics-grid">' + cardsHtml + '</div>';
   }
 
   function renderVocabListOnly(summary) {
@@ -866,6 +979,7 @@
 
     for (var i = 0; i < cat.length; i++) {
       var it = cat[i];
+      if (vocabTopicId && it.topicId !== vocabTopicId) continue;
       var isOpen = !!map[it.w];
       if (vocabFilter === 'learned' && !isOpen) continue;
       if (q) {
@@ -873,14 +987,16 @@
         if (hay.indexOf(q) === -1) continue;
       }
       matched.push({ item: it, open: isOpen });
-      if (matched.length >= 80) break;
+      if (matched.length >= 100) break;
     }
 
     if (matched.length === 0) {
       listEl.innerHTML = '<div class="vocab-empty">' +
-        (vocabFilter === 'learned' && summary.learnedCount === 0
+        (vocabFilter === 'learned' && !vocabTopicId && summary.learnedCount === 0
           ? 'Отгадайте первые слова в кроссвордах, чтобы пополнить Словарь эрудита.'
-          : 'Ничего не найдено по запросу.') +
+          : (vocabFilter === 'learned' && vocabTopicId
+            ? 'В этой теме пока нет открытых слов. Нажмите «Все», чтобы посмотреть скрытый список.'
+            : 'Ничего не найдено по запросу.')) +
         '</div>';
       return;
     }
@@ -909,8 +1025,8 @@
           '</div>';
       }
     }
-    if (matched.length >= 80) {
-      html += '<div class="vocab-empty">Показаны первые 80 слов. Уточните запрос в поиске.</div>';
+    if (matched.length >= 100) {
+      html += '<div class="vocab-empty">Показаны первые 100 слов. Уточните запрос в поиске.</div>';
     }
     listEl.innerHTML = html;
   }
@@ -1128,7 +1244,9 @@
   // ==================== HIDDEN ADMIN / TESTER PANEL (ID 1898038424) ====================
   function renderAdminModal() {
     var s = State.get();
-    var hatOn = Mascot ? Mascot.isSantaHatEnabled() : true;
+    var sMode = (Mascot && Mascot.getSeasonMode) ? Mascot.getSeasonMode() : 'auto';
+    var hatOn = Mascot ? Mascot.isSantaHatEnabled() : false;
+    var sModeLbl = sMode === 'auto' ? ('Авто (' + (hatOn ? 'Зима' : 'Классика') + ')') : (sMode === 'winter' ? 'Зима' : 'Классика');
     adminResetArmed = false;
     $('admin-body').innerHTML =
       '<div class="admin-grid">' +
@@ -1136,7 +1254,7 @@
         '<button type="button" class="admin-btn" data-adm="add100">+100 ' + Icons.coinSVG(13) + '</button>' +
         '<button type="button" class="admin-btn" data-adm="zero">0 монет</button>' +
         '<button type="button" class="admin-btn' + (s.unlimitedCoins ? ' on' : '') + '" data-adm="inf">Безлимит (∞): ' + (s.unlimitedCoins ? 'ВКЛ' : 'ВЫКЛ') + '</button>' +
-        '<button type="button" class="admin-btn full' + (hatOn ? ' on' : '') + '" data-adm="toggleHat">Колпак и снег: ' + (hatOn ? 'Новогодний' : 'Классика') + '</button>' +
+        '<button type="button" class="admin-btn full' + (hatOn ? ' on' : '') + '" data-adm="toggleHat">Сезон маскота: ' + sModeLbl + '</button>' +
         '<button type="button" class="admin-btn full' + (s.unlockAll ? ' on' : '') + '" data-adm="unlockAll">Открыть все ' + Dict.TOTAL_LEVELS + ' уровней: ' + (s.unlockAll ? 'ВКЛ' : 'ВЫКЛ') + '</button>' +
         '<button type="button" class="admin-btn" data-adm="resetTimer">Сбросить таймер подарка</button>' +
         '<button type="button" class="admin-btn" data-adm="skip50h">Пропуск 50ч (Щит)</button>' +
@@ -1190,8 +1308,10 @@
       ui.updateCoinDisplays('pop');
       renderAdminModal();
     } else if (act === 'toggleHat') {
-      if (Mascot) {
-        Mascot.setSantaHatEnabled(!Mascot.isSantaHatEnabled());
+      if (Mascot && Mascot.setSeasonMode) {
+        var curM = Mascot.getSeasonMode();
+        var nextM = curM === 'auto' ? 'winter' : (curM === 'winter' ? 'classic' : 'auto');
+        Mascot.setSeasonMode(nextM);
         ui.renderMascotHero(false, 'happy');
         if (FX && ui.getCurrentScreen() === 'home') FX.startAmbientBg(true);
         renderAdminModal();
@@ -1447,6 +1567,17 @@
         }
         return;
       }
+      var sBtn = e.target.closest('[data-season-mode]');
+      if (sBtn && Mascot && Mascot.setSeasonMode) {
+        var nextSeason = sBtn.getAttribute('data-season-mode');
+        Mascot.setSeasonMode(nextSeason);
+        renderSettingsModal();
+        ui.renderMascotHero(false, 'happy');
+        if (FX && ui.getCurrentScreen() === 'home') FX.startAmbientBg(true);
+        ui.haptic('light');
+        ui.playSfx('playToggle');
+        return;
+      }
       if (e.target.closest('[data-settings-home]')) {
         ui.triggerAddToHomeScreen();
         return;
@@ -1494,7 +1625,7 @@
       }
     }, { passive: true });
 
-    // Profile Tabs, Achievement Claim & Vocab Filter
+    // Profile Tabs, Profile Share, Achievement Claim, Vocab Filters & 50 Topics
     $('modal-profile').addEventListener('click', function (e) {
       var tab = e.target.closest('[data-profile-tab]');
       if (tab) {
@@ -1502,9 +1633,37 @@
         renderProfileModal();
         return;
       }
+      if (e.target.closest('[data-share-profile]')) {
+        var link = Platform ? Platform.buildInviteLink() : State.CONFIG.botUrl;
+        ui.shareResultText(buildProfileShareText(), link);
+        return;
+      }
+      if (e.target.closest('[data-copy-profile]')) {
+        var cLink = Platform ? Platform.buildInviteLink() : State.CONFIG.botUrl;
+        ui.copyResultText(buildProfileShareText() + '\n' + cLink, 'Карточка профиля скопирована!');
+        return;
+      }
       var fBtn = e.target.closest('[data-vocab-filter]');
       if (fBtn) {
         vocabFilter = fBtn.getAttribute('data-vocab-filter');
+        if (vocabFilter === 'topics') vocabQuery = '';
+        renderVocabTab();
+        return;
+      }
+      var topicBtn = e.target.closest('[data-pick-vocab-topic]');
+      if (topicBtn) {
+        vocabTopicId = topicBtn.getAttribute('data-pick-vocab-topic') || '';
+        vocabTopicLabel = topicBtn.getAttribute('data-pick-vocab-label') || '';
+        vocabFilter = 'all';
+        vocabQuery = '';
+        ui.haptic('light');
+        renderVocabTab();
+        return;
+      }
+      if (e.target.closest('[data-clear-vocab-topic]')) {
+        vocabTopicId = '';
+        vocabTopicLabel = '';
+        ui.haptic('light');
         renderVocabTab();
         return;
       }

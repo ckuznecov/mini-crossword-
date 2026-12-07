@@ -185,7 +185,7 @@
         var it = arr[j];
         if (!it || !it.w || seen[it.w]) continue;
         seen[it.w] = true;
-        list.push({ w: it.w, c: it.c, tag: label });
+        list.push({ w: it.w, c: it.c, tag: label, topicId: cid });
       }
     }
 
@@ -197,7 +197,7 @@
         var tw = th.words[k];
         if (!tw || !tw.w || seen[tw.w]) continue;
         seen[tw.w] = true;
-        list.push({ w: tw.w, c: tw.c, tag: th.fullTitle || th.shortName });
+        list.push({ w: tw.w, c: tw.c, tag: th.fullTitle || th.shortName, topicId: 'themes_special' });
       }
     }
 
@@ -353,6 +353,92 @@
     }
   }
 
+  function getLearnedCount() {
+    backfillFromCompletedIfEmpty();
+    var map = loadVocab();
+    return Object.keys(map).length;
+  }
+
+  function getTopicProgress() {
+    backfillFromCompletedIfEmpty();
+    var map = loadVocab();
+    var Dict = window.CROSSLY.Dict;
+    var catIds = Dict.CATEGORY_IDS || [];
+    var topics = [];
+    var seenWords = {};
+
+    for (var i = 0; i < catIds.length; i++) {
+      var cid = catIds[i];
+      var arr = Dict.CATEGORIES[cid] || [];
+      var label = (Dict.getCategoryLabel ? Dict.getCategoryLabel(cid) : '') || CAT_LABELS[cid] || cid;
+      var total = 0;
+      var learned = 0;
+      for (var j = 0; j < arr.length; j++) {
+        var it = arr[j];
+        if (!it || !it.w || seenWords[it.w]) continue;
+        seenWords[it.w] = true;
+        total++;
+        if (map[it.w]) learned++;
+      }
+      if (total > 0) {
+        topics.push({
+          id: cid,
+          label: label,
+          learned: learned,
+          total: total,
+          pct: Math.round((learned / total) * 100),
+          done: learned >= total,
+          isSpecial: false
+        });
+      }
+    }
+
+    // Aggregate 21 thematic levels into one browsable special topic so all 4,029 words are covered
+    var thKeys = Object.keys(Dict.THEMES || {});
+    var thTotal = 0;
+    var thLearned = 0;
+    for (var t = 0; t < thKeys.length; t++) {
+      var th = Dict.THEMES[thKeys[t]];
+      if (!th || !th.words) continue;
+      for (var k = 0; k < th.words.length; k++) {
+        var tw = th.words[k];
+        if (!tw || !tw.w || seenWords[tw.w]) continue;
+        seenWords[tw.w] = true;
+        thTotal++;
+        if (map[tw.w]) thLearned++;
+      }
+    }
+    if (thTotal > 0) {
+      topics.push({
+        id: 'themes_special',
+        label: 'Тематические уровни',
+        learned: thLearned,
+        total: thTotal,
+        pct: Math.round((thLearned / thTotal) * 100),
+        done: thLearned >= thTotal,
+        isSpecial: true
+      });
+    }
+
+    topics.sort(function (a, b) {
+      if (a.done !== b.done) return a.done ? -1 : 1;
+      if (b.pct !== a.pct) return b.pct - a.pct;
+      if (b.learned !== a.learned) return b.learned - a.learned;
+      return a.label.localeCompare(b.label, 'ru');
+    });
+
+    var completedTopics = 0;
+    for (var c = 0; c < topics.length; c++) {
+      if (!topics[c].isSpecial && topics[c].done) completedTopics++;
+    }
+
+    return {
+      topics: topics,
+      coreCount: catIds.length,
+      completedTopics: completedTopics
+    };
+  }
+
   function getVocabSummary() {
     backfillFromCompletedIfEmpty();
     var map = loadVocab();
@@ -390,6 +476,8 @@
 
   window.CROSSLY.Vocab = {
     recordWords: recordWords,
+    getLearnedCount: getLearnedCount,
+    getTopicProgress: getTopicProgress,
     getVocabSummary: getVocabSummary,
     mergeWithCloud: mergeWithCloud,
     flushCloudSync: flushCloudSync,

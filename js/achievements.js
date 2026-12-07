@@ -9,6 +9,16 @@
     return pals + tiles + fonts;
   }
 
+  function getVocabLearnedCount() {
+    try {
+      var Vocab = window.CROSSLY.Vocab;
+      if (Vocab && typeof Vocab.getLearnedCount === 'function') {
+        return Vocab.getLearnedCount();
+      }
+    } catch (e) {}
+    return 0;
+  }
+
   var LIST = [
     {
       id: 'first_win',
@@ -47,6 +57,15 @@
       progress: function (s) { return s.completed.length; }
     },
     {
+      id: 'levels_105',
+      title: 'Покоритель Олимпа',
+      desc: 'Пройдите все 105 уровней кампании',
+      icon: 'legend',
+      reward: 250,
+      target: 105,
+      progress: function (s) { return s.completed.length; }
+    },
+    {
       id: 'words_50',
       title: 'Первая полусотня',
       desc: 'Отгадайте 50 слов в любых режимах',
@@ -63,6 +82,24 @@
       reward: 60,
       target: 250,
       progress: function (s) { return s.stats.wordsSolved; }
+    },
+    {
+      id: 'vocab_500',
+      title: 'Эрудит · 500',
+      desc: 'Откройте 500 уникальных слов в Словаре эрудита',
+      icon: 'bookOpen',
+      reward: 80,
+      target: 500,
+      progress: function () { return getVocabLearnedCount(); }
+    },
+    {
+      id: 'vocab_1000',
+      title: 'Эрудит · 1 000',
+      desc: 'Откройте 1 000 уникальных слов в Словаре эрудита',
+      icon: 'crown',
+      reward: 160,
+      target: 1000,
+      progress: function () { return getVocabLearnedCount(); }
     },
     {
       id: 'clean_5',
@@ -93,7 +130,7 @@
     },
     {
       id: 'daily_streak_7',
-      title: 'Неделя в тонусе',
+      title: 'Недельный марафон',
       desc: 'Серия из 7 Кроссвордов дня подряд',
       icon: 'clock',
       reward: 100,
@@ -110,12 +147,48 @@
       progress: function (s) { return s.stats.wagersWon; }
     },
     {
+      id: 'duel_3',
+      title: 'Мастер дуэлей',
+      desc: 'Одержите 3 победы в дуэлях с друзьями',
+      icon: 'swords',
+      reward: 65,
+      target: 3,
+      progress: function (s) { return (s.duel && s.duel.wins) ? s.duel.wins : 0; }
+    },
+    {
+      id: 'freeplay_10',
+      title: 'Вольный стиль',
+      desc: 'Решите 10 кроссвордов в Свободной игре',
+      icon: 'shuffle',
+      reward: 50,
+      target: 10,
+      progress: function (s) { return (s.freePlay && s.freePlay.totalSolved) ? s.freePlay.totalSolved : 0; }
+    },
+    {
+      id: 'gold_15',
+      title: 'Охотник за золотом',
+      desc: 'Соберите 15 золотых клеток с первой попытки',
+      icon: 'sparkles',
+      reward: 60,
+      target: 15,
+      progress: function (s) { return s.stats.goldCellsFound || 0; }
+    },
+    {
       id: 'shop_3',
       title: 'Свой стиль',
       desc: 'Купите 3 предмета в магазине стиля',
       icon: 'palette',
       reward: 40,
       target: 3,
+      progress: function (s) { return countShopPurchases(s); }
+    },
+    {
+      id: 'shop_8',
+      title: 'Коллекционер стиля',
+      desc: 'Купите 8 предметов в магазине стиля',
+      icon: 'palette',
+      reward: 90,
+      target: 8,
       progress: function (s) { return countShopPurchases(s); }
     }
   ];
