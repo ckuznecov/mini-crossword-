@@ -177,6 +177,7 @@
   function defaultState() {
     return {
       v: 5,
+      updatedAt: 0,
       coins: ECONOMY.startCoins,
       completed: [],
       cleanLevels: [],
@@ -313,6 +314,7 @@
 
     var s = {
       v: 5,
+      updatedAt: nonNegInt(raw.updatedAt, 0),
       coins: typeof raw.coins === 'number' && isFinite(raw.coins) && raw.coins >= 0 ? Math.floor(raw.coins) : def.coins,
       completed: compList,
       cleanLevels: uniqSortedNums(raw.cleanLevels),
@@ -438,6 +440,7 @@
   }
 
   function save() {
+    data.updatedAt = Date.now();
     saveLocal();
     saveCloud();
   }
@@ -496,15 +499,40 @@
           merged.wager = remote.wager;
         }
 
-        if (remote.completed.length > data.completed.length) {
+        var localFresh = (data.completed.length === 0 && data.stats.wordsSolved === 0 && data.lastDailyTs === 0 && data.updatedAt === 0);
+        var remoteNewer = (remote.updatedAt > 0 && remote.updatedAt > data.updatedAt) ||
+          (remote.updatedAt === 0 && data.updatedAt === 0 && (remote.completed.length > data.completed.length || remote.stats.wordsSolved > data.stats.wordsSolved));
+
+        if (localFresh || remoteNewer) {
+          merged.coins = remote.coins;
+          if (merged.ownedPalettes.indexOf(remote.palette) !== -1) merged.palette = remote.palette;
+          if (merged.ownedTiles.indexOf(remote.tileStyle) !== -1) merged.tileStyle = remote.tileStyle;
+          if (merged.ownedFonts.indexOf(remote.fontStyle) !== -1) merged.fontStyle = remote.fontStyle;
+          merged.shields = remote.shields;
+          merged.updatedAt = Math.max(data.updatedAt, remote.updatedAt);
+        } else if (remote.completed.length > data.completed.length) {
           merged.coins = Math.max(merged.coins, remote.coins);
-          merged.dailyDay = remote.dailyDay;
-          merged.weekNum = Math.max(merged.weekNum, remote.weekNum);
-          merged.lastDailyTs = Math.max(merged.lastDailyTs, remote.lastDailyTs);
           merged.shields = Math.max(merged.shields, remote.shields);
         }
+
+        if (remote.lastDailyTs > merged.lastDailyTs || (localFresh && remote.lastDailyTs > 0)) {
+          merged.dailyDay = remote.dailyDay;
+          merged.weekNum = Math.max(merged.weekNum, remote.weekNum);
+          merged.lastDailyTs = remote.lastDailyTs;
+        }
+
+        if (remote.freePlay && remote.freePlay.date > merged.freePlay.date) {
+          merged.freePlay.date = remote.freePlay.date;
+          merged.freePlay.rewardsToday = remote.freePlay.rewardsToday;
+        } else if (remote.freePlay && remote.freePlay.date === merged.freePlay.date) {
+          merged.freePlay.rewardsToday = Math.max(merged.freePlay.rewardsToday, remote.freePlay.rewardsToday);
+        }
+
         data = merged;
         saveLocal();
+        if (data.updatedAt > remote.updatedAt) {
+          saveCloud();
+        }
         if (typeof onMerged === 'function') onMerged();
       } catch (e2) {}
     });

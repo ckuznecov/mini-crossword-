@@ -559,6 +559,14 @@
             cell.appendChild(nEl);
           }
 
+          if (isGold) {
+            var gEl = document.createElement('span');
+            gEl.className = 'cell-gold-coin';
+            gEl.setAttribute('aria-hidden', 'true');
+            gEl.innerHTML = Icons.coinSVG(12);
+            cell.appendChild(gEl);
+          }
+
           var lEl = document.createElement('span');
           lEl.className = 'cell-letter';
           lEl.textContent = userGrid[r][c] || '';
@@ -1169,14 +1177,17 @@
       }
       rowsHtml += '<div class="reward-row"><span>Ваше время</span><span class="reward-val">' + Icons.svgIcon('clock', 14) + ' ' + ui.formatMS(mySec) + '</span></div>';
 
-      var challengeSeed = isIncoming ? ((((Date.now() & 0xFFFFFF) ^ Math.floor(Math.random() * 899999)) >>> 0) % 899999 + 100000) : currentPuzzle.duelSeed;
-      var linkSeed = isIncoming ? (beatTarget ? currentPuzzle.duelSeed : challengeSeed) : currentPuzzle.duelSeed;
+      var linkSeed = currentPuzzle.duelSeed;
       shareUrlToUse = Platform ? Platform.buildDuelLink(linkSeed, currentPuzzle.size, mySec) : State.CONFIG.botUrl;
-      shareTextToUse = 'Бросаю тебе вызов в CROSSLY (' + currentPuzzle.size + '×' + currentPuzzle.size + ')! Я решил этот кроссворд за ' + ui.formatMS(mySec) + '. Сможешь быстрее?';
+      shareTextToUse = (isIncoming && !beatTarget)
+        ? ('Прошёл дуэльный кроссворд CROSSLY (' + currentPuzzle.size + '×' + currentPuzzle.size + ') за ' + ui.formatMS(mySec) + '! Попробуй улучшить этот результат:')
+        : ('Бросаю тебе вызов в CROSSLY (' + currentPuzzle.size + '×' + currentPuzzle.size + ')! Я решил этот кроссворд за ' + ui.formatMS(mySec) + '. Сможешь быстрее?');
 
-      var btnLbl = isIncoming ? 'Отправить реванш' : 'Бросить вызов другу';
+      var btnLbl = isIncoming ? (beatTarget ? 'Отправить реванш' : 'Поделиться временем') : 'Бросить вызов другу';
+      if (isIncoming) {
+        nextBtnHtml = '<button type="button" id="btn-win-duel-new" class="btn-cta">' + Icons.svgIcon('swords', 15) + ' Новая дуэль (' + currentPuzzle.size + '×' + currentPuzzle.size + ')</button>';
+      }
       shareBlockHtml =
-        '<div class="share-preview">' + ui.buildGridSilhouette(currentPuzzle) + '</div>' +
         '<div class="share-row">' +
           '<button type="button" id="btn-win-share" class="btn-share-main">' + Icons.svgIcon('swords', 16) + ' ' + btnLbl + '</button>' +
           '<button type="button" id="btn-win-copy" class="btn-copy-icon" aria-label="Скопировать ссылку дуэли">' + Icons.svgIcon('copy', 17) + '</button>' +
@@ -1196,7 +1207,6 @@
 
       shareTextToUse = ui.buildDailyShareText(currentPuzzle, dpRes.timeSec, dpRes.clean, dpRes.streak);
       shareBlockHtml =
-        '<div class="share-preview">' + ui.buildGridSilhouette(currentPuzzle) + '</div>' +
         '<div class="share-row">' +
           '<button type="button" id="btn-win-share" class="btn-share-main">' + Icons.svgIcon('share', 16) + ' Поделиться</button>' +
           '<button type="button" id="btn-win-copy" class="btn-copy-icon" aria-label="Скопировать результат">' + Icons.svgIcon('copy', 17) + '</button>' +
@@ -1319,6 +1329,14 @@
       nextBtn.onclick = function () {
         ui.closeModal('modal-win');
         openCampaignLevel(currentPuzzle.level + 1);
+      };
+    }
+    var duelNewBtn = $('btn-win-duel-new');
+    if (duelNewBtn) {
+      duelNewBtn.onclick = function () {
+        var szDuel = currentPuzzle.size === 7 ? 7 : 6;
+        ui.closeModal('modal-win');
+        startPuzzle(Generator.buildDuelPuzzle(szDuel));
       };
     }
     var fpAgainBtn = $('btn-win-fp-again');
@@ -1532,35 +1550,40 @@
       var alt = btn.getAttribute('data-alt');
       if (!ch) return;
 
-      inputLetter(ch);
+      var deferTap = (alt === 'Ъ');
+      if (!deferTap) {
+        inputLetter(ch);
+      }
 
-      var entry = { btn: btn, ch: ch, alt: alt, longTimer: null };
+      var entry = { btn: btn, ch: ch, alt: alt, deferTap: deferTap, longFired: false, longTimer: null };
       if (alt) {
         entry.longTimer = setTimeout(function () {
+          entry.longFired = true;
           btn.setAttribute('data-preview', alt);
+          UI().haptic('medium');
           if (alt === 'Ъ') {
-            handleBackspace();
             inputLetter('Ъ');
-          } else {
-            UI().haptic('medium');
           }
         }, 380);
       }
       activePointers.set(e.pointerId, entry);
     });
 
-    function releasePointer(e) {
+    function finishPointer(e, isCancel) {
       var entry = activePointers.get(e.pointerId);
       if (!entry) return;
       if (entry.longTimer) clearTimeout(entry.longTimer);
       if (entry.isBack) clearBackRepeat();
+      if (!isCancel && entry.deferTap && !entry.longFired && entry.ch) {
+        inputLetter(entry.ch);
+      }
       entry.btn.classList.remove('pressed');
       if (entry.ch) entry.btn.setAttribute('data-preview', entry.ch);
       activePointers.delete(e.pointerId);
     }
 
-    kb.addEventListener('pointerup', releasePointer);
-    kb.addEventListener('pointercancel', releasePointer);
+    kb.addEventListener('pointerup', function (e) { finishPointer(e, false); });
+    kb.addEventListener('pointercancel', function (e) { finishPointer(e, true); });
   }
 
   function bindPhysicalKeyboard() {

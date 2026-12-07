@@ -17,6 +17,15 @@
   function Game() { return window.CROSSLY.Game; }
   function $(id) { return document.getElementById(id); }
 
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   var activeShopTab = 'palettes';
   var shopPreview = { palette: 'graphite', tile: 'classic', font: 'standard' };
   var activeProfileTab = 'stats';
@@ -382,6 +391,16 @@
       ? '<button type="button" id="btn-ceremony-next" class="btn-cta">На уровень ' + (info.level + 1) + '</button>'
       : '<button type="button" id="btn-ceremony-freeplay" class="btn-cta">' + Icons.svgIcon('shuffle', 15) + ' Свободная игра</button>';
 
+    var alertsHtml = '';
+    var qStatus = Quests ? Quests.getTodayQuests() : null;
+    if (qStatus && qStatus.canClaimChest) {
+      alertsHtml += '<button type="button" id="btn-ceremony-chest" class="win-ach-alert">' + Icons.svgIcon('chest', 15) + ' Все 3 задания дня выполнены! Забрать +' + qStatus.reward + ' ' + Icons.coinSVG(13) + '</button>';
+    }
+    var unclaimedAch = Achievements ? Achievements.getUnclaimedCount() : 0;
+    if (unclaimedAch > 0) {
+      alertsHtml += '<button type="button" id="btn-ceremony-ach" class="win-ach-alert">' + Icons.svgIcon('award', 15) + ' Доступна награда в достижениях (' + unclaimedAch + ')</button>';
+    }
+
     box.innerHTML =
       '<div class="ceremony-halo">' +
         '<div class="ceremony-badge">' + Icons.svgIcon('crown', 13) + ' ' + badgeText + '</div>' +
@@ -392,6 +411,7 @@
       '</div>' +
       chestHtml +
       (rowsHtml ? '<div class="reward-list">' + rowsHtml + '</div>' : '') +
+      alertsHtml +
       '<div class="win-actions">' +
         nextActionHtml +
         '<button type="button" id="btn-ceremony-home" class="btn-secondary">В главное меню</button>' +
@@ -402,6 +422,28 @@
     if (FX) FX.launchConfetti(true);
     if (info.totalEarned > 0) {
       ui.updateCoinDisplays('pop', $('ceremony-body'));
+    }
+
+    var cChestBtn = $('btn-ceremony-chest');
+    if (cChestBtn) {
+      cChestBtn.onclick = function () {
+        var cRes = Quests.claimQuestChest();
+        if (cRes.ok) {
+          ui.haptic('ok');
+          ui.playSfx('playCoin');
+          ui.updateCoinDisplays('pop', cChestBtn);
+          cChestBtn.remove();
+          ui.showToast('Сундук дня открыт: +' + cRes.reward + ' монет!');
+        }
+      };
+    }
+    var cAchBtn = $('btn-ceremony-ach');
+    if (cAchBtn) {
+      cAchBtn.onclick = function () {
+        ui.closeModal('modal-ceremony');
+        ui.showScreen('home');
+        openProfile('stats');
+      };
     }
 
     var nextBtn = $('btn-ceremony-next');
@@ -565,7 +607,7 @@
         '<span>Бонусы за приглашения: ' + st.sent + '/' + st.max + '</span>' +
         statusRight +
       '</div>' +
-      '<div class="invite-link-box">' + link + '</div>' +
+      '<div class="invite-link-box">' + escapeHtml(link) + '</div>' +
       '<div class="share-row">' +
         '<button type="button" id="btn-invite-tg" class="btn-share-main">' + Icons.svgIcon('share', 16) + ' Пригласить в Telegram</button>' +
         '<button type="button" id="btn-invite-copy" class="btn-copy-icon" aria-label="Скопировать ссылку">' + Icons.svgIcon('copy', 17) + '</button>' +
@@ -694,7 +736,7 @@
       '<button type="button" class="btn-secondary" data-replay-onboard="1">' +
         Icons.svgIcon('help', 16) + ' Показать обучение' +
       '</button>' +
-      '<div class="settings-footer">CROSSLY · v9.2</div>';
+      '<div class="settings-footer">CROSSLY · v9.3</div>';
   }
 
   // ==================== ONBOARDING (3 QUICK CARDS) ====================
@@ -880,7 +922,7 @@
     if (vocabTopicId && vocabFilter !== 'topics') {
       activeTopicHtml =
         '<div class="vocab-active-topic">' +
-          '<span>Тема: <strong>' + vocabTopicLabel + '</strong></span>' +
+          '<span>Тема: <strong>' + escapeHtml(vocabTopicLabel) + '</strong></span>' +
           '<button type="button" class="vocab-topic-clear" data-clear-vocab-topic="1">' + Icons.svgIcon('close', 13) + ' Сбросить</button>' +
         '</div>';
     }
@@ -897,7 +939,7 @@
         '<div class="vocab-search-row">' +
           '<div class="vocab-search-box">' +
             Icons.svgIcon('search', 14) +
-            '<input id="vocab-search-input" type="text" placeholder="' + placeholder + '" value="' + vocabQuery.replace(/"/g, '&quot;') + '">' +
+            '<input id="vocab-search-input" type="text" placeholder="' + placeholder + '" value="' + escapeHtml(vocabQuery) + '">' +
           '</div>' +
           '<div class="vocab-filter-group">' +
             '<button type="button" class="vocab-filter-btn' + (vocabFilter === 'learned' ? ' active' : '') + '" data-vocab-filter="learned">Открытые</button>' +
@@ -957,9 +999,9 @@
         ? Icons.svgIcon('check', 12) + ' 100%'
         : (t.learned + '/' + t.total);
       cardsHtml +=
-        '<button type="button" class="' + cls + '" data-pick-vocab-topic="' + t.id + '" data-pick-vocab-label="' + t.label.replace(/"/g, '&quot;') + '">' +
+        '<button type="button" class="' + cls + '" data-pick-vocab-topic="' + t.id + '" data-pick-vocab-label="' + escapeHtml(t.label) + '">' +
           '<div class="vocab-topic-top">' +
-            '<span class="vocab-topic-name">' + t.label + '</span>' +
+            '<span class="vocab-topic-name">' + escapeHtml(t.label) + '</span>' +
             '<span class="vocab-topic-stat">' + badge + '</span>' +
           '</div>' +
           '<div class="vocab-topic-track"><div class="vocab-topic-fill" style="width:' + t.pct + '%"></div></div>' +

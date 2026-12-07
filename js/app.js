@@ -418,8 +418,17 @@
     }, 1500);
   }
 
-  function updateLobbyRailBadges() {
+  function setRailBadge(el, cls, key, htmlOrText, isHtml) {
+    if (!el) return;
+    if (el.className !== cls) el.className = cls;
+    if (el.getAttribute('data-bkey') !== key) {
+      el.setAttribute('data-bkey', key);
+      if (isHtml) el.innerHTML = htmlOrText;
+      else el.textContent = htmlOrText;
+    }
+  }
 
+  function updateLobbyRailBadges() {
     // 1. Left: Daily Gift
     var dSt = State.getDailyStatus();
     var giftBtn = $('rail-gift');
@@ -428,11 +437,9 @@
       giftBtn.classList.toggle('highlight', dSt.canClaim);
       giftBtn.classList.remove('done');
       if (dSt.canClaim) {
-        giftBadge.className = 'rail-badge alert';
-        giftBadge.textContent = '+' + dSt.rewardAmount;
+        setRailBadge(giftBadge, 'rail-badge alert', 'g_' + dSt.rewardAmount, '+' + dSt.rewardAmount, false);
       } else {
-        giftBadge.className = 'rail-badge empty';
-        giftBadge.textContent = '';
+        setRailBadge(giftBadge, 'rail-badge empty', 'g_empty', '', false);
       }
     }
 
@@ -444,14 +451,12 @@
       qBtn.classList.toggle('highlight', qSt.canClaimChest);
       qBtn.classList.toggle('done', qSt.claimed);
       if (qSt.canClaimChest) {
-        qBadge.className = 'rail-badge alert';
-        qBadge.textContent = '+' + qSt.reward;
+        setRailBadge(qBadge, 'rail-badge alert', 'q_r_' + qSt.reward, '+' + qSt.reward, false);
       } else if (qSt.claimed) {
-        qBadge.className = 'rail-badge ok';
-        qBadge.innerHTML = Icons.svgIcon('check', 10);
+        setRailBadge(qBadge, 'rail-badge ok', 'q_done', Icons.svgIcon('check', 10), true);
       } else {
-        qBadge.className = 'rail-badge';
-        qBadge.textContent = qSt.doneCount + '/' + qSt.total;
+        var qTxt = qSt.doneCount + '/' + qSt.total;
+        setRailBadge(qBadge, 'rail-badge', 'q_' + qTxt, qTxt, false);
       }
     }
 
@@ -462,17 +467,14 @@
     if (iBtn && iBadge) {
       iBtn.classList.toggle('highlight', inv.canClaimBonus);
       if (inv.canClaimBonus) {
-        iBadge.className = 'rail-badge alert';
-        iBadge.textContent = '+' + inv.reward;
+        setRailBadge(iBadge, 'rail-badge alert', 'i_r_' + inv.reward, '+' + inv.reward, false);
       } else if (inv.left > 0 && inv.cooldownMs > 0) {
-        iBadge.className = 'rail-badge';
-        iBadge.innerHTML = Icons.svgIcon('clock', 10);
+        setRailBadge(iBadge, 'rail-badge', 'i_cd', Icons.svgIcon('clock', 10), true);
       } else {
-        iBadge.className = 'rail-badge';
-        iBadge.textContent = inv.sent + '/' + inv.max;
+        var iTxt = inv.sent + '/' + inv.max;
+        setRailBadge(iBadge, 'rail-badge', 'i_' + iTxt, iTxt, false);
       }
     }
-
 
     // 4. Right: Daily Crossword
     var dp = State.getDailyPuzzleStatus();
@@ -483,11 +485,9 @@
       dpBtn.classList.toggle('done', dp.done);
       dpBtn.classList.toggle('highlight', !dp.done);
       if (dp.done) {
-        dpBadge.className = 'rail-badge ok';
-        dpBadge.innerHTML = Icons.svgIcon('check', 10);
+        setRailBadge(dpBadge, 'rail-badge ok', 'dp_done', Icons.svgIcon('check', 10), true);
       } else {
-        dpBadge.className = 'rail-badge alert';
-        dpBadge.textContent = '7×7';
+        setRailBadge(dpBadge, 'rail-badge alert', 'dp_open', '7×7', false);
       }
     }
 
@@ -498,22 +498,21 @@
     if (wBtn && wBadge) {
       wBtn.classList.toggle('highlight', ws.canPlay);
       if (ws.canPlay) {
-        wBadge.className = 'rail-badge';
-        wBadge.textContent = ws.leftToday + '/' + ws.maxPerDay;
+        var wTxt = ws.leftToday + '/' + ws.maxPerDay;
+        setRailBadge(wBadge, 'rail-badge', 'w_' + wTxt, wTxt, false);
       } else if (ws.reason === 'cooldown') {
-        wBadge.className = 'rail-badge';
-        wBadge.innerHTML = Icons.svgIcon('clock', 10);
+        setRailBadge(wBadge, 'rail-badge', 'w_cd', Icons.svgIcon('clock', 10), true);
       } else {
-        wBadge.className = 'rail-badge';
-        wBadge.textContent = '0/' + ws.maxPerDay;
+        var wZero = '0/' + ws.maxPerDay;
+        setRailBadge(wBadge, 'rail-badge', 'w_' + wZero, wZero, false);
       }
     }
 
     // 6. Right: Duel
     var dBadge = $('rail-duel-badge');
     if (dBadge) {
-      dBadge.className = 'rail-badge';
-      dBadge.textContent = '+' + State.ECONOMY.duelWinBonus;
+      var dTxt = '+' + State.ECONOMY.duelWinBonus;
+      setRailBadge(dBadge, 'rail-badge', 'd_' + dTxt, dTxt, false);
     }
   }
 
@@ -546,19 +545,7 @@
     if (FX) FX.startAmbientBg(false);
   }
 
-  // ==================== SHARE HELPERS (SPOILER-FREE) ====================
-  function buildGridSilhouette(puzzle) {
-    var lines = [];
-    for (var r = 0; r < puzzle.size; r++) {
-      var row = [];
-      for (var c = 0; c < puzzle.size; c++) {
-        row.push(puzzle.grid[r][c] ? '■' : '·');
-      }
-      lines.push(row.join(' '));
-    }
-    return lines.join('\n');
-  }
-
+  // ==================== SHARE HELPERS (TEXT-ONLY, SPOILER-FREE) ====================
   function buildDailyShareText(puzzle, timeSec, clean, streak) {
     var dateDot = State.formatDateDot(puzzle.dailyDate || State.getLocalDateKey());
     var lines = [
@@ -568,8 +555,6 @@
     if (streak > 1) {
       lines.push('Серия дней: ' + streak);
     }
-    lines.push('');
-    lines.push(buildGridSilhouette(puzzle));
     lines.push('');
     lines.push('Попробуй побить мой результат!');
     return lines.join('\n');
@@ -795,12 +780,6 @@
   function startMainTimer() {
     if (mainTimerId) clearInterval(mainTimerId);
     mainTimerId = setInterval(function () {
-      var today = State.getLocalDateKey();
-
-      if (lastRenderedDateKey && today !== lastRenderedDateKey) {
-        if (currentScreen === 'home') updateLobbyRailBadges();
-      }
-
       if (currentScreen === 'home') {
         updateLobbyRailBadges();
       }
@@ -1125,7 +1104,6 @@
     handleIncomingStartParam: handleIncomingStartParam,
     getIncomingDuelData: function () { return incomingDuelData; },
     setIncomingDuelData: function (d) { incomingDuelData = d; },
-    buildGridSilhouette: buildGridSilhouette,
     buildDailyShareText: buildDailyShareText,
     copyResultText: copyResultText,
     shareResultText: shareResultText,
@@ -1154,11 +1132,13 @@
         });
         State.mergeWithCloud(function () {
           applyVisualStyle();
+          updateProfileBadge();
           if (currentScreen === 'home') renderHome(true);
           else if (currentScreen === 'map') renderMap();
         });
         if (Vocab && typeof Vocab.mergeWithCloud === 'function') {
           Vocab.mergeWithCloud(function () {
+            updateProfileBadge();
             var profModal = $('modal-profile');
             if (profModal && profModal.classList.contains('open')) {
               Modals().renderProfileModal();
