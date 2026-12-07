@@ -673,7 +673,7 @@
       '<button type="button" class="btn-secondary" data-replay-onboard="1">' +
         Icons.svgIcon('help', 16) + ' Показать обучение' +
       '</button>' +
-      '<div class="settings-footer">CROSSLY · v9.0</div>';
+      '<div class="settings-footer">CROSSLY · v9.0.1</div>';
   }
 
   // ==================== ONBOARDING (3 QUICK CARDS) ====================

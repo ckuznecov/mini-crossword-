@@ -131,13 +131,34 @@
   }
 
   // ==================== SPLASH SCREEN ====================
-  function hideSplash() {
+  var SPLASH_MIN_MS = 720;
+
+  function hideSplash(immediate) {
     var el = $('splash-screen');
-    if (!el || el.classList.contains('hide')) return;
-    el.classList.add('hide');
+    if (!el) {
+      document.body.classList.remove('is-splashing');
+      return;
+    }
+    if (el.getAttribute('data-hiding') === '1') return;
+    el.setAttribute('data-hiding', '1');
+
+    if (immediate) {
+      document.body.classList.remove('is-splashing');
+      el.classList.add('hide');
+      if (el.parentNode) el.parentNode.removeChild(el);
+      return;
+    }
+
+    // Stage 1: dissolve logo/tiles cleanly into solid opaque background (no ghosting over mascot)
+    el.classList.add('fade-content');
+    // Stage 2: reveal lobby cleanly as the blank solid curtain lifts
     setTimeout(function () {
-      if (el && el.parentNode) el.parentNode.removeChild(el);
-    }, 420);
+      document.body.classList.remove('is-splashing');
+      el.classList.add('hide');
+      setTimeout(function () {
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+      }, 280);
+    }, 190);
   }
 
   // ==================== PLATFORM NAVIGATION (BACK BUTTON + WAGER PROTECTION) ====================
@@ -397,9 +418,6 @@
   }
 
   function updateLobbyRailBadges() {
-    var s = State.get();
-    var total = Dict.TOTAL_LEVELS;
-    var doneCount = s.completed.length;
 
     // 1. Left: Daily Gift
     var dSt = State.getDailyStatus();
@@ -454,11 +472,6 @@
       }
     }
 
-    // Center compact "Уровни" badge
-    var lvlCount = $('btn-levels-count');
-    if (lvlCount) {
-      lvlCount.textContent = doneCount + '/' + total;
-    }
 
     // 4. Right: Daily Crossword
     var dp = State.getDailyPuzzleStatus();
@@ -1162,23 +1175,28 @@
       showScreen('home');
       startMainTimer();
 
+      var startedAt = typeof window.__CROSSLY_SPLASH_TS === 'number' ? window.__CROSSLY_SPLASH_TS : Date.now();
+      var elapsed = Date.now() - startedAt;
+      var remainingSplash = Math.max(0, SPLASH_MIN_MS - elapsed);
+
       requestAnimationFrame(function () {
-        setTimeout(hideSplash, 180);
+        setTimeout(function () { hideSplash(false); }, remainingSplash);
       });
 
+      var afterSplashDelay = remainingSplash + 320;
       if (streakStatus === 'shield_used') {
         setTimeout(function () {
           showToast('Щит серии сработал и сохранил ваш 7-дневный календарь!', 3200);
-        }, 550);
+        }, afterSplashDelay + 220);
       }
 
       if (!State.isOnboardingSeen() && State.get().completed.length === 0 && !incomingDuelData) {
-        setTimeout(function () { Modals().openOnboarding(0); }, 360);
+        setTimeout(function () { Modals().openOnboarding(0); }, afterSplashDelay);
       }
 
       initTelegramSDK();
     } catch (err) {
-      hideSplash();
+      hideSplash(true);
       var el = $('err-banner');
       var txt = $('err-text');
       if (el && txt) {
