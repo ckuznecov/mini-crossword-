@@ -673,7 +673,7 @@
       '<button type="button" class="btn-secondary" data-replay-onboard="1">' +
         Icons.svgIcon('help', 16) + ' Показать обучение' +
       '</button>' +
-      '<div class="settings-footer">CROSSLY · v9.0.1</div>';
+      '<div class="settings-footer">CROSSLY · v9.1.1</div>';
   }
 
   // ==================== ONBOARDING (3 QUICK CARDS) ====================
@@ -1152,7 +1152,8 @@
         '<button type="button" class="admin-btn" data-adm="showOnboard">Показать обучение</button>' +
         '<button type="button" class="admin-btn" data-adm="testRef">Тест ref-входа (+50)</button>' +
         '<button type="button" class="admin-btn" data-adm="resetRef">Сброс приглашений</button>' +
-        '<button type="button" class="admin-btn full" data-adm="resetShop">Сбросить покупки и ключи</button>' +
+        '<button type="button" class="admin-btn" data-adm="resetShop">Сброс покупок/ключей</button>' +
+        '<button type="button" class="admin-btn" data-adm="clearSwCache">Очистить кэш SW</button>' +
         '<button type="button" class="admin-btn full" data-adm="audit">Проверить ' + Dict.TOTAL_LEVELS + ' ур. (повторы/наложения/темы)</button>' +
         '<button type="button" class="admin-btn full danger" id="btn-adm-fullreset" data-adm="fullReset">Полный сброс прогресса</button>' +
       '</div>' +
@@ -1295,6 +1296,20 @@
       ui.applyVisualStyle();
       ui.renderHome(true);
       ui.showToast('Покупки и ключи сброшены');
+    } else if (act === 'clearSwCache') {
+      try {
+        if ('caches' in window) {
+          caches.keys().then(function (keys) {
+            for (var i = 0; i < keys.length; i++) caches.delete(keys[i]);
+          });
+        }
+        if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            for (var j = 0; j < regs.length; j++) regs[j].unregister();
+          });
+        }
+      } catch (e) {}
+      ui.showToast('Кэш Service Worker очищен! Перезапустите игру', 2800);
     } else if (act === 'jump') {
       var inp = $('adm-jump-input');
       var lvl = Math.min(Dict.TOTAL_LEVELS, Math.max(1, parseInt(inp && inp.value, 10) || 1));

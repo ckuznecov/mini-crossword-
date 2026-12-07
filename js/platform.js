@@ -120,6 +120,44 @@
     } catch (e) {}
   }
 
+  // Telegram 8.0+ Portrait Orientation Lock (with Web Screen Orientation fallback)
+  function lockPortrait() {
+    try {
+      var tg = getTG();
+      if (tg && typeof tg.lockOrientation === 'function' && versionAtLeast('8.0')) {
+        tg.lockOrientation();
+        return true;
+      }
+    } catch (e) {}
+    try {
+      if (window.screen && window.screen.orientation && typeof window.screen.orientation.lock === 'function') {
+        var p = window.screen.orientation.lock('portrait');
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+        return true;
+      }
+    } catch (e2) {}
+    return false;
+  }
+
+  // Telegram 8.0+ Safe Area & Content Safe Area CSS variable sync
+  function applySafeAreaInsets() {
+    try {
+      var tg = getTG();
+      var root = document.documentElement;
+      if (!root) return;
+      var safe = (tg && tg.safeAreaInset) ? tg.safeAreaInset : null;
+      var content = (tg && tg.contentSafeAreaInset) ? tg.contentSafeAreaInset : null;
+      var top = Math.max(0, Math.round((safe && Number(safe.top) || 0) + (content && Number(content.top) || 0)));
+      var bottom = Math.max(0, Math.round((safe && Number(safe.bottom) || 0) + (content && Number(content.bottom) || 0)));
+      var left = Math.max(0, Math.round((safe && Number(safe.left) || 0) + (content && Number(content.left) || 0)));
+      var right = Math.max(0, Math.round((safe && Number(safe.right) || 0) + (content && Number(content.right) || 0)));
+      root.style.setProperty('--tg-safe-top', top + 'px');
+      root.style.setProperty('--tg-safe-bottom', bottom + 'px');
+      root.style.setProperty('--tg-safe-left', left + 'px');
+      root.style.setProperty('--tg-safe-right', right + 'px');
+    } catch (e) {}
+  }
+
   function applyBackButtonState() {
     try {
       var tg = getTG();
@@ -233,7 +271,7 @@
       if (done) return;
       done = true;
       if (typeof cb === 'function') cb(new Error('timeout'), null);
-    }, 1000);
+    }, 1500);
     try {
       getTG().CloudStorage.getItem(key, function (err, val) {
         if (done) return;
@@ -254,6 +292,15 @@
     if (!canUseCloud()) return;
     try {
       getTG().CloudStorage.setItem(key, val, function (err) {
+        if (typeof cb === 'function') cb(err);
+      });
+    } catch (e) {}
+  }
+
+  function cloudRemove(key, cb) {
+    if (!canUseCloud()) return;
+    try {
+      getTG().CloudStorage.removeItem(key, function (err) {
         if (typeof cb === 'function') cb(err);
       });
     } catch (e) {}
@@ -313,6 +360,12 @@
     return false;
   }
 
+  function notifyViewport() {
+    for (var i = 0; i < onViewportCallbacks.length; i++) {
+      try { onViewportCallbacks[i](); } catch (e) {}
+    }
+  }
+
   function init(callbacks) {
     if (callbacks) {
       if (typeof callbacks.onReady === 'function') onReadyCallbacks.push(callbacks.onReady);
@@ -328,11 +381,20 @@
       try {
         if (typeof tg.ready === 'function') tg.ready();
         if (typeof tg.expand === 'function') tg.expand();
+        lockPortrait();
+        applySafeAreaInsets();
         if (typeof tg.onEvent === 'function') {
           tg.onEvent('viewportChanged', function () {
-            for (var i = 0; i < onViewportCallbacks.length; i++) {
-              try { onViewportCallbacks[i](); } catch (e) {}
-            }
+            applySafeAreaInsets();
+            notifyViewport();
+          });
+          tg.onEvent('safeAreaChanged', function () {
+            applySafeAreaInsets();
+            notifyViewport();
+          });
+          tg.onEvent('contentSafeAreaChanged', function () {
+            applySafeAreaInsets();
+            notifyViewport();
           });
           tg.onEvent('homeScreenAdded', function () {
             for (var j = 0; j < homeScreenAddedCallbacks.length; j++) {
@@ -363,6 +425,8 @@
     parseStartParam: parseStartParam,
     haptic: haptic,
     setColors: setColors,
+    lockPortrait: lockPortrait,
+    applySafeAreaInsets: applySafeAreaInsets,
     setBackButton: setBackButton,
     setClosingConfirmation: setClosingConfirmation,
     supportsHomeScreen: supportsHomeScreen,
@@ -371,6 +435,7 @@
     canUseCloud: canUseCloud,
     cloudGet: cloudGet,
     cloudSet: cloudSet,
+    cloudRemove: cloudRemove,
     buildInviteLink: buildInviteLink,
     buildDuelLink: buildDuelLink,
     shareUrl: shareUrl,

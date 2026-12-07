@@ -3,6 +3,7 @@
   window.CROSSLY = window.CROSSLY || {};
 
   var VOCAB_KEY = 'crossly_v1_vocab';
+  var VOCAB_CLOUD_KEY = 'crossly_v1_vocab_bm';
 
   var CAT_LABELS = {
     clothes: 'Одежда',
@@ -135,9 +136,11 @@
     return { ok: true, reward: status.reward };
   }
 
-  // ==================== ERUDITE DICTIONARY (VOCABULARY COLLECTION) ====================
+  // ==================== ERUDITE DICTIONARY (LOCAL + COMPACT BITMASK CLOUD SYNC) ====================
   var learnedMap = null;
   var catalogCache = null;
+  var cloudSyncTimer = null;
+  var cloudDirty = false;
 
   function loadVocab() {
     if (learnedMap !== null) return learnedMap;
@@ -148,7 +151,7 @@
         var arr = JSON.parse(raw);
         if (Array.isArray(arr)) {
           for (var i = 0; i < arr.length; i++) {
-            var w = String(arr[i] || '').trim().toUpperCase();
+            var w = String(arr[i] || '').trim().toUpperCase().replace(/Ё/g, 'Е');
             if (w) learnedMap[w] = true;
           }
         }
@@ -159,51 +162,14 @@
     return learnedMap;
   }
 
-  function saveVocab() {
+  function saveVocabLocal() {
     if (!learnedMap) return;
     try {
       localStorage.setItem(VOCAB_KEY, JSON.stringify(Object.keys(learnedMap)));
     } catch (e) {}
   }
 
-  function recordWords(wordList) {
-    if (!Array.isArray(wordList) || wordList.length === 0) return;
-    var map = loadVocab();
-    var changed = false;
-    for (var i = 0; i < wordList.length; i++) {
-      var w = String(wordList[i] || '').trim().toUpperCase().replace(/Ё/g, 'Е');
-      if (w && !map[w]) {
-        map[w] = true;
-        changed = true;
-      }
-    }
-    if (changed) saveVocab();
-  }
-
-  function backfillFromCompletedIfEmpty() {
-    var map = loadVocab();
-    if (Object.keys(map).length > 0) return;
-    var State = window.CROSSLY.State;
-    var Gen = window.CROSSLY.Generator;
-    var comp = State.get().completed || [];
-    if (comp.length === 0 || !Gen) return;
-    var maxLvl = comp[comp.length - 1];
-    // Safe backfill for players upgrading from v1-v4
-    if (maxLvl > 0) {
-      Gen.ensureLevelsUpTo(maxLvl);
-      var collected = [];
-      for (var i = 0; i < comp.length; i++) {
-        var p = Gen.getLevel(comp[i]);
-        if (p && p.words) {
-          for (var j = 0; j < p.words.length; j++) {
-            collected.push(p.words[j].word);
-          }
-        }
-      }
-      recordWords(collected);
-    }
-  }
-
+  // Deterministic codepoint sort for normalized Cyrillic А-Я (identical across iOS, Android, Desktop)
   function getCatalog() {
     if (catalogCache) return catalogCache;
     var Dict = window.CROSSLY.Dict;
@@ -235,9 +201,156 @@
       }
     }
 
-    list.sort(function (a, b) { return a.w.localeCompare(b.w, 'ru'); });
+    list.sort(function (a, b) {
+      return a.w < b.w ? -1 : (a.w > b.w ? 1 : 0);
+    });
     catalogCache = list;
     return catalogCache;
+  }
+
+  // Encodes 4,029 words into ~700 bytes (comfortably inside Telegram CloudStorage 4 KB limit)
+  function encodeVocabBitmask(map) {
+    try {
+      var catalog = getCatalog();
+      var n = catalog.length;
+      var byteLen = Math.ceil(n / 8);
+      var bytes = new Uint8Array(byteLen);
+      for (var i = 0; i < n; i++) {
+        if (map[catalog[i].w]) {
+          bytes[i >> 3] |= (1 << (i & 7));
+        }
+      }
+      var bin = '';
+      for (var b = 0; b < byteLen; b++) {
+        bin += String.fromCharCode(bytes[b]);
+      }
+      return JSON.stringify({ v: 1, n: n, b: btoa(bin) });
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function decodeVocabBitmask(raw) {
+    var out = {};
+    try {
+      if (!raw || typeof raw !== 'string') return out;
+      var parsed = JSON.parse(raw);
+      if (!parsed || parsed.v !== 1 || typeof parsed.b !== 'string') return out;
+      var catalog = getCatalog();
+      if (parsed.n !== catalog.length) return out;
+      var bin = atob(parsed.b);
+      var byteLen = bin.length;
+      for (var i = 0; i < catalog.length; i++) {
+        var idx = i >> 3;
+        if (idx < byteLen && ((bin.charCodeAt(idx) & (1 << (i & 7))) !== 0)) {
+          out[catalog[i].w] = true;
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function pushVocabCloudNow() {
+    if (cloudSyncTimer) {
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = null;
+    }
+    var pf = window.CROSSLY.Platform;
+    if (!pf || !pf.canUseCloud()) return;
+    var map = loadVocab();
+    var payload = encodeVocabBitmask(map);
+    if (payload && payload.length < 4000) {
+      cloudDirty = false;
+      pf.cloudSet(VOCAB_CLOUD_KEY, payload);
+    }
+  }
+
+  function scheduleVocabCloudSync() {
+    cloudDirty = true;
+    if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = setTimeout(pushVocabCloudNow, 1200);
+  }
+
+  function flushCloudSync() {
+    if (cloudDirty) pushVocabCloudNow();
+  }
+
+  function mergeWithCloud(onMerged) {
+    var pf = window.CROSSLY.Platform;
+    if (!pf || !pf.canUseCloud()) return;
+    backfillFromCompletedIfEmpty();
+    pf.cloudGet(VOCAB_CLOUD_KEY, function (err, val) {
+      if (err) return;
+      var local = loadVocab();
+      if (!val) {
+        if (Object.keys(local).length > 0) pushVocabCloudNow();
+        return;
+      }
+      var remote = decodeVocabBitmask(val);
+      var remoteKeys = Object.keys(remote);
+      var localKeys = Object.keys(local);
+      var addedFromCloud = false;
+      var hasLocalExtra = false;
+
+      for (var i = 0; i < remoteKeys.length; i++) {
+        if (!local[remoteKeys[i]]) {
+          local[remoteKeys[i]] = true;
+          addedFromCloud = true;
+        }
+      }
+      for (var j = 0; j < localKeys.length; j++) {
+        if (!remote[localKeys[j]]) {
+          hasLocalExtra = true;
+          break;
+        }
+      }
+
+      if (addedFromCloud) saveVocabLocal();
+      if (hasLocalExtra) pushVocabCloudNow();
+      if (addedFromCloud && typeof onMerged === 'function') {
+        onMerged();
+      }
+    });
+  }
+
+  function recordWords(wordList) {
+    if (!Array.isArray(wordList) || wordList.length === 0) return;
+    var map = loadVocab();
+    var changed = false;
+    for (var i = 0; i < wordList.length; i++) {
+      var w = String(wordList[i] || '').trim().toUpperCase().replace(/Ё/g, 'Е');
+      if (w && !map[w]) {
+        map[w] = true;
+        changed = true;
+      }
+    }
+    if (changed) {
+      saveVocabLocal();
+      scheduleVocabCloudSync();
+    }
+  }
+
+  function backfillFromCompletedIfEmpty() {
+    var map = loadVocab();
+    if (Object.keys(map).length > 0) return;
+    var State = window.CROSSLY.State;
+    var Gen = window.CROSSLY.Generator;
+    var comp = State.get().completed || [];
+    if (comp.length === 0 || !Gen) return;
+    var maxLvl = comp[comp.length - 1];
+    if (maxLvl > 0) {
+      Gen.ensureLevelsUpTo(maxLvl);
+      var collected = [];
+      for (var i = 0; i < comp.length; i++) {
+        var p = Gen.getLevel(comp[i]);
+        if (p && p.words) {
+          for (var j = 0; j < p.words.length; j++) {
+            collected.push(p.words[j].word);
+          }
+        }
+      }
+      recordWords(collected);
+    }
   }
 
   function getVocabSummary() {
@@ -258,7 +371,16 @@
 
   function resetVocabCache() {
     learnedMap = {};
+    cloudDirty = false;
+    if (cloudSyncTimer) {
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = null;
+    }
     try { localStorage.removeItem(VOCAB_KEY); } catch (e) {}
+    var pf = window.CROSSLY.Platform;
+    if (pf && pf.canUseCloud() && typeof pf.cloudRemove === 'function') {
+      pf.cloudRemove(VOCAB_CLOUD_KEY);
+    }
   }
 
   window.CROSSLY.Quests = {
@@ -269,6 +391,10 @@
   window.CROSSLY.Vocab = {
     recordWords: recordWords,
     getVocabSummary: getVocabSummary,
+    mergeWithCloud: mergeWithCloud,
+    flushCloudSync: flushCloudSync,
+    encodeVocabBitmask: encodeVocabBitmask,
+    decodeVocabBitmask: decodeVocabBitmask,
     resetVocabCache: resetVocabCache
   };
 })();

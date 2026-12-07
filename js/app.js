@@ -11,6 +11,7 @@
   var Achievements = window.CROSSLY.Achievements;
   var AudioFX = window.CROSSLY.Audio;
   var Quests = window.CROSSLY.Quests;
+  var Vocab = window.CROSSLY.Vocab;
 
   function Modals() { return window.CROSSLY.Modals; }
   function Game() { return window.CROSSLY.Game; }
@@ -889,6 +890,9 @@
     $('shop-title-ico').innerHTML = Icons.svgIcon('palette', 18);
     $('wager-title-ico').innerHTML = Icons.svgIcon('flame', 18);
 
+    var rotIco = $('rotate-ico');
+    if (rotIco) rotIco.innerHTML = Icons.svgIcon('vibrate', 24);
+
     var closeBtns = document.querySelectorAll('[data-close-modal]');
     for (var i = 0; i < closeBtns.length; i++) {
       closeBtns[i].innerHTML = Icons.svgIcon('close', 18);
@@ -1086,7 +1090,10 @@
       resizeObserver.observe($('grid-wrap'));
     }
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) Game().saveDraftNow();
+      if (document.hidden) {
+        Game().saveDraftNow();
+        if (Vocab && typeof Vocab.flushCloudSync === 'function') Vocab.flushCloudSync();
+      }
     });
   }
 
@@ -1150,6 +1157,14 @@
           if (currentScreen === 'home') renderHome(true);
           else if (currentScreen === 'map') renderMap();
         });
+        if (Vocab && typeof Vocab.mergeWithCloud === 'function') {
+          Vocab.mergeWithCloud(function () {
+            var profModal = $('modal-profile');
+            if (profModal && profModal.classList.contains('open')) {
+              Modals().renderProfileModal();
+            }
+          });
+        }
       },
       onViewport: function () {
         requestAnimationFrame(function () { Game().updateGridSize(); });
@@ -1159,6 +1174,17 @@
   }
 
   window.CROSSLY.initTelegramSDK = initTelegramSDK;
+
+  function registerServiceWorker() {
+    try {
+      if (!('serviceWorker' in navigator)) return;
+      var proto = window.location && window.location.protocol;
+      var host = window.location && window.location.hostname;
+      var allowed = (proto === 'https:') || (host === 'localhost') || (host === '127.0.0.1');
+      if (!allowed) return;
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+    } catch (e) {}
+  }
 
   // ==================== BOOT ====================
   function boot() {
@@ -1194,7 +1220,11 @@
         setTimeout(function () { Modals().openOnboarding(0); }, afterSplashDelay);
       }
 
+      if (Platform && typeof Platform.applySafeAreaInsets === 'function') {
+        Platform.applySafeAreaInsets();
+      }
       initTelegramSDK();
+      registerServiceWorker();
     } catch (err) {
       hideSplash(true);
       var el = $('err-banner');
