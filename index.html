@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>CROSSLY — Мини-кроссворды</title>
   <script>
+    window.__CROSSLY_SPLASH_TS = Date.now();
     (function () {
       try {
         var raw = localStorage.getItem('crossly_v1_state');
@@ -18,7 +19,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
   <script>
     (function () {
       function showErr(msg) {
@@ -38,7 +39,7 @@
     })();
   </script>
 </head>
-<body>
+<body class="is-splashing">
   <!-- INSTANT BRANDED SPLASH SCREEN -->
   <div id="splash-screen" class="splash-screen" aria-label="Загрузка CROSSLY">
     <div class="splash-inner">
@@ -139,8 +140,8 @@
           </button>
           <div class="lobby-sub-row">
             <button id="btn-open-levels" type="button" class="btn-levels-compact" aria-label="Выбор уровней">
-              <span class="btn-levels-left"><span id="btn-levels-ico"></span> Уровни</span>
-              <span id="btn-levels-count" class="btn-levels-count">0/105</span>
+              <span id="btn-levels-ico"></span>
+              <span>Уровни</span>
             </button>
             <button id="btn-open-freeplay" type="button" class="btn-freeplay-compact" aria-label="Свободная игра">
               <span id="btn-freeplay-ico"></span>
@@ -464,9 +465,9 @@
   <script src="js/achievements.js?v=2"></script>
   <script src="js/quests.js?v=10"></script>
   <script src="js/fx.js?v=7"></script>
-  <script src="js/modals.js?v=11"></script>
+  <script src="js/modals.js?v=12"></script>
   <script src="js/game.js?v=11"></script>
-  <script src="js/app.js?v=11"></script>
+  <script src="js/app.js?v=12"></script>
 
   <!-- Async Telegram Mini App SDK at the very end so blocked telegram.org never freezes iOS -->
   <script src="https://telegram.org/js/telegram-web-app.js" async onload="window.CROSSLY && window.CROSSLY.initTelegramSDK && window.CROSSLY.initTelegramSDK()"></script>
