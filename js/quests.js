@@ -35,7 +35,26 @@
     household: 'Быт и уборка',
     medicine: 'Здоровье',
     dacha: 'Дача и лес',
-    hobby: 'Игры и хобби'
+    hobby: 'Игры и хобби',
+    sport: 'Спорт и фитнес',
+    music: 'Музыка и сцена',
+    cinema: 'Кино и театр',
+    jobs: 'Профессии',
+    travel: 'Путешествия',
+    tech_pc: 'Техника и гаджеты',
+    geo_city: 'География и мир',
+    media_web: 'Интернет и связь',
+    auto_moto: 'Авто и дороги',
+    history: 'История и древность',
+    science: 'Наука и открытия',
+    art_design: 'Искусство и дизайн',
+    literature: 'Книги и словесность',
+    space_astro: 'Космос и Вселенная',
+    myth_fairytale: 'Мифы и сказки',
+    culture_world: 'Культура и традиции',
+    army_armor: 'Оружие и доспехи',
+    fish_reptiles: 'Рыбы и рептилии',
+    erudite: 'Эрудиция и кругозор'
   };
 
   function hashStr(str) {
