@@ -1,27 +1,27 @@
 'use strict';
 
-var CACHE_NAME = 'crossly-static-v9.2';
+var CACHE_NAME = 'crossly-static-v9.3';
 var CORE_ASSETS = [
   './',
   './index.html',
-  './style.css?v=15',
+  './style.css?v=17',
   './manifest.json?v=14',
   './js/platform.js?v=13',
   './js/icons.js?v=11',
   './js/mascot.js?v=15',
-  './js/dict.js?v=8',
+  './js/dict.js?v=16',
   './js/dict_pack1.js?v=8',
-  './js/dict_pack2.js?v=9',
+  './js/dict_pack2.js?v=16',
   './js/dict_pack3.js?v=10',
   './js/generator.js?v=11',
-  './js/state.js?v=11',
+  './js/state.js?v=16',
   './js/audio.js?v=11',
   './js/achievements.js?v=15',
   './js/quests.js?v=15',
   './js/fx.js?v=7',
-  './js/modals.js?v=15',
-  './js/game.js?v=11',
-  './js/app.js?v=13'
+  './js/modals.js?v=17',
+  './js/game.js?v=17',
+  './js/app.js?v=17'
 ];
 
 self.addEventListener('install', function (event) {
@@ -82,18 +82,16 @@ self.addEventListener('fetch', function (event) {
   var isNav = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
 
   if (isNav) {
-    // Network-first for HTML so new GitHub Pages releases arrive promptly, fallback to cache offline
+    // Network-first for HTML; always store under canonical './index.html' so query params (?startapp=...) never duplicate cache
     event.respondWith(
       fetch(req).then(function (res) {
         if (res && res.ok) {
           var copy = res.clone();
-          caches.open(CACHE_NAME).then(function (cache) { cache.put(req, copy); });
+          caches.open(CACHE_NAME).then(function (cache) { cache.put('./index.html', copy); });
         }
         return res;
       }).catch(function () {
-        return caches.match(req).then(function (cached) {
-          return cached || caches.match('./index.html');
-        });
+        return caches.match('./index.html');
       })
     );
     return;
