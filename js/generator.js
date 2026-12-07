@@ -20,6 +20,27 @@
   var TARGET_NORMAL = { 5: 5, 6: 6, 7: 8, 8: 9, 9: 11, 10: 12 };
   var TARGET_THEME  = { 5: 5, 6: 6, 7: 7, 8: 8, 9: 9,  10: 10 };
 
+  // Профили сложности по этапам кампании:
+  // weights: [доля лёгких(1), доля средних(2), доля сложных(3)]
+  // При добавлении пакетов v8.2–v8.4 генератор автоматически наполняет старшие этапы нужной долей сложных слов.
+  var STAGE_DIFF_PROFILES = {
+    1: { weights: [1.00, 0.00, 0.00], minDiff: 1, maxDiff: 1 }, // Этап 1 (5x5): 100% Лёгкие
+    2: { weights: [0.78, 0.22, 0.00], minDiff: 1, maxDiff: 2 }, // Этап 2 (6x6): ~80% Лёгкие, ~20% Средние
+    3: { weights: [0.40, 0.60, 0.00], minDiff: 1, maxDiff: 2 }, // Этап 3 (7x7): ~40% Лёгкие, ~60% Средние
+    4: { weights: [0.20, 0.65, 0.15], minDiff: 1, maxDiff: 3 }, // Этап 4 (8x8): ~20% Лёгкие, ~65% Средние, ~15% Сложные
+    5: { weights: [0.10, 0.60, 0.30], minDiff: 1, maxDiff: 3 }, // Этап 5 (9x9): ~10% Лёгкие, ~60% Средние, ~30% Сложные
+    6: { weights: [0.05, 0.45, 0.50], minDiff: 1, maxDiff: 3 }  // Этап 6 (10x10): преимущественно Средние и Сложные
+  };
+
+  var DAILY_DIFF_PROFILE = { weights: [0.55, 0.45, 0.00], minDiff: 1, maxDiff: 2 };
+  var DUEL_DIFF_PROFILE  = { weights: [0.60, 0.40, 0.00], minDiff: 1, maxDiff: 2 };
+  var WAGER_DIFF_PROFILES = {
+    6: { weights: [0.70, 0.30, 0.00], minDiff: 1, maxDiff: 2 },
+    7: { weights: [0.40, 0.55, 0.05], minDiff: 1, maxDiff: 3 },
+    8: { weights: [0.15, 0.65, 0.20], minDiff: 1, maxDiff: 3 },
+    9: { weights: [0.05, 0.55, 0.40], minDiff: 1, maxDiff: 3 }
+  };
+
   function mulberry32(seed) {
     var a = (seed >>> 0);
     return function () {
@@ -64,7 +85,6 @@
         }
         if (mA >= 22 || mB >= 22) return true;
 
-        // Chiral C4 rotational symmetry on 5x5 window
         if (mask[r0 + 2][c0 + 2] === 1) {
           var c4 = true;
           for (var r1 = 0; r1 < 5 && c4; r1++) {
@@ -89,7 +109,6 @@
           }
         }
 
-        // 4-quadrant pinwheel arms around cross center
         if (
           mask[r0 + 2][c0 + 2] &&
           mask[r0 + 1][c0 + 2] &&
@@ -204,8 +223,16 @@
     return g;
   }
 
+  function hashString32(str) {
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+
   function finalizePuzzle(meta, sz, grid, placed) {
-    // Assign standard crossword cell numbers (top-to-bottom, left-to-right)
     var startCells = {};
     for (var i = 0; i < placed.length; i++) {
       var p = placed[i];
@@ -237,6 +264,7 @@
         word: item.word,
         clue: item.clue,
         cat: item.cat,
+        diff: item.diff || 2,
         r: item.r,
         c: item.c,
         horiz: item.horiz,
@@ -244,7 +272,6 @@
       });
     }
 
-    // Sort words: Across first by num, then Down by num
     words.sort(function (a, b) {
       if (a.horiz !== b.horiz) return a.horiz ? -1 : 1;
       return a.num - b.num;
@@ -253,7 +280,6 @@
       words[wIdx].id = wIdx;
     }
 
-    // Layout signature for draft validation
     var sigParts = [String(sz)];
     for (var s = 0; s < words.length; s++) {
       sigParts.push(words[s].r + ':' + words[s].c + ':' + (words[s].horiz ? 'H' : 'V') + ':' + words[s].word);
@@ -296,9 +322,35 @@
     };
   }
 
-  function runLayoutEngine(sz, target, baseSeed, isThematic, poolOrCats, excludeSet, maxAttempts) {
+  function computeDiffQuotas(target, profile) {
+    if (!profile || !profile.weights) return [target, target, target];
+    var w = profile.weights;
+    var q1 = Math.round(target * (w[0] || 0));
+    var q2 = Math.round(target * (w[1] || 0));
+    var q3 = Math.max(0, target - q1 - q2);
+    if (w[2] === 0) {
+      q3 = 0;
+      if (w[1] === 0) { q1 = target; q2 = 0; }
+      else { q2 = Math.max(0, target - q1); }
+    }
+    return [q1, q2, q3];
+  }
+
+  function diffPriorityRank(diff, profile) {
+    var d = diff || 2;
+    if (!profile) return 0;
+    var w = profile.weights || [0.33, 0.34, 0.33];
+    if (d <= profile.maxDiff && d >= profile.minDiff && w[d - 1] > 0) {
+      return (1 - w[d - 1]);
+    }
+    if (d > profile.maxDiff) return 2 + (d - profile.maxDiff);
+    return 1.5 + (profile.minDiff - d);
+  }
+
+  function runLayoutEngine(sz, target, baseSeed, isThematic, poolOrCats, excludeSet, maxAttempts, diffProfile) {
     var best = null;
-    var attempts = maxAttempts || 18;
+    var attempts = maxAttempts || 20;
+    var quotas = computeDiffQuotas(target, diffProfile);
 
     for (var attempt = 0; attempt < attempts; attempt++) {
       var rng = mulberry32(((baseSeed + Math.imul(attempt, 7919)) >>> 0));
@@ -307,6 +359,7 @@
       var placed = [];
       var usedLocal = {};
       var usedCats = {};
+      var diffCounts = [0, 0, 0];
       var cand = [];
 
       if (isThematic) {
@@ -315,31 +368,72 @@
           if (tw && tw.w && tw.w.length <= sz) cand.push(tw);
         }
         shuffleInPlace(cand, rng);
+        if (diffProfile) {
+          cand.sort(function (a, b) {
+            return diffPriorityRank(a.d, diffProfile) - diffPriorityRank(b.d, diffProfile);
+          });
+        }
       } else {
-        // Order categories by largest remaining word stock (+ slight jitter) for even distribution across 105 levels
         var catsOrder = [];
         var catIds = Object.keys(poolOrCats);
         for (var ci = 0; ci < catIds.length; ci++) {
           var cid = catIds[ci];
           var list = poolOrCats[cid];
           var avail = [];
+          var inRangeCount = 0;
           for (var li = 0; li < list.length; li++) {
             var it = list[li];
-            if (it && it.w && it.w.length <= sz && !excludeSet[it.w]) {
-              avail.push(it);
+            if (!it || !it.w || it.w.length > sz || excludeSet[it.w]) continue;
+            avail.push(it);
+            var dv = it.d || 2;
+            if (!diffProfile || (dv <= diffProfile.maxDiff && diffProfile.weights[dv - 1] > 0)) {
+              inRangeCount++;
             }
           }
           if (avail.length > 0) {
-            catsOrder.push({ score: avail.length + rng() * 3.0, cid: cid, avail: avail });
+            catsOrder.push({ score: avail.length + inRangeCount * 0.6 + rng() * 3.0, avail: avail });
           }
         }
         catsOrder.sort(function (a, b) { return b.score - a.score; });
+
+        var b1 = [];
+        var b2 = [];
+        var b3 = [];
+        var bFb = [];
+        var wArr = diffProfile ? diffProfile.weights : [0.34, 0.33, 0.33];
+
         for (var co = 0; co < catsOrder.length; co++) {
           var av = catsOrder[co].avail;
           shuffleInPlace(av, rng);
-          var lim = Math.min(av.length, 10);
-          for (var q = 0; q < lim; q++) cand.push(av[q]);
+          var n1 = 0, n2 = 0, n3 = 0;
+          for (var q = 0; q < av.length; q++) {
+            var itemQ = av[q];
+            var dq = itemQ.d || 2;
+            if (dq === 1 && n1 < 6) {
+              n1++;
+              if (wArr[0] > 0) b1.push(itemQ); else bFb.push(itemQ);
+            } else if (dq === 2 && n2 < 6) {
+              n2++;
+              if (wArr[1] > 0) b2.push(itemQ); else bFb.push(itemQ);
+            } else if (dq === 3 && n3 < 6) {
+              n3++;
+              if (wArr[2] > 0) b3.push(itemQ); else bFb.push(itemQ);
+            }
+          }
         }
+
+        var buckets = [
+          { w: wArr[0] || 0, list: b1 },
+          { w: wArr[1] || 0, list: b2 },
+          { w: wArr[2] || 0, list: b3 }
+        ];
+        buckets.sort(function (a, b) { return b.w - a.w; });
+        for (var bi = 0; bi < buckets.length; bi++) {
+          if (buckets[bi].w > 0) {
+            cand = cand.concat(buckets[bi].list);
+          }
+        }
+        cand = cand.concat(bFb);
       }
 
       if (cand.length === 0) continue;
@@ -353,14 +447,20 @@
       var c0 = horiz0 ? Math.max(0, Math.floor((sz - first.w.length) / 2)) : Math.floor(sz / 2);
 
       if (tryPutWordSafe(grid, charMap, sz, first.w, r0, c0, horiz0, false) >= 0) {
-        placed.push({ word: first.w, clue: first.c, cat: first.cat, r: r0, c: c0, horiz: horiz0 });
+        var fd = first.d || 2;
+        placed.push({ word: first.w, clue: first.c, cat: first.cat, diff: fd, r: r0, c: c0, horiz: horiz0 });
         usedLocal[first.w] = true;
         if (!isThematic) usedCats[first.cat] = true;
+        diffCounts[fd - 1] += 1;
       }
 
-      for (var pass = 0; pass < 3; pass++) {
+      // 5 проходов: 0–1 строго по квотам сложности, 2 — любой разрешённый тир, 3–4 — мягкий добор
+      for (var pass = 0; pass < 5; pass++) {
         if (placed.length >= target) break;
+        var strictQuota = (pass < 2 && !!diffProfile && !isThematic);
+        var strictRange = (pass === 2 && !!diffProfile && !isThematic);
         var progress = false;
+
         for (var idxC = 0; idxC < cand.length; idxC++) {
           if (placed.length >= target) break;
           var item = cand[idxC];
@@ -368,6 +468,10 @@
           var w = item.w;
           if (usedLocal[w]) continue;
           if (!isThematic && usedCats[item.cat]) continue;
+
+          var dIdx = (item.d || 2) - 1;
+          if (strictQuota && (quotas[dIdx] === 0 || diffCounts[dIdx] >= quotas[dIdx])) continue;
+          if (strictRange && diffProfile.weights[dIdx] <= 0) continue;
 
           var bestPos = null;
           var bestScore = -1;
@@ -398,25 +502,36 @@
 
           if (bestPos) {
             if (tryPutWordSafe(grid, charMap, sz, w, bestPos[0], bestPos[1], bestPos[2], true) > 0) {
-              placed.push({ word: w, clue: item.c, cat: item.cat, r: bestPos[0], c: bestPos[1], horiz: bestPos[2] });
+              placed.push({ word: w, clue: item.c, cat: item.cat, diff: item.d || 2, r: bestPos[0], c: bestPos[1], horiz: bestPos[2] });
               usedLocal[w] = true;
               if (!isThematic) usedCats[item.cat] = true;
+              diffCounts[dIdx] += 1;
               progress = true;
             }
           }
         }
-        if (!progress) break;
+        if (!progress && pass >= 3) break;
       }
 
       if (!hasForbiddenShape(grid, sz) && placed.length > 0) {
-        if (!best || placed.length > best.placed.length) {
-          best = { grid: grid, placed: placed };
+        var quotaHit = 0;
+        var overMax = 0;
+        if (diffProfile) {
+          for (var qk = 0; qk < 3; qk++) {
+            quotaHit += Math.min(diffCounts[qk], quotas[qk]);
+          }
+          for (var di = 0; di < placed.length; di++) {
+            if ((placed[di].diff || 2) > diffProfile.maxDiff) overMax++;
+          }
         }
-        if (placed.length >= target) break;
+        var totalQuality = placed.length * 20 + quotaHit * 3 - overMax * 10;
+        if (!best || totalQuality > best.quality) {
+          best = { grid: grid, placed: placed, quality: totalQuality };
+        }
+        if (placed.length >= target && quotaHit >= target && overMax === 0) break;
       }
     }
 
-    // Guaranteed clean fallback cross (never returns null/undefined)
     if (!best) {
       var fbGrid = makeEmptyGrid(sz);
       var fbChar = {};
@@ -439,16 +554,15 @@
         var fr = Math.floor(sz / 2);
         var fc = Math.max(0, Math.floor((sz - fw.w.length) / 2));
         if (tryPutWordSafe(fbGrid, fbChar, sz, fw.w, fr, fc, true, false) >= 0) {
-          fbPlaced.push({ word: fw.w, clue: fw.c, cat: fw.cat, r: fr, c: fc, horiz: true });
+          fbPlaced.push({ word: fw.w, clue: fw.c, cat: fw.cat, diff: fw.d || 1, r: fr, c: fc, horiz: true });
         }
       }
-      best = { grid: fbGrid, placed: fbPlaced };
+      best = { grid: fbGrid, placed: fbPlaced, quality: 1 };
     }
 
     return best;
   }
 
-  // Campaign sequential cache (ensures 0 duplicates & deterministic levels 1..105)
   var levelCache = {};
   var builtUpTo = 0;
   var globalUsedWords = {};
@@ -472,6 +586,7 @@
     var theme = Dict.getThemeForLevel(lvl);
     var isThematic = !!theme;
     var target = isThematic ? (TARGET_THEME[sz] || 7) : (TARGET_NORMAL[sz] || 8);
+    var profile = STAGE_DIFF_PROFILES[stage.id] || STAGE_DIFF_PROFILES[6];
     var baseSeed = (Math.imul(lvl, 2654435761) + (lvl === 8 ? 79193 : 1013904223)) >>> 0;
 
     var res = runLayoutEngine(
@@ -481,7 +596,8 @@
       isThematic,
       isThematic ? theme.words : Dict.CATEGORIES,
       globalUsedWords,
-      18
+      20,
+      profile
     );
 
     if (!isThematic) {
@@ -521,9 +637,10 @@
     var Dict = window.CROSSLY.Dict;
     var sz = tier.size;
     var target = TARGET_NORMAL[sz] || 7;
+    var profile = WAGER_DIFF_PROFILES[sz] || WAGER_DIFF_PROFILES[7];
     var rawSeed = typeof seedOverride === 'number' ? seedOverride : ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
     var baseSeed = (rawSeed >>> 0) || 123456789;
-    var res = runLayoutEngine(sz, target, baseSeed, false, Dict.CATEGORIES, {}, 24);
+    var res = runLayoutEngine(sz, target, baseSeed, false, Dict.CATEGORIES, {}, 24, profile);
     return finalizePuzzle(
       { level: 0, isThematic: false, theme: null, isWager: true, wagerTier: tier },
       sz,
@@ -577,15 +694,6 @@
     };
   }
 
-  function hashString32(str) {
-    var h = 2166136261 >>> 0;
-    for (var i = 0; i < str.length; i++) {
-      h ^= str.charCodeAt(i);
-      h = Math.imul(h, 16777619) >>> 0;
-    }
-    return h >>> 0;
-  }
-
   var dailyCache = {};
 
   function buildDailyPuzzle(dateKey, isArchive) {
@@ -595,8 +703,8 @@
     var Dict = window.CROSSLY.Dict;
     var sz = 7;
     var target = 8;
-    var seed = hashString32('CROSSLY_DAILY_V1_' + key) || 987654321;
-    var res = runLayoutEngine(sz, target, seed, false, Dict.CATEGORIES, {}, 24);
+    var seed = hashString32('CROSSLY_DAILY_V2_' + key) || 987654321;
+    var res = runLayoutEngine(sz, target, seed, false, Dict.CATEGORIES, {}, 24, DAILY_DIFF_PROFILE);
     var puz = finalizePuzzle(
       { level: 0, isThematic: false, theme: null, isWager: false, isDaily: !isArchive, isArchive: !!isArchive, dailyDate: key },
       sz,
@@ -615,7 +723,7 @@
       ? (seedOverride >>> 0)
       : ((((Date.now() & 0xFFFFFF) ^ (Math.floor(Math.random() * 900000) + 100000)) >>> 0) % 899999 + 100000);
     var seed = (rawSeed >>> 0) || 135791;
-    var res = runLayoutEngine(sz, target, seed, false, Dict.CATEGORIES, {}, 24);
+    var res = runLayoutEngine(sz, target, seed, false, Dict.CATEGORIES, {}, 24, DUEL_DIFF_PROFILE);
     return finalizePuzzle(
       {
         level: 0,

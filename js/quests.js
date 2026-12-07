@@ -184,7 +184,7 @@
     for (var i = 0; i < catIds.length; i++) {
       var cid = catIds[i];
       var arr = Dict.CATEGORIES[cid] || [];
-      var label = CAT_LABELS[cid] || cid;
+      var label = (Dict.getCategoryLabel ? Dict.getCategoryLabel(cid) : '') || CAT_LABELS[cid] || cid;
       for (var j = 0; j < arr.length; j++) {
         var it = arr[j];
         if (!it || !it.w || seen[it.w]) continue;
