@@ -4,7 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>CROSSLY — Мини-кроссворды</title>
-  <link rel="stylesheet" href="style.css?v=7">
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('crossly_v1_state');
+        if (raw) {
+          var st = JSON.parse(raw);
+          var r = document.documentElement;
+          if (st && typeof st.palette === 'string') r.setAttribute('data-palette', st.palette);
+          if (st && typeof st.tileStyle === 'string') r.setAttribute('data-tile', st.tileStyle);
+          if (st && typeof st.fontStyle === 'string') r.setAttribute('data-font', st.fontStyle);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css?v=11">
   <script>
     (function () {
       function showErr(msg) {
@@ -25,12 +39,27 @@
   </script>
 </head>
 <body>
+  <!-- INSTANT BRANDED SPLASH SCREEN -->
+  <div id="splash-screen" class="splash-screen" aria-label="Загрузка CROSSLY">
+    <div class="splash-inner">
+      <div class="splash-tiles" aria-hidden="true">
+        <span class="splash-tile t1">С</span>
+        <span class="splash-tile t2">Л</span>
+        <span class="splash-tile t3">О</span>
+        <span class="splash-tile t4">В</span>
+        <span class="splash-tile t5">О</span>
+      </div>
+      <div class="splash-brand">CROSSLY</div>
+      <div class="splash-bar"><div class="splash-bar-fill"></div></div>
+    </div>
+  </div>
+
   <div id="err-banner" role="alert">
     <span id="err-text"></span>
     <button type="button" onclick="document.getElementById('err-banner').style.display='none'">OK</button>
   </div>
 
-  <!-- SCREEN 1: MAIN MENU LOBBY (SYMMETRICAL 3+3 + CENTER PLAY & LEVELS) -->
+  <!-- SCREEN 1: MAIN MENU LOBBY (SYMMETRICAL 3+3 + CENTER PLAY, LEVELS & FREE PLAY) -->
   <section id="screen-home" class="screen">
     <canvas id="lobby-bg-canvas" aria-hidden="true"></canvas>
 
@@ -100,7 +129,7 @@
           </button>
         </div>
 
-        <!-- CENTER HERO: PENCIL MASCOT + BIG PLAY BUTTON + COMPACT LEVELS ROW -->
+        <!-- CENTER HERO: PENCIL MASCOT + BIG PLAY BUTTON + LEVELS & FREE PLAY ROW -->
         <div class="lobby-center">
           <div id="mascot-speech" class="mascot-speech">С наступающим! Поиграем?</div>
           <button id="mascot-btn" type="button" class="mascot-stage-btn" aria-label="Персонаж CROSSLY"></button>
@@ -108,10 +137,16 @@
             <span class="btn-play-main-row"><span id="btn-play-ico"></span> ИГРАТЬ</span>
             <span id="btn-play-sub" class="btn-play-sub">Уровень 1 · 5×5</span>
           </button>
-          <button id="btn-open-levels" type="button" class="btn-levels-compact" aria-label="Выбор уровней">
-            <span class="btn-levels-left"><span id="btn-levels-ico"></span> Уровни</span>
-            <span id="btn-levels-count" class="btn-levels-count">0/105</span>
-          </button>
+          <div class="lobby-sub-row">
+            <button id="btn-open-levels" type="button" class="btn-levels-compact" aria-label="Выбор уровней">
+              <span class="btn-levels-left"><span id="btn-levels-ico"></span> Уровни</span>
+              <span id="btn-levels-count" class="btn-levels-count">0/105</span>
+            </button>
+            <button id="btn-open-freeplay" type="button" class="btn-freeplay-compact" aria-label="Свободная игра">
+              <span id="btn-freeplay-ico"></span>
+              <span>Свободная</span>
+            </button>
+          </div>
         </div>
 
         <!-- RIGHT SIDE RAIL (3 SYMMETRICAL ICONS) -->
@@ -183,6 +218,7 @@
           <span id="game-coin-ico"></span>
           <span id="game-coin-val">30</span>
         </div>
+        <button id="btn-game-sound" type="button" class="icon-btn" aria-label="Звук"></button>
         <button id="btn-hint-toggle" type="button" class="icon-btn accent-ico" aria-label="Подсказки"></button>
       </div>
     </header>
@@ -254,6 +290,18 @@
     </div>
   </div>
 
+  <!-- BOTTOM SHEET: FREE PLAY SELECTOR -->
+  <div id="modal-freeplay" class="modal-backdrop sheet-modal">
+    <div class="modal-card">
+      <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
+      <div class="modal-head">
+        <h2 class="modal-title"><span id="freeplay-title-ico"></span> Свободная игра</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-freeplay" aria-label="Закрыть"></button>
+      </div>
+      <div id="freeplay-body" class="modal-body"></div>
+    </div>
+  </div>
+
   <!-- BOTTOM SHEET: ALL CLUES DRAWER -->
   <div id="modal-clues" class="modal-backdrop sheet-modal">
     <div class="modal-card">
@@ -302,7 +350,7 @@
     </div>
   </div>
 
-  <!-- BOTTOM SHEET: SETTINGS (SOUND, HAPTIC, AMBIENT FX, HOME SCREEN, REPLAY ONBOARDING) -->
+  <!-- BOTTOM SHEET: SETTINGS -->
   <div id="modal-settings" class="modal-backdrop sheet-modal">
     <div class="modal-card">
       <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
@@ -374,6 +422,13 @@
     </div>
   </div>
 
+  <!-- CENTER DIALOG: STAGE / RANK CEREMONY -->
+  <div id="modal-ceremony" class="modal-backdrop">
+    <div class="modal-card ceremony-card">
+      <div id="ceremony-body" class="modal-body"></div>
+    </div>
+  </div>
+
   <!-- CENTER DIALOG: WIN -->
   <div id="modal-win" class="modal-backdrop">
     <div class="modal-card">
@@ -395,21 +450,23 @@
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
   <div id="toast"></div>
 
-  <!-- Modular CROSSLY scripts (increment ?v= on updates to bust Telegram cache) -->
+  <!-- Modular CROSSLY scripts (v9.0 split: modals.js + game.js + app.js) -->
   <script src="js/platform.js?v=5"></script>
-  <script src="js/icons.js?v=6"></script>
+  <script src="js/icons.js?v=11"></script>
   <script src="js/mascot.js?v=7"></script>
   <script src="js/dict.js?v=8"></script>
   <script src="js/dict_pack1.js?v=8"></script>
   <script src="js/dict_pack2.js?v=9"></script>
   <script src="js/dict_pack3.js?v=10"></script>
-  <script src="js/generator.js?v=9"></script>
-  <script src="js/state.js?v=7"></script>
-  <script src="js/audio.js?v=3"></script>
+  <script src="js/generator.js?v=11"></script>
+  <script src="js/state.js?v=11"></script>
+  <script src="js/audio.js?v=11"></script>
   <script src="js/achievements.js?v=2"></script>
   <script src="js/quests.js?v=10"></script>
   <script src="js/fx.js?v=7"></script>
-  <script src="js/app.js?v=10"></script>
+  <script src="js/modals.js?v=11"></script>
+  <script src="js/game.js?v=11"></script>
+  <script src="js/app.js?v=11"></script>
 
   <!-- Async Telegram Mini App SDK at the very end so blocked telegram.org never freezes iOS -->
   <script src="https://telegram.org/js/telegram-web-app.js" async onload="window.CROSSLY && window.CROSSLY.initTelegramSDK && window.CROSSLY.initTelegramSDK()"></script>
