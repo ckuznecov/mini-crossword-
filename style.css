@@ -33,6 +33,14 @@
   --key-text: #f3f5f8;
   --grid-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --cell-radius: 7px;
+  --tg-safe-top: 0px;
+  --tg-safe-bottom: 0px;
+  --tg-safe-left: 0px;
+  --tg-safe-right: 0px;
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--tg-safe-top));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--tg-safe-left));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--tg-safe-right));
 }
 
 /* 7 Color Palettes */
@@ -250,9 +258,9 @@ button {
 /* Error Banner */
 #err-banner {
   position: fixed;
-  top: 10px;
-  left: 12px;
-  right: 12px;
+  top: calc(var(--safe-top) + 10px);
+  left: calc(var(--safe-left) + 12px);
+  right: calc(var(--safe-right) + 12px);
   z-index: 9999;
   display: none;
   align-items: center;
@@ -293,7 +301,7 @@ button {
 /* Map Header */
 .map-header {
   flex-shrink: 0;
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px;
+  padding: calc(var(--safe-top) + 12px) 16px 12px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
@@ -399,7 +407,7 @@ button {
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 26px);
+  padding: 14px 14px calc(var(--safe-bottom) + 26px);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -773,7 +781,7 @@ button {
 /* Game Screen */
 .game-header {
   flex-shrink: 0;
-  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px;
+  padding: calc(var(--safe-top) + 8px) 12px 8px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   display: flex;
@@ -1043,7 +1051,7 @@ button {
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
-  padding: 8px 5px calc(env(safe-area-inset-bottom, 0px) + 10px);
+  padding: 8px 5px calc(var(--safe-bottom) + 10px);
   background: var(--bg);
 }
 .kb-grid {
@@ -1436,7 +1444,7 @@ button {
 #toast {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  bottom: calc(var(--safe-bottom) + 24px);
   transform: translate(-50%, 16px);
   z-index: 950;
   padding: 10px 15px;
@@ -2724,7 +2732,7 @@ button {
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
-  padding: 12px 10px calc(env(safe-area-inset-bottom, 0px) + 14px);
+  padding: 12px 10px calc(var(--safe-bottom) + 14px);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -3004,7 +3012,7 @@ button {
 /* Clean Levels Map Header */
 .levels-header {
   flex-shrink: 0;
-  padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 10px;
+  padding: calc(var(--safe-top) + 10px) 14px 10px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   display: flex;
@@ -3161,7 +3169,7 @@ button {
   max-height: 86vh;
   border-radius: 22px 22px 0 0;
   border-bottom: none;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: var(--safe-bottom);
   transform: translateY(100%);
   opacity: 1;
   transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
@@ -3734,4 +3742,56 @@ body.is-splashing .screen {
   font-size: 16px;
   font-weight: 900;
   color: var(--accent);
+}
+/* ==================== v9.1: SAFE AREA & LANDSCAPE PORTRAIT-LOCK GUARD ==================== */
+.rotate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: var(--bg);
+  color: var(--text);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  text-align: center;
+}
+.rotate-card {
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+}
+.rotate-ico {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rotate-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+.rotate-sub {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  .rotate-overlay {
+    display: flex;
+  }
 }

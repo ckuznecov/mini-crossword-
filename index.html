@@ -4,6 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>CROSSLY — Мини-кроссворды</title>
+  <meta name="description" content="Умные русские мини-кроссворды в Telegram: 105 уровней, 4 029 слов, Кроссворд дня, Дуэли с друзьями и Свободная игра.">
+  <meta name="theme-color" content="#14161b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CROSSLY">
+
+  <!-- OpenGraph (text-only) -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="CROSSLY">
+  <meta property="og:title" content="CROSSLY — Умные мини-кроссворды">
+  <meta property="og:description" content="105 уровней, 4 029 слов, Кроссворд дня, Дуэли с друзьями и Свободная игра прямо в Telegram.">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="CROSSLY — Умные мини-кроссворды">
+  <meta name="twitter:description" content="105 уровней, 4 029 слов, Кроссворд дня, Дуэли и Свободная игра.">
+
+  <!-- Web App Manifest -->
+  <link rel="manifest" href="manifest.json?v=14">
   <script>
     window.__CROSSLY_SPLASH_TS = Date.now();
     (function () {
@@ -19,7 +37,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=14">
   <script>
     (function () {
       function showErr(msg) {
@@ -52,6 +70,15 @@
       </div>
       <div class="splash-brand">CROSSLY</div>
       <div class="splash-bar"><div class="splash-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- MOBILE LANDSCAPE FALLBACK OVERLAY -->
+  <div id="rotate-overlay" class="rotate-overlay" role="dialog" aria-label="Поверните экран вертикально">
+    <div class="rotate-card">
+      <div id="rotate-ico" class="rotate-ico"></div>
+      <h2 class="rotate-title">Поверните телефон</h2>
+      <p class="rotate-sub">В CROSSLY удобнее играть в вертикальной ориентации экрана.</p>
     </div>
   </div>
 
@@ -452,7 +479,7 @@
   <div id="toast"></div>
 
   <!-- Modular CROSSLY scripts (v9.0 split: modals.js + game.js + app.js) -->
-  <script src="js/platform.js?v=5"></script>
+  <script src="js/platform.js?v=13"></script>
   <script src="js/icons.js?v=11"></script>
   <script src="js/mascot.js?v=7"></script>
   <script src="js/dict.js?v=8"></script>
@@ -463,11 +490,11 @@
   <script src="js/state.js?v=11"></script>
   <script src="js/audio.js?v=11"></script>
   <script src="js/achievements.js?v=2"></script>
-  <script src="js/quests.js?v=10"></script>
+  <script src="js/quests.js?v=13"></script>
   <script src="js/fx.js?v=7"></script>
-  <script src="js/modals.js?v=12"></script>
+  <script src="js/modals.js?v=14"></script>
   <script src="js/game.js?v=11"></script>
-  <script src="js/app.js?v=12"></script>
+  <script src="js/app.js?v=13"></script>
 
   <!-- Async Telegram Mini App SDK at the very end so blocked telegram.org never freezes iOS -->
   <script src="https://telegram.org/js/telegram-web-app.js" async onload="window.CROSSLY && window.CROSSLY.initTelegramSDK && window.CROSSLY.initTelegramSDK()"></script>

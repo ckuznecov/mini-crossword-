@@ -1,0 +1,11 @@
+{
+  "name": "CROSSLY — Мини-кроссворды",
+  "short_name": "CROSSLY",
+  "description": "Умные русские мини-кроссворды: 105 уровней, 4 029 слов, Кроссворд дня, Дуэли и Свободная игра.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#14161b",
+  "theme_color": "#14161b"
+}
