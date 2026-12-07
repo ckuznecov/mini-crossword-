@@ -1,14 +1,14 @@
 'use strict';
 
-var CACHE_NAME = 'crossly-static-v9.1.1';
+var CACHE_NAME = 'crossly-static-v9.2';
 var CORE_ASSETS = [
   './',
   './index.html',
-  './style.css?v=14',
+  './style.css?v=15',
   './manifest.json?v=14',
   './js/platform.js?v=13',
   './js/icons.js?v=11',
-  './js/mascot.js?v=7',
+  './js/mascot.js?v=15',
   './js/dict.js?v=8',
   './js/dict_pack1.js?v=8',
   './js/dict_pack2.js?v=9',
@@ -16,10 +16,10 @@ var CORE_ASSETS = [
   './js/generator.js?v=11',
   './js/state.js?v=11',
   './js/audio.js?v=11',
-  './js/achievements.js?v=2',
-  './js/quests.js?v=13',
+  './js/achievements.js?v=15',
+  './js/quests.js?v=15',
   './js/fx.js?v=7',
-  './js/modals.js?v=14',
+  './js/modals.js?v=15',
   './js/game.js?v=11',
   './js/app.js?v=13'
 ];
