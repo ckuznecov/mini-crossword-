@@ -227,7 +227,8 @@
       claimedAchievements: [],
       settings: {
         sound: true,
-        haptic: true
+        haptic: true,
+        effects: true
       },
       onboardingSeen: false,
       referral: {
@@ -365,7 +366,8 @@
       claimedAchievements: uniqStrings(raw.claimedAchievements, []),
       settings: {
         sound: rawSet.sound !== false,
-        haptic: rawSet.haptic !== false
+        haptic: rawSet.haptic !== false,
+        effects: rawSet.effects !== false
       },
       onboardingSeen: typeof raw.onboardingSeen === 'boolean' ? raw.onboardingSeen : (compList.length > 0),
       referral: {
@@ -1228,7 +1230,7 @@
     clearArchiveDraft: clearArchiveDraft,
     getSettings: function () { return data.settings; },
     setSetting: function (key, val) {
-      if (!data.settings) data.settings = { sound: true, haptic: true };
+      if (!data.settings) data.settings = { sound: true, haptic: true, effects: true };
       data.settings[key] = !!val;
       save();
     },

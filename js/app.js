@@ -5,6 +5,7 @@
   var Platform = window.CROSSLY.Platform;
   var Icons = window.CROSSLY.Icons;
   var Mascot = window.CROSSLY.Mascot;
+  var FX = window.CROSSLY.FX;
   var Dict = window.CROSSLY.Dict;
   var Generator = window.CROSSLY.Generator;
   var State = window.CROSSLY.State;
@@ -20,7 +21,9 @@
   var returnScreen = 'home';
   var collapsedStages = {};
   var stagesInitDone = false;
+  var activeStageChipId = 1;
   var activeShopTab = 'palettes';
+  var shopPreview = { palette: 'graphite', tile: 'classic', font: 'standard' };
   var activeProfileTab = 'stats';
   var vocabFilter = 'learned';
   var vocabQuery = '';
@@ -32,14 +35,16 @@
   var lastRenderedDateKey = '';
   var startParamHandled = false;
   var incomingDuelData = null;
+  var mascotWinkTimer = null;
 
   // Onboarding state
   var onboardStep = 0;
   var onboardTouchX = 0;
 
-  // Confetti state
-  var confettiRaf = null;
-  var confettiParticles = [];
+  // Clue bar swipe state
+  var clueTouchX = 0;
+  var clueTouchY = 0;
+  var clueSwipedRecently = 0;
 
   // Active game state
   var currentPuzzle = null;
@@ -131,11 +136,22 @@
     } catch (e) {}
   }
 
-  function updateCoinDisplays(animateType) {
-    var txt = State.hasInfiniteCoins() ? '∞' : String(State.get().coins);
-    var vals = [$('home-coin-val'), $('map-coin-val'), $('game-coin-val')];
-    for (var v = 0; v < vals.length; v++) {
-      if (vals[v]) vals[v].textContent = txt;
+  function updateCoinDisplays(animateType, flyOrigin) {
+    var isInf = State.hasInfiniteCoins();
+    var targetVal = State.get().coins;
+
+    if (FX && typeof FX.rollCoinNumbers === 'function') {
+      FX.rollCoinNumbers(targetVal, isInf);
+    } else {
+      var txt = isInf ? '∞' : String(targetVal);
+      var vals = [$('home-coin-val'), $('map-coin-val'), $('game-coin-val')];
+      for (var v = 0; v < vals.length; v++) {
+        if (vals[v]) vals[v].textContent = txt;
+      }
+    }
+
+    if (flyOrigin && FX && typeof FX.flyCoins === 'function') {
+      FX.flyCoins(flyOrigin, 5);
     }
 
     if (animateType === 'pop' || animateType === 'shake') {
@@ -222,14 +238,28 @@
 
   function openModal(id) {
     var el = $(id);
-    if (el) el.classList.add('open');
+    if (el) {
+      var card = el.querySelector('.modal-card');
+      if (card) {
+        card.classList.remove('dragging');
+        card.style.transform = '';
+      }
+      el.classList.add('open');
+    }
     updatePlatformNavigation();
   }
 
   function closeModal(id) {
     var el = $(id);
-    if (el) el.classList.remove('open');
-    if (id === 'modal-win') stopConfetti();
+    if (el) {
+      el.classList.remove('open');
+      var card = el.querySelector('.modal-card');
+      if (card) {
+        card.classList.remove('dragging');
+        card.style.transform = '';
+      }
+    }
+    if (id === 'modal-win' && FX) FX.stopConfetti();
     updatePlatformNavigation();
   }
 
@@ -238,127 +268,59 @@
     if (hm) hm.classList.remove('open');
   }
 
-  // ==================== CONFETTI ENGINE (CANVAS, ZERO DEPS) ====================
-  function stopConfetti() {
-    if (confettiRaf) {
-      cancelAnimationFrame(confettiRaf);
-      confettiRaf = null;
-    }
-    confettiParticles = [];
-    var cv = $('confetti-canvas');
-    if (cv) {
-      var ctx = cv.getContext('2d');
-      if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
-      cv.style.display = 'none';
-    }
-  }
+  // ==================== BOTTOM SHEET SWIPE-DOWN TO CLOSE ====================
+  function bindSheetSwipeToClose() {
+    var sheets = document.querySelectorAll('.modal-backdrop.sheet-modal');
+    for (var i = 0; i < sheets.length; i++) {
+      (function (backdrop) {
+        var card = backdrop.querySelector('.modal-card');
+        if (!card) return;
+        var startY = 0;
+        var deltaY = 0;
+        var dragging = false;
 
-  function launchConfetti(isSpecial) {
-    stopConfetti();
-    var cv = $('confetti-canvas');
-    if (!cv) return;
-    var ctx = cv.getContext('2d');
-    if (!ctx) return;
+        card.addEventListener('touchstart', function (e) {
+          if (!backdrop.classList.contains('open')) return;
+          if (!e.touches || !e.touches[0]) return;
+          var body = card.querySelector('.modal-body');
+          var inHandle = !!(e.target.closest('.sheet-handle-zone') || e.target.closest('.modal-head'));
+          var atTop = !body || body.scrollTop <= 1;
+          if (!inHandle && !atTop) return;
+          startY = e.touches[0].clientY;
+          deltaY = 0;
+          dragging = true;
+        }, { passive: true });
 
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
-    var w = window.innerWidth || 380;
-    var h = window.innerHeight || 720;
-    cv.width = Math.floor(w * dpr);
-    cv.height = Math.floor(h * dpr);
-    cv.style.display = 'block';
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        card.addEventListener('touchmove', function (e) {
+          if (!dragging || !e.touches || !e.touches[0]) return;
+          var dy = e.touches[0].clientY - startY;
+          if (dy > 0) {
+            deltaY = dy;
+            card.classList.add('dragging');
+            card.style.transform = 'translateY(' + Math.round(dy) + 'px)';
+          } else {
+            deltaY = 0;
+            card.style.transform = '';
+          }
+        }, { passive: true });
 
-    var cs = getComputedStyle(document.documentElement);
-    var colAccent = cs.getPropertyValue('--accent').trim() || '#e6a84c';
-    var colOk = cs.getPropertyValue('--ok').trim() || '#3ea86f';
-    var palette = isSpecial
-      ? [colAccent, '#FFE380', '#FFF4C6', colOk, '#F59E0B', '#FFFFFF']
-      : [colAccent, colOk, '#FFE380', '#FFFFFF'];
-
-    var count = isSpecial ? 92 : 44;
-    confettiParticles = [];
-
-    for (var i = 0; i < count; i++) {
-      var fromLeft = isSpecial && (i % 2 === 0);
-      var x, y, vx, vy;
-      if (isSpecial) {
-        x = fromLeft ? w * 0.14 : w * 0.86;
-        y = h * 0.42 + (Math.random() - 0.5) * 60;
-        var angle = fromLeft
-          ? (-Math.PI * 0.42 + (Math.random() - 0.5) * 0.72)
-          : (-Math.PI * 0.58 + (Math.random() - 0.5) * 0.72);
-        var speed = 5.5 + Math.random() * 6.5;
-        vx = Math.cos(angle) * speed;
-        vy = Math.sin(angle) * speed - 1.5;
-      } else {
-        x = w * 0.5 + (Math.random() - 0.5) * (w * 0.45);
-        y = h * 0.24 + (Math.random() - 0.5) * 40;
-        vx = (Math.random() - 0.5) * 5.2;
-        vy = -3.2 - Math.random() * 4.5;
-      }
-
-      confettiParticles.push({
-        x: x,
-        y: y,
-        vx: vx,
-        vy: vy,
-        size: (isSpecial ? 5.5 : 4.5) + Math.random() * 4.5,
-        aspect: 0.45 + Math.random() * 0.45,
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.24,
-        wobble: Math.random() * Math.PI * 2,
-        vwobble: 0.08 + Math.random() * 0.08,
-        color: palette[i % palette.length],
-        circle: (i % 5 === 0),
-        life: 0,
-        maxLife: (isSpecial ? 135 : 95) + Math.floor(Math.random() * 40)
-      });
-    }
-
-    function frame() {
-      ctx.clearRect(0, 0, w, h);
-      var alive = 0;
-      for (var i = 0; i < confettiParticles.length; i++) {
-        var p = confettiParticles[i];
-        p.life++;
-        if (p.life >= p.maxLife || p.y > h + 30) continue;
-        alive++;
-        p.vy += 0.16;
-        p.vx *= 0.985;
-        p.wobble += p.vwobble;
-        p.x += p.vx + Math.sin(p.wobble) * 0.55;
-        p.y += p.vy;
-        p.rot += p.vrot;
-
-        var fade = p.life > p.maxLife * 0.65
-          ? Math.max(0, 1 - (p.life - p.maxLife * 0.65) / (p.maxLife * 0.35))
-          : 1;
-
-        ctx.save();
-        ctx.globalAlpha = fade * 0.92;
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.fillStyle = p.color;
-        if (p.circle) {
-          ctx.beginPath();
-          ctx.arc(0, 0, p.size * 0.42, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          var rw = p.size;
-          var rh = p.size * p.aspect * (0.4 + 0.6 * Math.abs(Math.cos(p.wobble)));
-          ctx.fillRect(-rw * 0.5, -rh * 0.5, rw, rh);
+        function endDrag() {
+          if (!dragging) return;
+          dragging = false;
+          card.classList.remove('dragging');
+          if (deltaY > 82) {
+            card.style.transform = '';
+            closeModal(backdrop.id);
+          } else {
+            card.style.transform = '';
+          }
+          deltaY = 0;
         }
-        ctx.restore();
-      }
 
-      if (alive > 0) {
-        confettiRaf = requestAnimationFrame(frame);
-      } else {
-        stopConfetti();
-      }
+        card.addEventListener('touchend', endDrag, { passive: true });
+        card.addEventListener('touchcancel', endDrag, { passive: true });
+      })(sheets[i]);
     }
-
-    confettiRaf = requestAnimationFrame(frame);
   }
 
   // ==================== START PARAM ROUTER (REF + DUEL) ====================
@@ -371,7 +333,8 @@
     if (parsed.type === 'ref') {
       var res = State.processStartParam(parsed.raw);
       if (res && res.granted) {
-        updateCoinDisplays('pop');
+        updateCoinDisplays('pop', $('mascot-btn'));
+        triggerMascotWink('Бонус по приглашению: +' + res.bonus + ' монет!');
         playSfx('playCoin');
         haptic('ok');
         setTimeout(function () {
@@ -392,7 +355,8 @@
     var res = State.claimHomeScreenBonus();
     renderHomeBanner();
     if (res.rewarded) {
-      updateCoinDisplays('pop');
+      updateCoinDisplays('pop', $('home-banner'));
+      triggerMascotWink('Отлично! Ярлык закреплён!');
       playSfx('playCoin');
       haptic('ok');
       showToast('Ярлык добавлен! Бонус +' + res.bonus + ' монет', 3000);
@@ -438,10 +402,14 @@
   }
 
   // ==================== MAIN MENU LOBBY (#screen-home) ====================
-  function renderMascotHero(keepSpeech) {
+  function renderMascotHero(keepSpeech, moodOverride) {
     var btn = $('mascot-btn');
     if (btn && Mascot) {
-      btn.innerHTML = Mascot.renderPencilSVG({ size: 158, showCloud: true });
+      btn.innerHTML = Mascot.renderPencilSVG({
+        size: 158,
+        showCloud: true,
+        mood: moodOverride || 'happy'
+      });
     }
     if (!keepSpeech && Mascot) {
       var speech = $('mascot-speech');
@@ -451,6 +419,20 @@
         speech.textContent = Mascot.getGreetingPhrase(dailySt.canClaim, dpSt.done);
       }
     }
+  }
+
+  function triggerMascotWink(customPhrase) {
+    if (currentScreen !== 'home' || !Mascot) return;
+    if (mascotWinkTimer) clearTimeout(mascotWinkTimer);
+    renderMascotHero(true, 'wink');
+    if (customPhrase) {
+      var speech = $('mascot-speech');
+      if (speech) speech.textContent = customPhrase;
+    }
+    mascotWinkTimer = setTimeout(function () {
+      mascotWinkTimer = null;
+      if (currentScreen === 'home') renderMascotHero(true, 'happy');
+    }, 1500);
   }
 
   function updateLobbyRailBadges() {
@@ -493,11 +475,28 @@
       }
     }
 
-    // 3. Left: Levels Map
-    var lvlBadge = $('rail-levels-badge');
-    if (lvlBadge) {
-      lvlBadge.className = 'rail-badge';
-      lvlBadge.textContent = doneCount + '/' + total;
+    // 3. Left: Invite Friends
+    var inv = State.getInviteStatus();
+    var iBtn = $('rail-invite');
+    var iBadge = $('rail-invite-badge');
+    if (iBtn && iBadge) {
+      iBtn.classList.toggle('highlight', inv.canClaimBonus);
+      if (inv.canClaimBonus) {
+        iBadge.className = 'rail-badge alert';
+        iBadge.textContent = '+' + inv.reward;
+      } else if (inv.left > 0 && inv.cooldownMs > 0) {
+        iBadge.className = 'rail-badge';
+        iBadge.innerHTML = Icons.svgIcon('clock', 10);
+      } else {
+        iBadge.className = 'rail-badge';
+        iBadge.textContent = inv.sent + '/' + inv.max;
+      }
+    }
+
+    // Center compact "Уровни" badge
+    var lvlCount = $('btn-levels-count');
+    if (lvlCount) {
+      lvlCount.textContent = doneCount + '/' + total;
     }
 
     // 4. Right: Daily Crossword
@@ -517,7 +516,7 @@
       }
     }
 
-    // 5. Right: Wager Mode (6/day, 2h cooldown)
+    // 5. Right: Wager Mode
     var ws = State.getWagerStatus();
     var wBtn = $('rail-wager');
     var wBadge = $('rail-wager-badge');
@@ -540,24 +539,6 @@
     if (dBadge) {
       dBadge.className = 'rail-badge';
       dBadge.textContent = '+' + State.ECONOMY.duelWinBonus;
-    }
-
-    // 7. Right: Invite Friends
-    var inv = State.getInviteStatus();
-    var iBtn = $('rail-invite');
-    var iBadge = $('rail-invite-badge');
-    if (iBtn && iBadge) {
-      iBtn.classList.toggle('highlight', inv.canClaimBonus);
-      if (inv.canClaimBonus) {
-        iBadge.className = 'rail-badge alert';
-        iBadge.textContent = '+' + inv.reward;
-      } else if (inv.left > 0 && inv.cooldownMs > 0) {
-        iBadge.className = 'rail-badge';
-        iBadge.innerHTML = Icons.svgIcon('clock', 10);
-      } else {
-        iBadge.className = 'rail-badge';
-        iBadge.textContent = inv.sent + '/' + inv.max;
-      }
     }
   }
 
@@ -584,9 +565,10 @@
       openCampaignLevel(nextLvl);
     };
 
-    renderMascotHero(!!keepSpeech);
+    renderMascotHero(!!keepSpeech, 'happy');
     updateLobbyRailBadges();
     renderHomeBanner();
+    if (FX) FX.startAmbientBg(false);
   }
 
   // ==================== MODAL: DAILY GIFT (7 DAYS + SHIELD) ====================
@@ -649,11 +631,13 @@
     var claimBtn = $('btn-claim-daily');
     if (claimBtn) {
       claimBtn.onclick = function () {
+        var origin = claimBtn;
         var res = State.claimDailyReward();
         if (!res) return;
         haptic('ok');
         playSfx('playCoin');
-        updateCoinDisplays('pop');
+        updateCoinDisplays('pop', origin);
+        triggerMascotWink('Монеты в копилке!');
         renderDailyCard();
         updateLobbyRailBadges();
         if (res.finishedWeek) {
@@ -963,7 +947,8 @@
       tgBtn.onclick = function () {
         var bonusRes = State.claimInviteSendBonus();
         if (bonusRes.rewarded) {
-          updateCoinDisplays('pop');
+          updateCoinDisplays('pop', tgBtn);
+          triggerMascotWink('Спасибо за приглашение!');
           playSfx('playCoin');
           haptic('ok');
           updateLobbyRailBadges();
@@ -983,7 +968,8 @@
       copyBtn.onclick = function () {
         var bonusRes = State.claimInviteSendBonus();
         if (bonusRes.rewarded) {
-          updateCoinDisplays('pop');
+          updateCoinDisplays('pop', copyBtn);
+          triggerMascotWink('Ссылка готова — делись!');
           playSfx('playCoin');
           haptic('ok');
           updateLobbyRailBadges();
@@ -1001,6 +987,7 @@
     var set = State.getSettings();
     var soundOn = set.sound !== false;
     var hapticOn = set.haptic !== false;
+    var effectsOn = set.effects !== false;
     var hs = State.get().homeScreen || {};
     var canHome = Platform && Platform.supportsHomeScreen();
 
@@ -1043,11 +1030,21 @@
         '</div>' +
         '<button type="button" class="switch-btn' + (hapticOn ? ' on' : '') + '" data-toggle-setting="haptic" role="switch" aria-checked="' + hapticOn + '" aria-label="Вибрация"></button>' +
       '</div>' +
+      '<div class="settings-row">' +
+        '<div class="settings-left">' +
+          '<div class="settings-ico">' + Icons.svgIcon('sparkles', 18) + '</div>' +
+          '<div>' +
+            '<div class="settings-title">Анимация фона</div>' +
+            '<div class="settings-sub">Снежинки и звёзды в главном меню</div>' +
+          '</div>' +
+        '</div>' +
+        '<button type="button" class="switch-btn' + (effectsOn ? ' on' : '') + '" data-toggle-setting="effects" role="switch" aria-checked="' + effectsOn + '" aria-label="Анимация фона"></button>' +
+      '</div>' +
       homeRowHtml +
       '<button type="button" class="btn-secondary" data-replay-onboard="1">' +
         Icons.svgIcon('help', 16) + ' Показать обучение' +
       '</button>' +
-      '<div class="settings-footer">CROSSLY · v6</div>';
+      '<div class="settings-footer">CROSSLY · v7</div>';
   }
 
   // ==================== ONBOARDING (3 QUICK CARDS) ====================
@@ -1194,24 +1191,64 @@
     }
   }
 
-  // ==================== CLEAN LEVELS SCREEN (#screen-map) ====================
+  // ==================== CLEAN LEVELS SCREEN (#screen-map) + STAGE CHIPS ====================
+  function renderStageChips() {
+    var bar = $('stage-chips-bar');
+    if (!bar) return;
+    var html = '';
+    for (var i = 0; i < Dict.STAGES.length; i++) {
+      var st = Dict.STAGES[i];
+      var stageDone = 0;
+      for (var l = st.start; l <= st.end; l++) {
+        if (State.isCompleted(l)) stageDone++;
+      }
+      var allDone = stageDone >= st.count;
+      var cls = 'stage-chip' + (activeStageChipId === st.id ? ' active' : '') + (allDone ? ' done' : '');
+      var ico = allDone ? Icons.svgIcon('check', 11) : '';
+      html += '<button type="button" class="' + cls + '" data-chip-stage="' + st.id + '">' + ico + st.id + ' · ' + st.name + '</button>';
+    }
+    bar.innerHTML = html;
+  }
+
+  function jumpToStageChip(stId) {
+    activeStageChipId = stId;
+    collapsedStages[stId] = false;
+    renderStageChips();
+
+    var block = document.querySelector('[data-stage-block="' + stId + '"]');
+    if (block) {
+      block.classList.remove('collapsed');
+      var chev = block.querySelector('.stage-chevron');
+      if (chev) chev.innerHTML = Icons.svgIcon('chevronDown', 16);
+      block.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    var chipEl = document.querySelector('[data-chip-stage="' + stId + '"]');
+    if (chipEl) {
+      chipEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }
+
   function renderMap() {
     var s = State.get();
     var total = Dict.TOTAL_LEVELS;
     var doneCount = s.completed.length;
     var nextLvl = State.getNextPlayableLevel();
+    var nextStage = Dict.getStageForLevel(nextLvl);
 
     $('map-progress-text').textContent = doneCount + ' / ' + total;
     updateCoinDisplays();
 
     if (!stagesInitDone) {
       stagesInitDone = true;
+      activeStageChipId = nextStage.id;
       for (var si = 0; si < Dict.STAGES.length; si++) {
         var stInit = Dict.STAGES[si];
         var isActiveStage = (nextLvl >= stInit.start && nextLvl <= stInit.end);
         collapsedStages[stInit.id] = !isActiveStage;
       }
     }
+
+    renderStageChips();
 
     var listEl = $('stages-list');
     var html = '';
@@ -1289,7 +1326,6 @@
     mainTimerId = setInterval(function () {
       var today = State.getLocalDateKey();
 
-      // Midnight rollover check
       if (lastRenderedDateKey && today !== lastRenderedDateKey) {
         if (currentScreen === 'home') updateLobbyRailBadges();
       }
@@ -1298,7 +1334,6 @@
         updateLobbyRailBadges();
       }
 
-      // Daily gift modal live countdown
       var giftModal = $('modal-daily-gift');
       if (giftModal && giftModal.classList.contains('open')) {
         var st = State.getDailyStatus();
@@ -1310,7 +1345,6 @@
         }
       }
 
-      // Daily puzzle modal midnight countdown
       var dpModal = $('modal-daily-puzzle');
       if (dpModal && dpModal.classList.contains('open')) {
         var dpTimer = $('dp-next-timer');
@@ -1320,7 +1354,6 @@
         }
       }
 
-      // Wager modal live countdown
       var wagerModal = $('modal-wager');
       if (wagerModal && wagerModal.classList.contains('open')) {
         var ws = State.getWagerStatus();
@@ -1332,7 +1365,6 @@
         }
       }
 
-      // Invite modal live countdown
       var invModal = $('modal-invite');
       if (invModal && invModal.classList.contains('open')) {
         var invSt = State.getInviteStatus();
@@ -1506,9 +1538,46 @@
     listEl.innerHTML = html;
   }
 
-  // ==================== SHOP MODAL (3 TABS) ====================
+  // ==================== SHOP MODAL (3 TABS + LIVE TRY-ON PREVIEW) ====================
+  function resetShopPreviewToEquipped() {
+    var s = State.get();
+    shopPreview.palette = s.palette || 'graphite';
+    shopPreview.tile = s.tileStyle || 'classic';
+    shopPreview.font = s.fontStyle || 'standard';
+  }
+
+  function renderShopPreview() {
+    var wrap = $('shop-preview-wrap');
+    if (!wrap) return;
+    var s = State.get();
+    var isPreviewUnowned =
+      s.ownedPalettes.indexOf(shopPreview.palette) === -1 ||
+      s.ownedTiles.indexOf(shopPreview.tile) === -1 ||
+      s.ownedFonts.indexOf(shopPreview.font) === -1;
+
+    var pillHtml = isPreviewUnowned
+      ? '<span class="preview-pill">Примерка</span>'
+      : '<span>Ваш текущий стиль</span>';
+
+    wrap.innerHTML =
+      '<div class="shop-preview-stage" data-palette="' + shopPreview.palette + '" data-tile="' + shopPreview.tile + '" data-font="' + shopPreview.font + '">' +
+        '<div class="shop-preview-grid">' +
+          '<div class="cell locked"><span class="cell-num">1</span><span class="cell-letter">С</span></div>' +
+          '<div class="cell locked"><span class="cell-letter">Л</span></div>' +
+          '<div class="cell active dir-h"><span class="cell-letter">О</span></div>' +
+          '<div class="cell in-word"><span class="cell-letter">В</span></div>' +
+          '<div class="cell in-word"><span class="cell-letter">О</span></div>' +
+        '</div>' +
+        '<div class="shop-preview-caption">' +
+          pillHtml +
+          '<span>Нажмите на стиль ниже для примерки</span>' +
+        '</div>' +
+      '</div>';
+  }
+
   function renderShopModal() {
     var s = State.get();
+    renderShopPreview();
     var listEl = $('shop-list');
     var tabs = document.querySelectorAll('[data-shop-tab]');
     for (var t = 0; t < tabs.length; t++) {
@@ -1522,6 +1591,7 @@
         var p = pals[i];
         var owned = s.ownedPalettes.indexOf(p.id) !== -1;
         var active = s.palette === p.id;
+        var isPrev = !active && shopPreview.palette === p.id;
         var sw = '';
         for (var k = 0; k < p.swatches.length; k++) {
           sw += '<span class="swatch" style="background:' + p.swatches[k] + '"></span>';
@@ -1532,7 +1602,7 @@
             ? '<button type="button" class="shop-action" data-shop-pick="palette:' + p.id + '">Выбрать</button>'
             : '<button type="button" class="shop-action buy" data-shop-buy="palette:' + p.id + ':' + p.price + '">' + p.price + ' ' + Icons.coinSVG(13) + '</button>');
         html +=
-          '<div class="shop-item' + (active ? ' selected' : '') + '">' +
+          '<div class="shop-item' + (active ? ' selected' : '') + (isPrev ? ' previewing' : '') + '" data-shop-preview="palette:' + p.id + '">' +
             '<div class="shop-item-info">' +
               '<div class="swatch-row">' + sw + '</div>' +
               '<div class="shop-name">' + p.name + '</div>' +
@@ -1546,13 +1616,14 @@
         var tl = tiles[ti];
         var tOwned = s.ownedTiles.indexOf(tl.id) !== -1;
         var tActive = s.tileStyle === tl.id;
+        var tPrev = !tActive && shopPreview.tile === tl.id;
         var tBtn = tActive
           ? '<span class="shop-action active-tag">' + Icons.svgIcon('check', 13) + ' Выбрано</span>'
           : (tOwned
             ? '<button type="button" class="shop-action" data-shop-pick="tile:' + tl.id + '">Выбрать</button>'
             : '<button type="button" class="shop-action buy" data-shop-buy="tile:' + tl.id + ':' + tl.price + '">' + tl.price + ' ' + Icons.coinSVG(13) + '</button>');
         html +=
-          '<div class="shop-item' + (tActive ? ' selected' : '') + '">' +
+          '<div class="shop-item' + (tActive ? ' selected' : '') + (tPrev ? ' previewing' : '') + '" data-shop-preview="tile:' + tl.id + '">' +
             '<div>' +
               '<div class="shop-name">' + tl.name + '</div>' +
               '<div class="shop-desc">' + tl.desc + '</div>' +
@@ -1572,13 +1643,14 @@
         var fn = fonts[fi];
         var fOwned = s.ownedFonts.indexOf(fn.id) !== -1;
         var fActive = s.fontStyle === fn.id;
+        var fPrev = !fActive && shopPreview.font === fn.id;
         var fBtn = fActive
           ? '<span class="shop-action active-tag">' + Icons.svgIcon('check', 13) + ' Выбрано</span>'
           : (fOwned
             ? '<button type="button" class="shop-action" data-shop-pick="font:' + fn.id + '">Выбрать</button>'
             : '<button type="button" class="shop-action buy" data-shop-buy="font:' + fn.id + ':' + fn.price + '">' + fn.price + ' ' + Icons.coinSVG(13) + '</button>');
         html +=
-          '<div class="shop-item' + (fActive ? ' selected' : '') + '">' +
+          '<div class="shop-item' + (fActive ? ' selected' : '') + (fPrev ? ' previewing' : '') + '" data-shop-preview="font:' + fn.id + '">' +
             '<div class="shop-item-info">' +
               '<div class="font-sample" style="font-family:' + fontFamilies[fn.id] + '">' + fn.sample + '</div>' +
               '<div class="shop-name">' + fn.name + '</div>' +
@@ -1591,7 +1663,7 @@
     listEl.innerHTML = html;
   }
 
-  // ==================== WAGER MODAL (6/DAY + 2H COOLDOWN + 3 LIVES) ====================
+  // ==================== WAGER MODAL (6/DAY + 2H COOLDOWN + 3 LIVES + FOCUSED MASCOT) ====================
   function renderWagerModal() {
     var ws = State.getWagerStatus();
     var tiers = State.ECONOMY.wagerTiers;
@@ -1609,15 +1681,22 @@
       limitBadge = Icons.svgIcon('clock', 13) + ' <span id="wager-modal-timer">' + formatHMS(ws.waitMs) + '</span>';
     }
 
+    var focusedMascot = Mascot
+      ? Mascot.renderPencilSVG({ size: 58, showCloud: false, mood: 'focused' })
+      : '';
+
     var html =
+      '<div class="wager-mascot-banner">' +
+        focusedMascot +
+        '<div class="wager-mascot-txt">Случайный кроссворд без подсказок и с <strong>3 правами на ошибку</strong>. На 3-й ошибке или при выходе до победы ставка сгорает.</div>' +
+      '</div>' +
       '<div class="wager-limit-banner' + (!ws.canPlay ? ' locked' : '') + '">' +
         '<div class="wager-limit-left">' +
           '<div class="wager-limit-title">Осталось сегодня: ' + ws.leftToday + ' из ' + ws.maxPerDay + '</div>' +
           '<div class="wager-limit-sub">' + limitSub + '</div>' +
         '</div>' +
         '<div class="wager-limit-badge">' + limitBadge + '</div>' +
-      '</div>' +
-      '<div class="wager-note">Случайный кроссворд без подсказок и с <strong>3 правами на ошибку</strong>. На 3-й ошибке или при выходе до победы ставка сгорает.</div>';
+      '</div>';
 
     var disAttr = ws.canPlay ? '' : ' disabled';
     for (var i = 0; i < tiers.length; i++) {
@@ -1666,25 +1745,46 @@
       (downHtml ? '<div class="clue-section-title">По вертикали</div>' + downHtml : '');
   }
 
-  // ==================== SCREEN ROUTING ====================
+  // ==================== SCREEN ROUTING WITH SMOOTH ENTER ====================
   function showScreen(name) {
+    var prev = currentScreen;
     currentScreen = name;
-    $('screen-home').style.display = name === 'home' ? 'flex' : 'none';
-    $('screen-map').style.display = name === 'map' ? 'flex' : 'none';
-    $('screen-game').style.display = name === 'game' ? 'flex' : 'none';
+    var screens = { home: $('screen-home'), map: $('screen-map'), game: $('screen-game') };
+    var keys = Object.keys(screens);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var el = screens[k];
+      if (!el) continue;
+      if (k === name) {
+        el.style.display = 'flex';
+        if (prev !== name) {
+          el.classList.remove('screen-enter');
+          void el.offsetWidth;
+          el.classList.add('screen-enter');
+        }
+      } else {
+        el.style.display = 'none';
+        el.classList.remove('screen-enter');
+      }
+    }
 
     if (name === 'home') {
       flushPendingWrongClear();
       stopModeTick();
-      stopConfetti();
+      if (FX) FX.stopConfetti();
       closeHintMenu();
       renderHome(false);
     } else if (name === 'map') {
       flushPendingWrongClear();
       stopModeTick();
-      stopConfetti();
+      if (FX) {
+        FX.stopConfetti();
+        FX.stopAmbientBg();
+      }
       closeHintMenu();
       renderMap();
+    } else if (name === 'game') {
+      if (FX) FX.stopAmbientBg();
     }
     updatePlatformNavigation();
   }
@@ -1732,9 +1832,13 @@
     haptic('err');
     playSfx('playError');
 
+    var sadMascot = Mascot
+      ? '<div class="win-mascot-wrap">' + Mascot.renderPencilSVG({ size: 88, showCloud: false, mood: 'sad' }) + '</div>'
+      : '<div class="win-ico" style="color:var(--danger);background:rgba(224,90,90,0.14)">' + Icons.svgIcon('heartEmpty', 28) + '</div>';
+
     $('wager-fail-body').innerHTML =
       '<div class="win-hero">' +
-        '<div class="win-ico" style="color:var(--danger);background:rgba(224,90,90,0.14)">' + Icons.svgIcon('heartEmpty', 28) + '</div>' +
+        sadMascot +
         '<h2 class="win-title">Жизни закончились</h2>' +
         '<div class="win-sub">Допущено 3 ошибки в режиме ставок — ставка ' + currentPuzzle.wagerTier.stake + ' монет сгорела.</div>' +
       '</div>' +
@@ -1766,6 +1870,28 @@
     setTimeout(function () {
       if (pop.parentNode) pop.parentNode.removeChild(pop);
     }, 980);
+  }
+
+  function triggerBoardWinWave() {
+    if (!currentPuzzle) return;
+    var sz = currentPuzzle.size;
+    for (var r = 0; r < sz; r++) {
+      for (var c = 0; c < sz; c++) {
+        var ref = cellEls[r + ',' + c];
+        if (!ref) continue;
+        var delay = (r + c) * 32;
+        (function (el, ms) {
+          el.classList.remove('cell-win-wave');
+          el.style.setProperty('--win-delay', ms + 'ms');
+          void el.offsetWidth;
+          el.classList.add('cell-win-wave');
+          setTimeout(function () {
+            el.classList.remove('cell-win-wave');
+            el.style.removeProperty('--win-delay');
+          }, ms + 560);
+        })(ref.root, delay);
+      }
+    }
   }
 
   function flushPendingWrongClear() {
@@ -1993,7 +2119,7 @@
     wordHadErrorMap = {};
     modeElapsedSec = 0;
     stopModeTick();
-    stopConfetti();
+    if (FX) FX.stopConfetti();
     closeHintMenu();
 
     var sz = puzzle.size;
@@ -2226,7 +2352,7 @@
             goldCellClaimed = true;
             var gBonus = State.getGoldCellReward(currentPuzzle.size);
             State.recordGoldCellCollected(gBonus);
-            updateCoinDisplays('pop');
+            updateCoinDisplays('pop', ref ? ref.root : null);
             if (ref) ref.root.classList.add('collected');
             showGoldFloat(lr, lc, gBonus);
             playSfx('playCoin');
@@ -2270,6 +2396,8 @@
       var isIn = !!inWordMap[key];
       ref.root.classList.toggle('active', isAct);
       ref.root.classList.toggle('in-word', isIn && !isAct);
+      ref.root.classList.toggle('dir-h', isAct && !!wObj.horiz);
+      ref.root.classList.toggle('dir-v', isAct && !wObj.horiz);
     }
 
     var dirLbl = wObj.horiz ? 'По горизонтали' : 'По вертикали';
@@ -2590,6 +2718,7 @@
 
     var isSpecial = !!(currentPuzzle.isThematic || currentPuzzle.isWager || currentPuzzle.isDaily || currentPuzzle.isArchive || currentPuzzle.isDuel);
     playSfx('playWin', isSpecial);
+    triggerBoardWinWave();
 
     var rowsHtml = '';
     var titleText = '';
@@ -2598,13 +2727,14 @@
     var shareBlockHtml = '';
     var shareTextToUse = '';
     var shareUrlToUse = '';
+    var earnedNow = 0;
 
     if (currentPuzzle.isDuel) {
       var mySec = Math.max(1, modeElapsedSec);
       var isIncoming = currentPuzzle.duelTargetSec > 0;
       var beatTarget = isIncoming && (mySec < currentPuzzle.duelTargetSec);
       var dRes = State.recordDuelFinish(currentPuzzle.duelKey, beatTarget, isIncoming);
-      updateCoinDisplays(dRes.bonus > 0 ? 'pop' : null);
+      earnedNow = dRes.bonus;
 
       if (isIncoming) {
         titleText = beatTarget ? 'Вы победили в дуэли!' : 'Дуэль завершена!';
@@ -2636,7 +2766,7 @@
     } else if (currentPuzzle.isDaily) {
       State.clearDailyDraft();
       var dpRes = State.recordDailyPuzzleWin(currentPuzzle.dailyDate, modeElapsedSec, usedHint, levelErrors);
-      updateCoinDisplays(dpRes.totalEarned > 0 ? 'pop' : null);
+      earnedNow = dpRes.totalEarned;
       titleText = 'Кроссворд дня пройден!';
       subText = State.formatDateRu(currentPuzzle.dailyDate) + ' · Время ' + formatMS(dpRes.timeSec) + (dpRes.clean ? ' · Чисто' : '');
 
@@ -2656,7 +2786,7 @@
     } else if (currentPuzzle.isArchive) {
       State.clearArchiveDraft(currentPuzzle.dailyDate);
       var archRes = State.recordArchiveWin(currentPuzzle.dailyDate, modeElapsedSec, usedHint, levelErrors);
-      updateCoinDisplays(archRes.totalEarned > 0 ? 'pop' : null);
+      earnedNow = archRes.totalEarned;
       titleText = 'Архивный день пройден!';
       subText = State.formatDateRu(currentPuzzle.dailyDate) + ' · Время ' + formatMS(archRes.timeSec);
 
@@ -2673,7 +2803,7 @@
       var prize = currentPuzzle.wagerTier.prize;
       State.addCoins(prize);
       State.recordWagerWin();
-      updateCoinDisplays('pop');
+      earnedNow = prize;
       titleText = 'Ставка сыграла!';
       subText = 'Поле ' + currentPuzzle.wagerTier.label + ' · Осталось жизней: ' + wagerLives + '/' + State.ECONOMY.wagerMaxLives;
       rowsHtml =
@@ -2687,7 +2817,7 @@
     } else {
       State.clearDraft(currentPuzzle.level);
       var res = State.recordLevelWin(currentPuzzle.level, usedHint, levelErrors);
-      updateCoinDisplays(res.totalEarned > 0 ? 'pop' : null);
+      earnedNow = res.totalEarned;
       titleText = 'Уровень ' + currentPuzzle.level + ' пройден!';
       if (res.qualifiedClean) {
         subText = 'Идеально — чистая победа';
@@ -2727,7 +2857,7 @@
     }
 
     var heroVisual = Mascot
-      ? '<div class="win-mascot-wrap">' + Mascot.renderPencilSVG({ size: 84, showCloud: false }) + '</div>'
+      ? '<div class="win-mascot-wrap">' + Mascot.renderPencilSVG({ size: 88, showCloud: false, mood: 'celebrate' }) + '</div>'
       : '<div class="win-ico">' + Icons.svgIcon('trophy', 28) + '</div>';
 
     $('win-body').innerHTML =
@@ -2744,10 +2874,14 @@
         '<button type="button" id="btn-win-home" class="btn-secondary">В главное меню</button>' +
       '</div>';
 
+    // Let the diagonal board wave sweep across the grid before revealing Victory + flying coins + confetti
     setTimeout(function () {
       openModal('modal-win');
-      launchConfetti(isSpecial);
-    }, 280);
+      if (FX) FX.launchConfetti(isSpecial);
+      if (earnedNow > 0) {
+        updateCoinDisplays('pop', $('win-body'));
+      }
+    }, 460);
 
     var shareBtn = $('btn-win-share');
     if (shareBtn && shareTextToUse) {
@@ -2767,7 +2901,7 @@
         if (cRes.ok) {
           haptic('ok');
           playSfx('playCoin');
-          updateCoinDisplays('pop');
+          updateCoinDisplays('pop', chestBtn);
           chestBtn.remove();
           showToast('Сундук дня открыт: +' + cRes.reward + ' монет!');
         }
@@ -3066,7 +3200,7 @@
         '<button type="button" class="admin-btn" data-adm="add100">+100 ' + Icons.coinSVG(13) + '</button>' +
         '<button type="button" class="admin-btn" data-adm="zero">0 монет</button>' +
         '<button type="button" class="admin-btn' + (s.unlimitedCoins ? ' on' : '') + '" data-adm="inf">Безлимит (∞): ' + (s.unlimitedCoins ? 'ВКЛ' : 'ВЫКЛ') + '</button>' +
-        '<button type="button" class="admin-btn full' + (hatOn ? ' on' : '') + '" data-adm="toggleHat">Колпак на карандаше: ' + (hatOn ? 'Новогодний' : 'Классика') + '</button>' +
+        '<button type="button" class="admin-btn full' + (hatOn ? ' on' : '') + '" data-adm="toggleHat">Колпак и снег: ' + (hatOn ? 'Новогодний' : 'Классика') + '</button>' +
         '<button type="button" class="admin-btn full' + (s.unlockAll ? ' on' : '') + '" data-adm="unlockAll">Открыть все ' + Dict.TOTAL_LEVELS + ' уровней: ' + (s.unlockAll ? 'ВКЛ' : 'ВЫКЛ') + '</button>' +
         '<button type="button" class="admin-btn" data-adm="resetTimer">Сбросить таймер подарка</button>' +
         '<button type="button" class="admin-btn" data-adm="skip50h">Пропуск 50ч (Щит)</button>' +
@@ -3119,7 +3253,8 @@
     } else if (act === 'toggleHat') {
       if (Mascot) {
         Mascot.setSantaHatEnabled(!Mascot.isSantaHatEnabled());
-        renderMascotHero(false);
+        renderMascotHero(false, 'happy');
+        if (FX && currentScreen === 'home') FX.startAmbientBg(true);
         renderAdminModal();
       }
     } else if (act === 'unlockAll') {
@@ -3257,15 +3392,15 @@
     $('btn-open-shop').innerHTML = Icons.svgIcon('palette', 18);
     $('btn-open-settings').innerHTML = Icons.svgIcon('settings', 18);
 
-    // Lobby rails & center Play icon
+    // Symmetrical 3+3 Lobby Rails + Center Play & Levels icons
     $('rail-gift-ico').innerHTML = Icons.svgIcon('gift', 24);
     $('rail-quests-ico').innerHTML = Icons.svgIcon('chest', 24);
-    $('rail-levels-ico').innerHTML = Icons.svgIcon('levels', 24);
+    $('rail-invite-ico').innerHTML = Icons.svgIcon('users', 24);
     $('rail-daily-ico').innerHTML = Icons.svgIcon('calendar', 24);
     $('rail-wager-ico').innerHTML = Icons.svgIcon('flame', 24);
     $('rail-duel-ico').innerHTML = Icons.svgIcon('swords', 24);
-    $('rail-invite-ico').innerHTML = Icons.svgIcon('users', 24);
     $('btn-play-ico').innerHTML = Icons.svgIcon('play', 17);
+    $('btn-levels-ico').innerHTML = Icons.svgIcon('levels', 16);
 
     // Levels screen & Game screen icons
     $('btn-map-back').innerHTML = Icons.svgIcon('back', 20);
@@ -3298,12 +3433,14 @@
   }
 
   function bindEvents() {
-    // Top bar modals
+    bindSheetSwipeToClose();
+
     $('btn-open-profile').onclick = function () {
       renderProfileModal();
       openModal('modal-profile');
     };
     $('btn-open-shop').onclick = function () {
+      resetShopPreviewToEquipped();
       renderShopModal();
       openModal('modal-shop');
     };
@@ -3312,7 +3449,7 @@
       openModal('modal-settings');
     };
 
-    // Interactive Mascot Tap
+    // Interactive Mascot Tap (bounce + wink + new phrase)
     $('mascot-btn').onclick = function () {
       var btn = $('mascot-btn');
       btn.classList.remove('pop');
@@ -3321,10 +3458,7 @@
       setTimeout(function () { btn.classList.remove('pop'); }, 450);
       haptic('light');
       playSfx('playToggle');
-      var speech = $('mascot-speech');
-      if (speech && Mascot) {
-        speech.textContent = Mascot.nextPhrase();
-      }
+      triggerMascotWink(Mascot ? Mascot.nextPhrase() : '');
     };
 
     // Left Rail buttons
@@ -3336,7 +3470,13 @@
       renderQuestsModal();
       openModal('modal-quests');
     };
-    $('rail-levels').onclick = function () {
+    $('rail-invite').onclick = function () {
+      renderInviteModal();
+      openModal('modal-invite');
+    };
+
+    // Center compact Levels button
+    $('btn-open-levels').onclick = function () {
       showScreen('map');
     };
 
@@ -3353,24 +3493,28 @@
       renderDuelModal();
       openModal('modal-duel');
     };
-    $('rail-invite').onclick = function () {
-      renderInviteModal();
-      openModal('modal-invite');
-    };
 
-    // Levels screen back button
+    // Levels screen back + quick-jump stage chips
     $('btn-map-back').onclick = function () {
       showScreen('home');
     };
+    $('stage-chips-bar').addEventListener('click', function (e) {
+      var chip = e.target.closest('[data-chip-stage]');
+      if (!chip) return;
+      haptic('light');
+      jumpToStageChip(Number(chip.getAttribute('data-chip-stage')));
+    });
 
     // Quests Modal Chest claim
     $('quests-modal-body').addEventListener('click', function (e) {
-      if (e.target.closest('[data-claim-chest]')) {
+      var cBtn = e.target.closest('[data-claim-chest]');
+      if (cBtn) {
         var r = Quests.claimQuestChest();
         if (r.ok) {
           haptic('ok');
           playSfx('playCoin');
-          updateCoinDisplays('pop');
+          updateCoinDisplays('pop', cBtn);
+          triggerMascotWink('Сундук дня твой!');
           renderQuestsModal();
           updateLobbyRailBadges();
           showToast('Сундук дня открыт: +' + r.reward + ' монет!');
@@ -3417,7 +3561,7 @@
       haptic('light');
     });
 
-    // Settings toggles, Home Screen & replay onboarding
+    // Settings toggles, Ambient FX, Home Screen & replay onboarding
     $('settings-body').addEventListener('click', function (e) {
       var tog = e.target.closest('[data-toggle-setting]');
       if (tog) {
@@ -3428,6 +3572,10 @@
         renderSettingsModal();
         if (key === 'sound' && nextVal) playSfx('playToggle', true);
         if (key === 'haptic' && nextVal) haptic('medium');
+        if (key === 'effects' && FX) {
+          if (nextVal && currentScreen === 'home') FX.startAmbientBg(true);
+          else FX.stopAmbientBg();
+        }
         return;
       }
       if (e.target.closest('[data-settings-home]')) {
@@ -3498,7 +3646,8 @@
         if (res.ok) {
           haptic('ok');
           playSfx('playCoin');
-          updateCoinDisplays('pop');
+          updateCoinDisplays('pop', btn);
+          triggerMascotWink('Достижение получено!');
           updateProfileBadge();
           renderProfileModal();
           showToast('«' + res.title + '»: +' + res.reward + ' монет');
@@ -3541,6 +3690,7 @@
           haptic('ok');
           playSfx('playCoin');
           collapsedStages[stId] = false;
+          activeStageChipId = stId;
           updateCoinDisplays('pop');
           renderMap();
           showToast('Этап ' + stId + ' открыт досрочно!');
@@ -3557,6 +3707,10 @@
       if (head) {
         var id = Number(head.getAttribute('data-toggle-stage'));
         collapsedStages[id] = !collapsedStages[id];
+        if (!collapsedStages[id]) {
+          activeStageChipId = id;
+          renderStageChips();
+        }
         var block = head.closest('.stage-block');
         if (block) {
           block.classList.toggle('collapsed', collapsedStages[id]);
@@ -3580,7 +3734,7 @@
       }
     });
 
-    // Shop modal
+    // Shop modal (tabs + live try-on preview + pick + buy)
     var shopModal = $('modal-shop');
     shopModal.addEventListener('click', function (e) {
       var tab = e.target.closest('[data-shop-tab]');
@@ -3593,9 +3747,9 @@
       if (pick) {
         var parts = pick.getAttribute('data-shop-pick').split(':');
         var s = State.get();
-        if (parts[0] === 'palette') s.palette = parts[1];
-        else if (parts[0] === 'tile') s.tileStyle = parts[1];
-        else if (parts[0] === 'font') s.fontStyle = parts[1];
+        if (parts[0] === 'palette') { s.palette = parts[1]; shopPreview.palette = parts[1]; }
+        else if (parts[0] === 'tile') { s.tileStyle = parts[1]; shopPreview.tile = parts[1]; }
+        else if (parts[0] === 'font') { s.fontStyle = parts[1]; shopPreview.font = parts[1]; }
         State.save();
         applyVisualStyle();
         renderShopModal();
@@ -3618,12 +3772,15 @@
         if (kind === 'palette') {
           st.ownedPalettes.push(itemId);
           st.palette = itemId;
+          shopPreview.palette = itemId;
         } else if (kind === 'tile') {
           st.ownedTiles.push(itemId);
           st.tileStyle = itemId;
+          shopPreview.tile = itemId;
         } else if (kind === 'font') {
           st.ownedFonts.push(itemId);
           st.fontStyle = itemId;
+          shopPreview.font = itemId;
         }
         State.save();
         applyVisualStyle();
@@ -3633,6 +3790,17 @@
         haptic('ok');
         playSfx('playCoin');
         showToast('Куплено и применено!');
+        return;
+      }
+      // Clicking any item row previews it live in #shop-preview-wrap
+      var prevItem = e.target.closest('[data-shop-preview]');
+      if (prevItem) {
+        var pp = prevItem.getAttribute('data-shop-preview').split(':');
+        if (pp[0] === 'palette') shopPreview.palette = pp[1];
+        else if (pp[0] === 'tile') shopPreview.tile = pp[1];
+        else if (pp[0] === 'font') shopPreview.font = pp[1];
+        haptic('light');
+        renderShopModal();
       }
     });
 
@@ -3664,8 +3832,32 @@
 
     $('btn-clue-prev').onclick = function () { stepClue(-1); };
     $('btn-clue-next').onclick = function () { stepClue(1); };
+
+    // Horizontal swipe on clue bar to switch words one-handed
+    var clueBar = $('clue-bar');
+    if (clueBar) {
+      clueBar.addEventListener('touchstart', function (e) {
+        if (e.touches && e.touches[0]) {
+          clueTouchX = e.touches[0].clientX;
+          clueTouchY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+      clueBar.addEventListener('touchend', function (e) {
+        if (!e.changedTouches || !e.changedTouches[0]) return;
+        var dx = e.changedTouches[0].clientX - clueTouchX;
+        var dy = e.changedTouches[0].clientY - clueTouchY;
+        if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          clueSwipedRecently = Date.now();
+          haptic('light');
+          playSfx('playToggle');
+          stepClue(dx < 0 ? 1 : -1);
+        }
+      }, { passive: true });
+    }
+
     $('clue-text-wrap').onclick = function () {
       if (!currentPuzzle) return;
+      if (Date.now() - clueSwipedRecently < 260) return;
       closeHintMenu();
       renderCluesModal();
       openModal('modal-clues');
@@ -3697,7 +3889,10 @@
       if (btn) handleAdminAction(btn.getAttribute('data-adm'));
     });
 
-    window.addEventListener('resize', updateGridSize);
+    window.addEventListener('resize', function () {
+      updateGridSize();
+      if (currentScreen === 'home' && FX) FX.startAmbientBg(true);
+    });
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(function () { updateGridSize(); });
       resizeObserver.observe($('grid-wrap'));
