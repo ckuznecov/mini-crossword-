@@ -1044,7 +1044,7 @@
       '<button type="button" class="btn-secondary" data-replay-onboard="1">' +
         Icons.svgIcon('help', 16) + ' Показать обучение' +
       '</button>' +
-      '<div class="settings-footer">CROSSLY · v8.3</div>';
+      '<div class="settings-footer">CROSSLY · v8.3.1</div>';
   }
 
   // ==================== ONBOARDING (3 QUICK CARDS) ====================
@@ -3356,16 +3356,16 @@
       setTimeout(function () {
         var r = Generator.auditAllLevels();
         if (!box) return;
-        if (r.duplicates === 0 && r.catConflicts === 0 && r.forbiddenCount === 0) {
+        if (r.duplicates === 0 && r.catConflicts === 0 && r.forbiddenCount === 0 && !r.overlapConflicts) {
           box.innerHTML =
-            '<div class="audit-ok">Идеально (' + r.totalLevels + ' ур., ' + r.totalWords + ' уник. слов): 0 повторов · 0 конфликтов тем · 0 запрещённых фигур</div>';
+            '<div class="audit-ok">Идеально (' + r.totalLevels + ' ур., ' + r.totalWords + ' уник. слов): 0 повторов · 0 наложений · 0 конфликтов тем · 0 запрещённых фигур</div>';
         } else {
           var chips = '';
           for (var i = 0; i < r.issueLevels.length; i++) {
             chips += '<button type="button" class="audit-chip" data-audit-lvl="' + r.issueLevels[i] + '">Ур. ' + r.issueLevels[i] + '</button>';
           }
           box.innerHTML =
-            '<div class="audit-warn">Повторы: ' + r.duplicates + ' · Конфликты тем: ' + r.catConflicts + ' · Запрещ. фигуры: ' + r.forbiddenCount + '</div>' +
+            '<div class="audit-warn">Повторы: ' + r.duplicates + ' · Наложения: ' + (r.overlapConflicts || 0) + ' · Конфликты тем: ' + r.catConflicts + ' · Запрещ. фигуры: ' + r.forbiddenCount + '</div>' +
             '<div class="audit-chips">' + chips + '</div>';
         }
       }, 20);

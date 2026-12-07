@@ -22,7 +22,6 @@
 
   // Профили сложности по этапам кампании:
   // weights: [доля лёгких(1), доля средних(2), доля сложных(3)]
-  // При добавлении пакетов v8.2–v8.4 генератор автоматически наполняет старшие этапы нужной долей сложных слов.
   var STAGE_DIFF_PROFILES = {
     1: { weights: [1.00, 0.00, 0.00], minDiff: 1, maxDiff: 1 }, // Этап 1 (5x5): 100% Лёгкие
     2: { weights: [0.78, 0.22, 0.00], minDiff: 1, maxDiff: 2 }, // Этап 2 (6x6): ~80% Лёгкие, ~20% Средние
@@ -150,8 +149,34 @@
     return checkMaskForbidden(active, sz) || checkMaskForbidden(voidM, sz);
   }
 
-  function canPlace(grid, sz, word, r, c, horiz, requireIntersect) {
+  function makeEmptyGrid(sz) {
+    var g = new Array(sz);
+    for (var r = 0; r < sz; r++) {
+      var row = new Array(sz);
+      for (var c = 0; c < sz; c++) row[c] = null;
+      g[r] = row;
+    }
+    return g;
+  }
+
+  function makeZeroMask(sz) {
+    var m = new Array(sz);
+    for (var r = 0; r < sz; r++) {
+      var row = new Array(sz);
+      for (var c = 0; c < sz; c++) row[c] = 0;
+      m[r] = row;
+    }
+    return m;
+  }
+
+  // Жёсткое правило размещения слов:
+  // 1) dirMask (1 = занято горизонтальным словом, 2 = занято вертикальным) — запрет любого совпадения/вложения слов одного направления.
+  // 2) Запрет склейки до начала и после конца слова.
+  // 3) Запрет касания соседних параллельных слов и прохождения через две уже занятые подряд клетки.
+  // 4) Новое слово обязано добавить хотя бы 1 новую букву (intersects < L).
+  function canPlace(grid, dirMask, sz, word, r, c, horiz, requireIntersect) {
     var L = word.length;
+    var dirBit = horiz ? 1 : 2;
     if (horiz) {
       if (c < 0 || c + L > sz || r < 0 || r >= sz) return -1;
       if (c > 0 && grid[r][c - 1] !== null) return -1;
@@ -163,14 +188,23 @@
     }
 
     var intersects = 0;
+    var prevWasFilled = false;
     for (var i = 0; i < L; i++) {
       var rr = horiz ? r : r + i;
       var cc = horiz ? c + i : c;
+
+      // Клетка уже принадлежит другому слову в том же направлении (например, ТАП внутри ТАПОК) -> строго запрещено
+      if ((dirMask[rr][cc] & dirBit) !== 0) return -1;
+
       var ch = grid[rr][cc];
       if (ch !== null) {
         if (ch !== word[i]) return -1;
+        // Две занятые подряд клетки вдоль оси слова означают наложение или склейку -> запрещено
+        if (prevWasFilled) return -1;
         intersects++;
+        prevWasFilled = true;
       } else {
+        prevWasFilled = false;
         if (horiz) {
           if ((rr > 0 && grid[rr - 1][cc] !== null) || (rr + 1 < sz && grid[rr + 1][cc] !== null)) {
             return -1;
@@ -182,14 +216,17 @@
         }
       }
     }
+
+    if (intersects >= L) return -1;
     if (requireIntersect && intersects === 0) return -1;
     if (!requireIntersect && intersects > 0) return -1;
     return intersects;
   }
 
-  function tryPutWordSafe(grid, charMap, sz, word, r, c, horiz, requireIntersect) {
-    var inter = canPlace(grid, sz, word, r, c, horiz, requireIntersect);
+  function tryPutWordSafe(grid, dirMask, charMap, sz, word, r, c, horiz, requireIntersect) {
+    var inter = canPlace(grid, dirMask, sz, word, r, c, horiz, requireIntersect);
     if (inter < 0) return -1;
+    var dirBit = horiz ? 1 : 2;
     var placedCoords = [];
     for (var i = 0; i < word.length; i++) {
       var rr = horiz ? r : r + i;
@@ -205,6 +242,11 @@
       }
       return -1;
     }
+    for (var j = 0; j < word.length; j++) {
+      var mr = horiz ? r : r + j;
+      var mc = horiz ? c + j : c;
+      dirMask[mr][mc] |= dirBit;
+    }
     for (var m = 0; m < placedCoords.length; m++) {
       var ch = placedCoords[m][2];
       if (!charMap[ch]) charMap[ch] = [];
@@ -213,14 +255,79 @@
     return inter;
   }
 
-  function makeEmptyGrid(sz) {
-    var g = new Array(sz);
-    for (var r = 0; r < sz; r++) {
-      var row = new Array(sz);
-      for (var c = 0; c < sz; c++) row[c] = null;
-      g[r] = row;
+  // Математически строгий инвариант кроссворда:
+  // Каждая непрерывная полоса букв длиной >= 2 (по горизонтали или вертикали)
+  // должна 1-в-1 совпадать со списком загаданных слов — никаких вложенных слов (ТАП в ТАПОК),
+  // никаких склеек и никаких фантомных 2-буквенных обрывков.
+  function validateGridWords(grid, sz, wordsList) {
+    if (!grid || !wordsList || wordsList.length === 0) return false;
+    var placedMap = {};
+    var cellDir = {};
+
+    for (var i = 0; i < wordsList.length; i++) {
+      var wObj = wordsList[i];
+      var key = wObj.r + ':' + wObj.c + ':' + (wObj.horiz ? 'H' : 'V') + ':' + wObj.word;
+      if (placedMap[key]) return false;
+      placedMap[key] = true;
+
+      var bit = wObj.horiz ? 1 : 2;
+      for (var k = 0; k < wObj.word.length; k++) {
+        var rr = wObj.horiz ? wObj.r : wObj.r + k;
+        var cc = wObj.horiz ? wObj.c + k : wObj.c;
+        if (rr < 0 || rr >= sz || cc < 0 || cc >= sz) return false;
+        if (grid[rr][cc] !== wObj.word[k]) return false;
+        var ck = rr + ',' + cc;
+        if (((cellDir[ck] || 0) & bit) !== 0) return false;
+        cellDir[ck] = (cellDir[ck] || 0) | bit;
+      }
     }
-    return g;
+
+    var runCount = 0;
+    // Проверка всех горизонтальных полос длиной >= 2
+    for (var r = 0; r < sz; r++) {
+      var c = 0;
+      while (c < sz) {
+        if (grid[r][c] !== null) {
+          var c0 = c;
+          var strH = '';
+          while (c < sz && grid[r][c] !== null) {
+            strH += grid[r][c];
+            c++;
+          }
+          if (strH.length >= 2) {
+            var kH = r + ':' + c0 + ':H:' + strH;
+            if (!placedMap[kH]) return false;
+            runCount++;
+          }
+        } else {
+          c++;
+        }
+      }
+    }
+
+    // Проверка всех вертикальных полос длиной >= 2
+    for (var col = 0; col < sz; col++) {
+      var row = 0;
+      while (row < sz) {
+        if (grid[row][col] !== null) {
+          var r0 = row;
+          var strV = '';
+          while (row < sz && grid[row][col] !== null) {
+            strV += grid[row][col];
+            row++;
+          }
+          if (strV.length >= 2) {
+            var kV = r0 + ':' + col + ':V:' + strV;
+            if (!placedMap[kV]) return false;
+            runCount++;
+          }
+        } else {
+          row++;
+        }
+      }
+    }
+
+    return runCount === wordsList.length;
   }
 
   function hashString32(str) {
@@ -355,6 +462,7 @@
     for (var attempt = 0; attempt < attempts; attempt++) {
       var rng = mulberry32(((baseSeed + Math.imul(attempt, 7919)) >>> 0));
       var grid = makeEmptyGrid(sz);
+      var dirMask = makeZeroMask(sz);
       var charMap = {};
       var placed = [];
       var usedLocal = {};
@@ -446,7 +554,7 @@
       var r0 = horiz0 ? Math.floor(sz / 2) : Math.max(0, Math.floor((sz - first.w.length) / 2));
       var c0 = horiz0 ? Math.max(0, Math.floor((sz - first.w.length) / 2)) : Math.floor(sz / 2);
 
-      if (tryPutWordSafe(grid, charMap, sz, first.w, r0, c0, horiz0, false) >= 0) {
+      if (tryPutWordSafe(grid, dirMask, charMap, sz, first.w, r0, c0, horiz0, false) >= 0) {
         var fd = first.d || 2;
         placed.push({ word: first.w, clue: first.c, cat: first.cat, diff: fd, r: r0, c: c0, horiz: horiz0 });
         usedLocal[first.w] = true;
@@ -454,7 +562,6 @@
         diffCounts[fd - 1] += 1;
       }
 
-      // 5 проходов: 0–1 строго по квотам сложности, 2 — любой разрешённый тир, 3–4 — мягкий добор
       for (var pass = 0; pass < 5; pass++) {
         if (placed.length >= target) break;
         var strictQuota = (pass < 2 && !!diffProfile && !isThematic);
@@ -481,7 +588,7 @@
             for (var pIdx = 0; pIdx < coords.length; pIdx++) {
               var cr = coords[pIdx][0];
               var cc = coords[pIdx][1];
-              var ih = canPlace(grid, sz, w, cr, cc - chIdx, true, true);
+              var ih = canPlace(grid, dirMask, sz, w, cr, cc - chIdx, true, true);
               if (ih > 0) {
                 var sch = ih * 10 + w.length + rng();
                 if (sch > bestScore) {
@@ -489,7 +596,7 @@
                   bestPos = [cr, cc - chIdx, true];
                 }
               }
-              var iv = canPlace(grid, sz, w, cr - chIdx, cc, false, true);
+              var iv = canPlace(grid, dirMask, sz, w, cr - chIdx, cc, false, true);
               if (iv > 0) {
                 var scv = iv * 10 + w.length + rng();
                 if (scv > bestScore) {
@@ -501,7 +608,7 @@
           }
 
           if (bestPos) {
-            if (tryPutWordSafe(grid, charMap, sz, w, bestPos[0], bestPos[1], bestPos[2], true) > 0) {
+            if (tryPutWordSafe(grid, dirMask, charMap, sz, w, bestPos[0], bestPos[1], bestPos[2], true) > 0) {
               placed.push({ word: w, clue: item.c, cat: item.cat, diff: item.d || 2, r: bestPos[0], c: bestPos[1], horiz: bestPos[2] });
               usedLocal[w] = true;
               if (!isThematic) usedCats[item.cat] = true;
@@ -513,7 +620,7 @@
         if (!progress && pass >= 3) break;
       }
 
-      if (!hasForbiddenShape(grid, sz) && placed.length > 0) {
+      if (!hasForbiddenShape(grid, sz) && placed.length > 0 && validateGridWords(grid, sz, placed)) {
         var quotaHit = 0;
         var overMax = 0;
         if (diffProfile) {
@@ -534,6 +641,7 @@
 
     if (!best) {
       var fbGrid = makeEmptyGrid(sz);
+      var fbMask = makeZeroMask(sz);
       var fbChar = {};
       var fbPlaced = [];
       var fallbackList = isThematic ? poolOrCats : [];
@@ -553,7 +661,7 @@
         var fw = fallbackList[0];
         var fr = Math.floor(sz / 2);
         var fc = Math.max(0, Math.floor((sz - fw.w.length) / 2));
-        if (tryPutWordSafe(fbGrid, fbChar, sz, fw.w, fr, fc, true, false) >= 0) {
+        if (tryPutWordSafe(fbGrid, fbMask, fbChar, sz, fw.w, fr, fc, true, false) >= 0) {
           fbPlaced.push({ word: fw.w, clue: fw.c, cat: fw.cat, diff: fw.d || 1, r: fr, c: fc, horiz: true });
         }
       }
@@ -656,6 +764,7 @@
     var duplicates = 0;
     var catConflicts = 0;
     var forbiddenCount = 0;
+    var overlapConflicts = 0;
     var issueLevels = [];
 
     for (var lvl = 1; lvl <= Dict.TOTAL_LEVELS; lvl++) {
@@ -663,6 +772,10 @@
       var hasIssue = false;
       if (hasForbiddenShape(puz.grid, puz.size)) {
         forbiddenCount++;
+        hasIssue = true;
+      }
+      if (!validateGridWords(puz.grid, puz.size, puz.words)) {
+        overlapConflicts++;
         hasIssue = true;
       }
       var catsHere = {};
@@ -690,6 +803,7 @@
       duplicates: duplicates,
       catConflicts: catConflicts,
       forbiddenCount: forbiddenCount,
+      overlapConflicts: overlapConflicts,
       issueLevels: issueLevels
     };
   }
@@ -749,6 +863,7 @@
     buildDailyPuzzle: buildDailyPuzzle,
     buildDuelPuzzle: buildDuelPuzzle,
     hasForbiddenShape: hasForbiddenShape,
+    validateGridWords: validateGridWords,
     auditAllLevels: auditAllLevels
   };
 })();
