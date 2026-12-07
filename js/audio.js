@@ -87,7 +87,7 @@
     osc.stop(startTime + duration + 0.015);
   }
 
-  // Soft tactile key click (filtered micro-transient + warm subtle pop)
+  // Soft tactile key click
   function playKey() {
     if (!isEnabled()) return;
     var c = ensureContext();
@@ -116,7 +116,7 @@
     } catch (e) {}
   }
 
-  // Slightly deeper muted backspace tap
+  // Deeper muted backspace tap
   function playBackspace() {
     if (!isEnabled()) return;
     var c = ensureContext();
@@ -127,18 +127,24 @@
     } catch (e) {}
   }
 
-  // Soft warm rising chord when a word locks green
-  function playWordLock() {
+  // Rising warm chord when a word locks green; pitches up with combo (x2, x3, x4, x5+)
+  function playWordLock(combo) {
     if (!isEnabled()) return;
     var c = ensureContext();
     if (!c) return;
     var now = c.currentTime;
-    var notes = [523.25, 659.25, 783.99]; // C5, E5, G5
+    var step = Math.max(0, Math.min(7, (Number(combo) || 1) - 1));
+    var ratio = Math.pow(2, step / 12);
+    var notes = [523.25 * ratio, 659.25 * ratio, 783.99 * ratio];
+    if (step >= 2) {
+      notes.push(1046.5 * ratio);
+    }
     try {
       for (var i = 0; i < notes.length; i++) {
-        var t = now + i * 0.052;
-        playTone(c, notes[i], t, 0.34, 0.055, 'sine');
-        playTone(c, notes[i] * 2, t, 0.16, 0.015, 'triangle');
+        var t = now + i * 0.048;
+        var vol = (i === notes.length - 1 && step >= 2) ? 0.06 : 0.052;
+        playTone(c, notes[i], t, 0.34, vol, 'sine');
+        playTone(c, notes[i] * 2, t, 0.16, 0.014, 'triangle');
       }
     } catch (e) {}
   }
@@ -162,8 +168,8 @@
     if (!c) return;
     var now = c.currentTime;
     try {
-      playTone(c, 987.77, now, 0.11, 0.055, 'sine');         // B5
-      playTone(c, 1318.51, now + 0.07, 0.24, 0.06, 'sine');  // E6
+      playTone(c, 987.77, now, 0.11, 0.055, 'sine');
+      playTone(c, 1318.51, now + 0.07, 0.24, 0.06, 'sine');
     } catch (e) {}
   }
 
@@ -179,7 +185,7 @@
     } catch (e) {}
   }
 
-  // Refined victory fanfare (richer for thematic / wager / daily wins)
+  // Refined victory fanfare
   function playWin(isSpecial) {
     if (!isEnabled()) return;
     var c = ensureContext();
@@ -195,6 +201,29 @@
         var dur = isLast ? 0.65 : 0.28;
         playTone(c, seq[i], t, dur, isLast ? 0.075 : 0.055, 'sine');
         playTone(c, seq[i] * 0.5, t, dur * 0.85, 0.025, 'triangle');
+      }
+    } catch (e) {}
+  }
+
+  // Grand ceremonial fanfare for Stage Completion & Rank Up
+  function playCeremony() {
+    if (!isEnabled()) return;
+    var c = ensureContext();
+    if (!c) return;
+    var now = c.currentTime;
+    var seq = [
+      { f: 523.25, t: 0.00, d: 0.24 },
+      { f: 659.25, t: 0.08, d: 0.24 },
+      { f: 783.99, t: 0.16, d: 0.28 },
+      { f: 1046.5, t: 0.26, d: 0.42 },
+      { f: 1318.5, t: 0.36, d: 0.55 },
+      { f: 1567.98, t: 0.46, d: 0.80 }
+    ];
+    try {
+      for (var i = 0; i < seq.length; i++) {
+        var n = seq[i];
+        playTone(c, n.f, now + n.t, n.d, i >= 4 ? 0.075 : 0.058, 'sine');
+        playTone(c, n.f * 0.5, now + n.t, n.d * 0.9, 0.028, 'triangle');
       }
     } catch (e) {}
   }
@@ -221,6 +250,7 @@
     playCoin: playCoin,
     playError: playError,
     playWin: playWin,
+    playCeremony: playCeremony,
     playToggle: playToggle
   };
 })();

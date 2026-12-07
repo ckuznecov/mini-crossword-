@@ -90,7 +90,9 @@
     books: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
     invent: '<path d="M12 2v4"/><path d="M4.9 4.9l2.8 2.8"/><path d="M19.1 4.9l-2.8 2.8"/><circle cx="12" cy="13" r="5"/><path d="M10 21h4"/>',
     finale: '<polygon points="12 2 15 8.5 22 9.5 17 14 18.2 21 12 17.8 5.8 21 7 14 2 9.5 9 8.5 12 2"/>',
-    legend: '<path d="M3 19h18"/><path d="M5 16L3 7l4.5 3.5L12 4l4.5 6.5L21 7l-2 9z"/>'
+    legend: '<path d="M3 19h18"/><path d="M5 16L3 7l4.5 3.5L12 4l4.5 6.5L21 7l-2 9z"/>',
+    shuffle: '<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>',
+    zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" fill="currentColor" stroke="none"/>'
   };
 
   function svgIcon(name, size, cls) {

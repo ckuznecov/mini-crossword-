@@ -48,7 +48,12 @@
       { id: 'w7', size: 7, label: '7×7', desc: 'Плотная сетка', stake: 40, prize: 80 },
       { id: 'w8', size: 8, label: '8×8', desc: 'Сложный вызов', stake: 60, prize: 120 },
       { id: 'w9', size: 9, label: '9×9', desc: 'Для мастеров',  stake: 80, prize: 160 }
-    ]
+    ],
+    stageClearBonuses: { 1: 40, 2: 60, 3: 85, 4: 120, 5: 160, 6: 250 },
+    comboMilestones: { 3: 3, 5: 5, 7: 8, 10: 12 },
+    freePlayRewards: { 5: 5, 6: 7, 7: 9, 8: 12, 9: 15, 10: 18 },
+    freePlayCleanBonus: 4,
+    freePlayMaxRewardsPerDay: 8
   };
 
   var SHOP = {
@@ -225,6 +230,12 @@
         bonusClaimed: false
       },
       claimedAchievements: [],
+      claimedStageCeremonies: [],
+      freePlay: {
+        date: '',
+        rewardsToday: 0,
+        totalSolved: 0
+      },
       settings: {
         sound: true,
         haptic: true,
@@ -288,6 +299,7 @@
     var rawHS = raw.homeScreen && typeof raw.homeScreen === 'object' ? raw.homeScreen : {};
     var rawSet = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
     var rawRef = raw.referral && typeof raw.referral === 'object' ? raw.referral : {};
+    var rawFP = raw.freePlay && typeof raw.freePlay === 'object' ? raw.freePlay : {};
     var compList = uniqSortedNums(raw.completed || raw.completedLevels);
 
     var dpHistory = uniqStrings(rawDP.history, []);
@@ -364,6 +376,12 @@
         bonusClaimed: !!rawHS.bonusClaimed
       },
       claimedAchievements: uniqStrings(raw.claimedAchievements, []),
+      claimedStageCeremonies: uniqSortedNums(raw.claimedStageCeremonies),
+      freePlay: {
+        date: typeof rawFP.date === 'string' ? rawFP.date : '',
+        rewardsToday: Math.min(ECONOMY.freePlayMaxRewardsPerDay, nonNegInt(rawFP.rewardsToday, 0)),
+        totalSolved: nonNegInt(rawFP.totalSolved, 0)
+      },
       settings: {
         sound: rawSet.sound !== false,
         haptic: rawSet.haptic !== false,
@@ -439,6 +457,8 @@
         merged.ownedTiles = uniqStrings(merged.ownedTiles, remote.ownedTiles);
         merged.ownedFonts = uniqStrings(merged.ownedFonts, remote.ownedFonts);
         merged.claimedAchievements = uniqStrings(merged.claimedAchievements, remote.claimedAchievements);
+        merged.claimedStageCeremonies = uniqSortedNums(merged.claimedStageCeremonies.concat(remote.claimedStageCeremonies));
+        merged.freePlay.totalSolved = Math.max(merged.freePlay.totalSolved, remote.freePlay.totalSolved);
         merged.archiveUnlocked = uniqStrings(merged.archiveUnlocked, remote.archiveUnlocked).slice(-35);
         merged.duel.beatenIds = uniqStrings(merged.duel.beatenIds, remote.duel.beatenIds).slice(-25);
         merged.duel.wins = Math.max(merged.duel.wins, remote.duel.wins);
@@ -621,6 +641,22 @@
   }
 
   // ==================== CAMPAIGN WIN (WITH <=2 ERROR THRESHOLD FOR STAR) ====================
+  function recordComboBonus(amount) {
+    var add = Math.max(1, Math.floor(Number(amount) || 0));
+    if (add <= 0) return 0;
+    data.coins += add;
+    save();
+    return add;
+  }
+
+  function isStageAllCompleted(stage) {
+    if (!stage) return false;
+    for (var l = stage.start; l <= stage.end; l++) {
+      if (!isCompleted(l)) return false;
+    }
+    return true;
+  }
+
   function recordLevelWin(lvl, usedHint, errorCount) {
     var Dict = window.CROSSLY.Dict;
     var stage = Dict.getStageForLevel(lvl);
@@ -628,12 +664,17 @@
     var errs = Math.max(0, Math.floor(Number(errorCount) || 0));
     var qualifiedClean = !usedHint && errs <= ECONOMY.cleanMaxErrors;
 
+    var prevRank = getRank(data.completed.length);
     var firstClear = !isCompleted(lvl);
     var firstClean = qualifiedClean && !isClean(lvl);
 
     var baseCoins = 0;
     var themeBonus = 0;
     var cleanCoins = 0;
+    var stageBonus = 0;
+    var stageCompletedId = 0;
+    var stageCompletedName = '';
+    var nextStage = null;
 
     if (firstClear) {
       data.completed = uniqSortedNums(data.completed.concat([lvl]));
@@ -656,7 +697,22 @@
       cleanCoins = stage.cleanBonus;
     }
 
-    var totalEarned = baseCoins + themeBonus + cleanCoins;
+    // Check if the entire stage just finished for the first time
+    if (stage && isStageAllCompleted(stage) && data.claimedStageCeremonies.indexOf(stage.id) === -1) {
+      data.claimedStageCeremonies = uniqSortedNums(data.claimedStageCeremonies.concat([stage.id]));
+      stageCompletedId = stage.id;
+      stageCompletedName = stage.name;
+      stageBonus = ECONOMY.stageClearBonuses[stage.id] || 40;
+      if (stage.id < Dict.STAGES.length) {
+        data.unlockedStages = uniqSortedNums(data.unlockedStages.concat([stage.id + 1]));
+        nextStage = Dict.STAGES[stage.id];
+      }
+    }
+
+    var newRank = getRank(data.completed.length);
+    var rankUp = (firstClear && newRank !== prevRank);
+
+    var totalEarned = baseCoins + themeBonus + cleanCoins + stageBonus;
     if (totalEarned > 0) data.coins += totalEarned;
     recordQuestWin(qualifiedClean, false);
 
@@ -667,7 +723,55 @@
       baseCoins: baseCoins,
       themeBonus: themeBonus,
       cleanCoins: cleanCoins,
+      stageBonus: stageBonus,
+      stageCompletedId: stageCompletedId,
+      stageCompletedName: stageCompletedName,
+      nextStage: nextStage,
+      prevRank: prevRank,
+      newRank: newRank,
+      rankUp: rankUp,
       totalEarned: totalEarned
+    };
+  }
+
+  function getFreePlayStatus() {
+    var today = getLocalDateKey();
+    if (!data.freePlay) data.freePlay = { date: today, rewardsToday: 0, totalSolved: 0 };
+    var used = data.freePlay.date === today ? data.freePlay.rewardsToday : 0;
+    var left = Math.max(0, ECONOMY.freePlayMaxRewardsPerDay - used);
+    return {
+      rewardsLeft: left,
+      maxPerDay: ECONOMY.freePlayMaxRewardsPerDay,
+      totalSolved: data.freePlay.totalSolved || 0
+    };
+  }
+
+  function recordFreePlayWin(size, usedHint, errorCount) {
+    var today = getLocalDateKey();
+    if (!data.freePlay) data.freePlay = { date: today, rewardsToday: 0, totalSolved: 0 };
+    if (data.freePlay.date !== today) {
+      data.freePlay.date = today;
+      data.freePlay.rewardsToday = 0;
+    }
+    var errs = Math.max(0, Math.floor(Number(errorCount) || 0));
+    var qualifiedClean = !usedHint && errs <= ECONOMY.cleanMaxErrors;
+    var baseCoins = 0;
+    var cleanCoins = 0;
+    if (data.freePlay.rewardsToday < ECONOMY.freePlayMaxRewardsPerDay) {
+      data.freePlay.rewardsToday += 1;
+      baseCoins = ECONOMY.freePlayRewards[size] || 8;
+      if (qualifiedClean) cleanCoins = ECONOMY.freePlayCleanBonus;
+    }
+    data.freePlay.totalSolved += 1;
+    var totalEarned = baseCoins + cleanCoins;
+    if (totalEarned > 0) data.coins += totalEarned;
+    recordQuestWin(qualifiedClean, false);
+    return {
+      qualifiedClean: qualifiedClean,
+      baseCoins: baseCoins,
+      cleanCoins: cleanCoins,
+      totalEarned: totalEarned,
+      rewardsLeft: Math.max(0, ECONOMY.freePlayMaxRewardsPerDay - data.freePlay.rewardsToday)
     };
   }
 
@@ -1190,6 +1294,9 @@
     recordQuestWin: recordQuestWin,
     resetDailyQuestsForTest: resetDailyQuestsForTest,
     recordLevelWin: recordLevelWin,
+    recordComboBonus: recordComboBonus,
+    getFreePlayStatus: getFreePlayStatus,
+    recordFreePlayWin: recordFreePlayWin,
     processStartParam: processStartParam,
     getInviteStatus: getInviteStatus,
     claimInviteSendBonus: claimInviteSendBonus,

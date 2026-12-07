@@ -40,6 +40,13 @@
     9: { weights: [0.05, 0.55, 0.40], minDiff: 1, maxDiff: 3 }
   };
 
+  var FREEPLAY_DIFF_PROFILES = {
+    easy:   { label: 'Лёгкая',     weights: [0.95, 0.05, 0.00], minDiff: 1, maxDiff: 2 },
+    medium: { label: 'Средняя',    weights: [0.25, 0.70, 0.05], minDiff: 1, maxDiff: 3 },
+    hard:   { label: 'Сложная',    weights: [0.05, 0.35, 0.60], minDiff: 1, maxDiff: 3 },
+    mixed:  { label: 'Смешанная',  weights: [0.40, 0.40, 0.20], minDiff: 1, maxDiff: 3 }
+  };
+
   function mulberry32(seed) {
     var a = (seed >>> 0);
     return function () {
@@ -421,6 +428,9 @@
       duelSeed: meta.duelSeed || 0,
       duelTargetSec: meta.duelTargetSec || 0,
       duelKey: meta.duelKey || '',
+      isFreePlay: !!meta.isFreePlay,
+      freePlayDiff: meta.freePlayDiff || '',
+      freePlayLabel: meta.freePlayLabel || '',
       goldenCell: goldenCell,
       grid: grid,
       words: words,
@@ -856,12 +866,42 @@
     );
   }
 
+  function buildFreePlayPuzzle(size, diffKey, seedOverride) {
+    var Dict = window.CROSSLY.Dict;
+    var sz = Math.max(5, Math.min(10, Math.floor(Number(size) || 7)));
+    var dk = FREEPLAY_DIFF_PROFILES[diffKey] ? diffKey : 'mixed';
+    var profile = FREEPLAY_DIFF_PROFILES[dk];
+    var target = TARGET_NORMAL[sz] || 8;
+    var rawSeed = typeof seedOverride === 'number'
+      ? seedOverride
+      : ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
+    var seed = (rawSeed >>> 0) || 24681357;
+    var res = runLayoutEngine(sz, target, seed, false, Dict.CATEGORIES, {}, 24, profile);
+    return finalizePuzzle(
+      {
+        level: 0,
+        isThematic: false,
+        theme: null,
+        isWager: false,
+        isDaily: false,
+        isDuel: false,
+        isFreePlay: true,
+        freePlayDiff: dk,
+        freePlayLabel: profile.label
+      },
+      sz,
+      res.grid,
+      res.placed
+    );
+  }
+
   window.CROSSLY.Generator = {
     getLevel: getLevel,
     ensureLevelsUpTo: ensureLevelsUpTo,
     buildWagerPuzzle: buildWagerPuzzle,
     buildDailyPuzzle: buildDailyPuzzle,
     buildDuelPuzzle: buildDuelPuzzle,
+    buildFreePlayPuzzle: buildFreePlayPuzzle,
     hasForbiddenShape: hasForbiddenShape,
     validateGridWords: validateGridWords,
     auditAllLevels: auditAllLevels
