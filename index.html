@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>CROSSLY — Мини-кроссворды</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <script>
     (function () {
       function showErr(msg) {
@@ -30,8 +30,10 @@
     <button type="button" onclick="document.getElementById('err-banner').style.display='none'">OK</button>
   </div>
 
-  <!-- SCREEN 1: MAIN MENU LOBBY -->
+  <!-- SCREEN 1: MAIN MENU LOBBY (SYMMETRICAL 3+3 + CENTER PLAY & LEVELS) -->
   <section id="screen-home" class="screen">
+    <canvas id="lobby-bg-canvas" aria-hidden="true"></canvas>
+
     <header class="map-header">
       <div class="map-header-top">
         <div class="brand-block">
@@ -71,7 +73,7 @@
 
     <main class="lobby-wrap">
       <div class="lobby-arena">
-        <!-- LEFT SIDE RAIL -->
+        <!-- LEFT SIDE RAIL (3 SYMMETRICAL ICONS) -->
         <div class="lobby-rail lobby-rail-left">
           <button id="rail-gift" type="button" class="rail-btn" aria-label="Ежедневный подарок">
             <span class="rail-ico-box">
@@ -89,16 +91,16 @@
             <span class="rail-label">Задания</span>
           </button>
 
-          <button id="rail-levels" type="button" class="rail-btn" aria-label="Выбор уровней">
+          <button id="rail-invite" type="button" class="rail-btn" aria-label="Пригласить друга">
             <span class="rail-ico-box">
-              <span id="rail-levels-ico"></span>
-              <span id="rail-levels-badge" class="rail-badge">0/105</span>
+              <span id="rail-invite-ico"></span>
+              <span id="rail-invite-badge" class="rail-badge">+50</span>
             </span>
-            <span class="rail-label">Уровни</span>
+            <span class="rail-label">Друзья</span>
           </button>
         </div>
 
-        <!-- CENTER HERO: PENCIL MASCOT + BIG PLAY BUTTON -->
+        <!-- CENTER HERO: PENCIL MASCOT + BIG PLAY BUTTON + COMPACT LEVELS ROW -->
         <div class="lobby-center">
           <div id="mascot-speech" class="mascot-speech">С наступающим! Поиграем?</div>
           <button id="mascot-btn" type="button" class="mascot-stage-btn" aria-label="Персонаж CROSSLY"></button>
@@ -106,9 +108,13 @@
             <span class="btn-play-main-row"><span id="btn-play-ico"></span> ИГРАТЬ</span>
             <span id="btn-play-sub" class="btn-play-sub">Уровень 1 · 5×5</span>
           </button>
+          <button id="btn-open-levels" type="button" class="btn-levels-compact" aria-label="Выбор уровней">
+            <span class="btn-levels-left"><span id="btn-levels-ico"></span> Уровни</span>
+            <span id="btn-levels-count" class="btn-levels-count">0/105</span>
+          </button>
         </div>
 
-        <!-- RIGHT SIDE RAIL -->
+        <!-- RIGHT SIDE RAIL (3 SYMMETRICAL ICONS) -->
         <div class="lobby-rail lobby-rail-right">
           <button id="rail-daily" type="button" class="rail-btn" aria-label="Кроссворд дня">
             <span class="rail-ico-box">
@@ -133,14 +139,6 @@
             </span>
             <span class="rail-label">Дуэль</span>
           </button>
-
-          <button id="rail-invite" type="button" class="rail-btn" aria-label="Пригласить друга">
-            <span class="rail-ico-box">
-              <span id="rail-invite-ico"></span>
-              <span id="rail-invite-badge" class="rail-badge">+50</span>
-            </span>
-            <span class="rail-label">Друзья</span>
-          </button>
         </div>
       </div>
 
@@ -149,7 +147,7 @@
     </main>
   </section>
 
-  <!-- SCREEN 2: CLEAN LEVELS MAP (ONLY 6 COLLAPSIBLE STAGES) -->
+  <!-- SCREEN 2: CLEAN LEVELS MAP WITH QUICK-JUMP STAGE CHIPS -->
   <section id="screen-map" class="screen">
     <header class="levels-header">
       <div class="levels-head-left">
@@ -165,7 +163,9 @@
       </div>
     </header>
 
-    <main class="map-scroll">
+    <nav id="stage-chips-bar" class="stage-chips-bar" aria-label="Этапы"></nav>
+
+    <main id="map-scroll-area" class="map-scroll">
       <div id="stages-list" class="stages-list"></div>
     </main>
   </section>
@@ -195,7 +195,7 @@
       <div id="grid"></div>
     </div>
 
-    <div class="clue-bar">
+    <div id="clue-bar" class="clue-bar">
       <button id="btn-clue-prev" type="button" class="clue-nav" aria-label="Предыдущее слово"></button>
       <div id="clue-text-wrap" class="clue-text-wrap" role="button" aria-label="Открыть список всех вопросов">
         <div class="clue-meta-row">
@@ -214,9 +214,10 @@
     </div>
   </section>
 
-  <!-- MODAL: DAILY GIFT (7-DAY CALENDAR + STREAK SHIELD) -->
-  <div id="modal-daily-gift" class="modal-backdrop">
+  <!-- BOTTOM SHEET: DAILY GIFT (7-DAY CALENDAR + STREAK SHIELD) -->
+  <div id="modal-daily-gift" class="modal-backdrop sheet-modal">
     <div class="modal-card">
+      <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
       <div class="modal-head">
         <h2 class="modal-title"><span id="gift-title-ico"></span> Ежедневный подарок</h2>
         <button type="button" class="icon-btn" data-close-modal="modal-daily-gift" aria-label="Закрыть"></button>
@@ -227,9 +228,10 @@
     </div>
   </div>
 
-  <!-- MODAL: 3 DAILY QUESTS + CHEST -->
-  <div id="modal-quests" class="modal-backdrop">
+  <!-- BOTTOM SHEET: 3 DAILY QUESTS + CHEST -->
+  <div id="modal-quests" class="modal-backdrop sheet-modal">
     <div class="modal-card">
+      <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
       <div class="modal-head">
         <h2 class="modal-title"><span id="quests-title-ico"></span> Задания дня</h2>
         <button type="button" class="icon-btn" data-close-modal="modal-quests" aria-label="Закрыть"></button>
@@ -238,9 +240,10 @@
     </div>
   </div>
 
-  <!-- MODAL: DAILY CROSSWORD + ARCHIVE ENTRY -->
-  <div id="modal-daily-puzzle" class="modal-backdrop">
+  <!-- BOTTOM SHEET: DAILY CROSSWORD + ARCHIVE ENTRY -->
+  <div id="modal-daily-puzzle" class="modal-backdrop sheet-modal">
     <div class="modal-card">
+      <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
       <div class="modal-head">
         <h2 class="modal-title"><span id="dp-title-ico"></span> Кроссворд дня</h2>
         <button type="button" class="icon-btn" data-close-modal="modal-daily-puzzle" aria-label="Закрыть"></button>
@@ -251,9 +254,10 @@
     </div>
   </div>
 
-  <!-- MODAL: ALL CLUES DRAWER -->
-  <div id="modal-clues" class="modal-backdrop">
+  <!-- BOTTOM SHEET: ALL CLUES DRAWER -->
+  <div id="modal-clues" class="modal-backdrop sheet-modal">
     <div class="modal-card">
+      <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
       <div class="modal-head">
         <h2 class="modal-title"><span id="clues-title-ico"></span> Все вопросы</h2>
         <button type="button" class="icon-btn" data-close-modal="modal-clues" aria-label="Закрыть"></button>
@@ -262,9 +266,10 @@
     </div>
   </div>
 
-  <!-- MODAL: DAILY CROSSWORD ARCHIVE (21 DAYS) -->
-  <div id="modal-archive" class="modal-backdrop">
+  <!-- BOTTOM SHEET: DAILY CROSSWORD ARCHIVE (21 DAYS) -->
+  <div id="modal-archive" class="modal-backdrop sheet-modal">
     <div class="modal-card">
+      <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
       <div class="modal-head">
         <h2 class="modal-title"><span id="archive-title-ico"></span> Архив Кроссворда дня</h2>
         <button type="button" class="icon-btn" data-close-modal="modal-archive" aria-label="Закрыть"></button>
@@ -273,9 +278,10 @@
     </div>
   </div>
 
-  <!-- MODAL: DUEL WITH FRIEND -->
-  <div id="modal-duel" class="modal-backdrop">
+  <!-- BOTTOM SHEET: DUEL WITH FRIEND -->
+  <div id="modal-duel" class="modal-backdrop sheet-modal">
     <div class="modal-card">
+      <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
       <div class="modal-head">
         <h2 class="modal-title"><span id="duel-title-ico"></span> Дуэль с другом</h2>
         <button type="button" class="icon-btn" data-close-modal="modal-duel" aria-label="Закрыть"></button>
@@ -284,16 +290,10 @@
     </div>
   </div>
 
-  <!-- MODAL: WAGER LOST (0 LIVES) -->
-  <div id="modal-wager-fail" class="modal-backdrop">
+  <!-- BOTTOM SHEET: INVITE FRIEND -->
+  <div id="modal-invite" class="modal-backdrop sheet-modal">
     <div class="modal-card">
-      <div id="wager-fail-body" class="modal-body"></div>
-    </div>
-  </div>
-
-  <!-- MODAL: INVITE FRIEND -->
-  <div id="modal-invite" class="modal-backdrop">
-    <div class="modal-card">
+      <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
       <div class="modal-head">
         <h2 class="modal-title"><span id="invite-title-ico"></span> Пригласить друга</h2>
         <button type="button" class="icon-btn" data-close-modal="modal-invite" aria-label="Закрыть"></button>
@@ -302,9 +302,10 @@
     </div>
   </div>
 
-  <!-- MODAL: SETTINGS (SOUND, HAPTIC, HOME SCREEN, REPLAY ONBOARDING) -->
-  <div id="modal-settings" class="modal-backdrop">
+  <!-- BOTTOM SHEET: SETTINGS (SOUND, HAPTIC, AMBIENT FX, HOME SCREEN, REPLAY ONBOARDING) -->
+  <div id="modal-settings" class="modal-backdrop sheet-modal">
     <div class="modal-card">
+      <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
       <div class="modal-head">
         <h2 class="modal-title"><span id="settings-title-ico"></span> Настройки</h2>
         <button type="button" class="icon-btn" data-close-modal="modal-settings" aria-label="Закрыть"></button>
@@ -313,16 +314,10 @@
     </div>
   </div>
 
-  <!-- MODAL: ONBOARDING (3 QUICK CARDS) -->
-  <div id="modal-onboarding" class="modal-backdrop">
+  <!-- BOTTOM SHEET: PROFILE (2 TABS: STATS/ACHIEVEMENTS + ERUDITE DICTIONARY) -->
+  <div id="modal-profile" class="modal-backdrop sheet-modal">
     <div class="modal-card">
-      <div id="onboarding-body" class="modal-body"></div>
-    </div>
-  </div>
-
-  <!-- MODAL: PROFILE (2 TABS: STATS/ACHIEVEMENTS + ERUDITE DICTIONARY) -->
-  <div id="modal-profile" class="modal-backdrop">
-    <div class="modal-card">
+      <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
       <div class="modal-head">
         <h2 class="modal-title"><span id="profile-title-ico"></span> Профиль</h2>
         <button type="button" class="icon-btn" data-close-modal="modal-profile" aria-label="Закрыть"></button>
@@ -335,13 +330,15 @@
     </div>
   </div>
 
-  <!-- MODAL: STYLE SHOP (3 TABS) -->
-  <div id="modal-shop" class="modal-backdrop">
+  <!-- BOTTOM SHEET: STYLE SHOP (3 TABS + LIVE TRY-ON PREVIEW) -->
+  <div id="modal-shop" class="modal-backdrop sheet-modal">
     <div class="modal-card">
+      <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
       <div class="modal-head">
         <h2 class="modal-title"><span id="shop-title-ico"></span> Магазин стиля</h2>
         <button type="button" class="icon-btn" data-close-modal="modal-shop" aria-label="Закрыть"></button>
       </div>
+      <div id="shop-preview-wrap" class="shop-preview-wrap"></div>
       <div class="shop-tabs">
         <button type="button" class="shop-tab active" data-shop-tab="palettes">Палитры</button>
         <button type="button" class="shop-tab" data-shop-tab="tiles">Плитки</button>
@@ -351,9 +348,10 @@
     </div>
   </div>
 
-  <!-- MODAL: WAGER MODE -->
-  <div id="modal-wager" class="modal-backdrop">
+  <!-- BOTTOM SHEET: WAGER MODE -->
+  <div id="modal-wager" class="modal-backdrop sheet-modal">
     <div class="modal-card">
+      <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
       <div class="modal-head">
         <h2 class="modal-title"><span id="wager-title-ico"></span> Вызов на ставку · ×2</h2>
         <button type="button" class="icon-btn" data-close-modal="modal-wager" aria-label="Закрыть"></button>
@@ -362,14 +360,28 @@
     </div>
   </div>
 
-  <!-- MODAL: WIN -->
+  <!-- CENTER DIALOG: ONBOARDING (3 QUICK CARDS) -->
+  <div id="modal-onboarding" class="modal-backdrop">
+    <div class="modal-card">
+      <div id="onboarding-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- CENTER DIALOG: WAGER LOST (0 LIVES) -->
+  <div id="modal-wager-fail" class="modal-backdrop">
+    <div class="modal-card">
+      <div id="wager-fail-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- CENTER DIALOG: WIN -->
   <div id="modal-win" class="modal-backdrop">
     <div class="modal-card">
       <div id="win-body" class="modal-body"></div>
     </div>
   </div>
 
-  <!-- MODAL: HIDDEN ADMIN / TESTER PANEL (ID 1898038424) -->
+  <!-- CENTER DIALOG: HIDDEN ADMIN / TESTER PANEL (ID 1898038424) -->
   <div id="modal-admin" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-head">
@@ -386,14 +398,15 @@
   <!-- Modular CROSSLY scripts (increment ?v= on updates to bust Telegram cache) -->
   <script src="js/platform.js?v=5"></script>
   <script src="js/icons.js?v=6"></script>
-  <script src="js/mascot.js?v=6"></script>
+  <script src="js/mascot.js?v=7"></script>
   <script src="js/dict.js?v=1"></script>
   <script src="js/generator.js?v=5"></script>
-  <script src="js/state.js?v=5"></script>
+  <script src="js/state.js?v=7"></script>
   <script src="js/audio.js?v=3"></script>
   <script src="js/achievements.js?v=2"></script>
   <script src="js/quests.js?v=5"></script>
-  <script src="js/app.js?v=6"></script>
+  <script src="js/fx.js?v=7"></script>
+  <script src="js/app.js?v=7"></script>
 
   <!-- Async Telegram Mini App SDK at the very end so blocked telegram.org never freezes iOS -->
   <script src="https://telegram.org/js/telegram-web-app.js" async onload="window.CROSSLY && window.CROSSLY.initTelegramSDK && window.CROSSLY.initTelegramSDK()"></script>
