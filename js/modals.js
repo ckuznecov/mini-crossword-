@@ -26,8 +26,16 @@
       .replace(/'/g, '&#39;');
   }
 
-  var activeShopTab = 'palettes';
-  var shopPreview = { palette: 'graphite', tile: 'classic', font: 'standard' };
+  var activeShopTab = 'mascot';
+  var activeWardrobeSlot = 'hats';
+  var shopPreview = {
+    palette: 'graphite',
+    tile: 'classic',
+    font: 'standard',
+    hat: 'none',
+    eyes: 'none',
+    outfit: 'none'
+  };
   var activeProfileTab = 'stats';
   var vocabFilter = 'learned';
   var vocabQuery = '';
@@ -794,10 +802,17 @@
     var hs = State.get().homeScreen || {};
     var canHome = Platform && Platform.supportsHomeScreen();
     var seasonMode = (Mascot && typeof Mascot.getSeasonMode === 'function') ? Mascot.getSeasonMode() : 'auto';
-    var isWinterNow = (Mascot && typeof Mascot.isSantaHatEnabled === 'function') ? Mascot.isSantaHatEnabled() : false;
+    var activeSeason = (Mascot && typeof Mascot.getActiveSeason === 'function') ? Mascot.getActiveSeason() : 'winter';
+    var seasonName = (Mascot && typeof Mascot.getSeasonLabel === 'function') ? Mascot.getSeasonLabel(activeSeason) : 'Зима';
+    var seasonSubMap = {
+      winter: 'Снежный островок, хвоя и снежинки',
+      spring: 'Весенняя поляна, первоцветы и лепестки',
+      summer: 'Летняя лужайка, камушки и звёздочки',
+      autumn: 'Осенняя земля, кленовые листья и уют'
+    };
     var seasonSub = seasonMode === 'auto'
-      ? ('Дек–янв: зимний · сейчас ' + (isWinterNow ? 'Зима' : 'Классика'))
-      : (seasonMode === 'winter' ? 'Новогодний колпак и снежинки' : 'Классический маскот и звёзды');
+      ? ('По календарю · сейчас: ' + seasonName)
+      : (seasonSubMap[activeSeason] || 'Сезонный островок под ногами маскота');
 
     var homeRowHtml = '';
     if (canHome) {
@@ -843,7 +858,7 @@
           '<div class="settings-ico">' + Icons.svgIcon('sparkles', 18) + '</div>' +
           '<div>' +
             '<div class="settings-title">Анимация фона</div>' +
-            '<div class="settings-sub">Снежинки и звёзды в главном меню</div>' +
+            '<div class="settings-sub">Сезонные частицы в главном меню</div>' +
           '</div>' +
         '</div>' +
         '<button type="button" class="switch-btn' + (effectsOn ? ' on' : '') + '" data-toggle-setting="effects" role="switch" aria-checked="' + effectsOn + '" aria-label="Анимация фона"></button>' +
@@ -856,17 +871,19 @@
             '<div class="settings-sub">' + seasonSub + '</div>' +
           '</div>' +
         '</div>' +
-        '<div class="seg-control" role="radiogroup" aria-label="Сезонный стиль">' +
+        '<div class="seg-control seg-5" role="radiogroup" aria-label="Сезон маскота">' +
           '<button type="button" class="seg-btn' + (seasonMode === 'auto' ? ' active' : '') + '" data-season-mode="auto">Авто</button>' +
           '<button type="button" class="seg-btn' + (seasonMode === 'winter' ? ' active' : '') + '" data-season-mode="winter">Зима</button>' +
-          '<button type="button" class="seg-btn' + (seasonMode === 'classic' ? ' active' : '') + '" data-season-mode="classic">Классика</button>' +
+          '<button type="button" class="seg-btn' + (seasonMode === 'spring' ? ' active' : '') + '" data-season-mode="spring">Весна</button>' +
+          '<button type="button" class="seg-btn' + (seasonMode === 'summer' ? ' active' : '') + '" data-season-mode="summer">Лето</button>' +
+          '<button type="button" class="seg-btn' + (seasonMode === 'autumn' ? ' active' : '') + '" data-season-mode="autumn">Осень</button>' +
         '</div>' +
       '</div>' +
       homeRowHtml +
       '<button type="button" class="btn-secondary" data-replay-onboard="1">' +
         Icons.svgIcon('help', 16) + ' Показать обучение' +
       '</button>' +
-      '<div class="settings-footer">CROSSLY · v9.4</div>';
+      '<div class="settings-footer">CROSSLY · v9.5</div>';
   }
 
   // ==================== ONBOARDING (3 QUICK CARDS) ====================
@@ -1237,18 +1254,53 @@
     listEl.innerHTML = html;
   }
 
-  // ==================== SHOP MODAL (3 TABS + LIVE TRY-ON PREVIEW) ====================
+  // ==================== SHOP MODAL (4 TABS: MASCOT WARDROBE + PALETTES + TILES + FONTS) ====================
   function resetShopPreviewToEquipped() {
     var s = State.get();
     shopPreview.palette = s.palette || 'graphite';
     shopPreview.tile = s.tileStyle || 'classic';
     shopPreview.font = s.fontStyle || 'standard';
+    var look = State.getMascotLook ? State.getMascotLook() : { hat: 'none', eyes: 'none', outfit: 'none' };
+    shopPreview.hat = look.hat;
+    shopPreview.eyes = look.eyes;
+    shopPreview.outfit = look.outfit;
   }
 
   function renderShopPreview() {
     var wrap = $('shop-preview-wrap');
     if (!wrap) return;
     var s = State.get();
+
+    if (activeShopTab === 'mascot' && Mascot) {
+      var prevLook = { hat: shopPreview.hat, eyes: shopPreview.eyes, outfit: shopPreview.outfit };
+      var unownedLook =
+        !State.isMascotItemOwned('hats', prevLook.hat) ||
+        !State.isMascotItemOwned('eyes', prevLook.eyes) ||
+        !State.isMascotItemOwned('outfits', prevLook.outfit);
+      var eqLook = State.getMascotLook();
+      var differsEq = prevLook.hat !== eqLook.hat || prevLook.eyes !== eqLook.eyes || prevLook.outfit !== eqLook.outfit;
+
+      var capPill = unownedLook
+        ? '<span class="preview-pill">Примерка</span>'
+        : '<span>Ваш образ</span>';
+      var resetBtnHtml = differsEq
+        ? '<button type="button" class="shop-reset-look" data-shop-reset-look="1">Сбросить</button>'
+        : '';
+
+      wrap.innerHTML =
+        '<div class="shop-preview-stage shop-mascot-stage">' +
+          '<div class="shop-mascot-podium">' +
+            Mascot.renderPencilSVG({ size: 126, showGround: true, mood: unownedLook ? 'wink' : 'happy', look: prevLook }) +
+          '</div>' +
+          '<div class="shop-preview-caption">' +
+            capPill +
+            '<span>Нажимайте на вещи для живой примерки</span>' +
+            resetBtnHtml +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
     var isPreviewUnowned =
       s.ownedPalettes.indexOf(shopPreview.palette) === -1 ||
       s.ownedTiles.indexOf(shopPreview.tile) === -1 ||
@@ -1284,7 +1336,46 @@
     }
 
     var html = '';
-    if (activeShopTab === 'palettes') {
+    if (activeShopTab === 'mascot') {
+      var look = State.getMascotLook();
+      var slotKeyMap = { hats: 'hat', eyes: 'eyes', outfits: 'outfit' };
+      var curSlotKey = slotKeyMap[activeWardrobeSlot] || 'hat';
+      var items = (State.SHOP.mascot && State.SHOP.mascot[activeWardrobeSlot]) ? State.SHOP.mascot[activeWardrobeSlot] : [];
+
+      html +=
+        '<div class="wardrobe-slots" role="tablist">' +
+          '<button type="button" class="wardrobe-slot-btn' + (activeWardrobeSlot === 'hats' ? ' active' : '') + '" data-wardrobe-slot="hats">Голова</button>' +
+          '<button type="button" class="wardrobe-slot-btn' + (activeWardrobeSlot === 'eyes' ? ' active' : '') + '" data-wardrobe-slot="eyes">Очки</button>' +
+          '<button type="button" class="wardrobe-slot-btn' + (activeWardrobeSlot === 'outfits' ? ' active' : '') + '" data-wardrobe-slot="outfits">Одежда</button>' +
+        '</div>';
+
+      for (var mi = 0; mi < items.length; mi++) {
+        var it = items[mi];
+        var mOwned = State.isMascotItemOwned(activeWardrobeSlot, it.id);
+        var mActive = look[curSlotKey] === it.id;
+        var mPrev = !mActive && shopPreview[curSlotKey] === it.id;
+        var mSw = '';
+        for (var sk = 0; sk < it.swatches.length; sk++) {
+          mSw += '<span class="swatch" style="background:' + it.swatches[sk] + '"></span>';
+        }
+        var mBtn = mActive
+          ? '<span class="shop-action active-tag">' + Icons.svgIcon('check', 13) + ' Надето</span>'
+          : (mOwned
+            ? '<button type="button" class="shop-action" data-mascot-pick="' + activeWardrobeSlot + ':' + it.id + '">Надеть</button>'
+            : '<button type="button" class="shop-action buy" data-mascot-buy="' + activeWardrobeSlot + ':' + it.id + '">' + it.price + ' ' + Icons.coinSVG(13) + '</button>');
+        html +=
+          '<div class="shop-item' + (mActive ? ' selected' : '') + (mPrev ? ' previewing' : '') + '" data-mascot-preview="' + activeWardrobeSlot + ':' + it.id + '">' +
+            '<div class="shop-item-info">' +
+              '<div class="swatch-row">' + mSw + '</div>' +
+              '<div>' +
+                '<div class="shop-name">' + it.name + '</div>' +
+                '<div class="shop-desc">' + it.desc + '</div>' +
+              '</div>' +
+            '</div>' +
+            mBtn +
+          '</div>';
+      }
+    } else if (activeShopTab === 'palettes') {
       var pals = State.SHOP.palettes;
       for (var i = 0; i < pals.length; i++) {
         var p = pals[i];
@@ -1451,8 +1542,10 @@
   function renderAdminModal() {
     var s = State.get();
     var sMode = (Mascot && Mascot.getSeasonMode) ? Mascot.getSeasonMode() : 'auto';
-    var hatOn = Mascot ? Mascot.isSantaHatEnabled() : false;
-    var sModeLbl = sMode === 'auto' ? ('Авто (' + (hatOn ? 'Зима' : 'Классика') + ')') : (sMode === 'winter' ? 'Зима' : 'Классика');
+    var actS = (Mascot && Mascot.getActiveSeason) ? Mascot.getActiveSeason() : 'winter';
+    var actSLbl = (Mascot && Mascot.getSeasonLabel) ? Mascot.getSeasonLabel(actS) : 'Зима';
+    var hatOn = (actS === 'winter');
+    var sModeLbl = sMode === 'auto' ? ('Авто (' + actSLbl + ')') : actSLbl;
     adminResetArmed = false;
     $('admin-body').innerHTML =
       '<div class="admin-grid">' +
@@ -1516,9 +1609,10 @@
       renderAdminModal();
     } else if (act === 'toggleHat') {
       if (Mascot && Mascot.setSeasonMode) {
+        var order = ['auto', 'winter', 'spring', 'summer', 'autumn'];
         var curM = Mascot.getSeasonMode();
-        var nextM = curM === 'auto' ? 'winter' : (curM === 'winter' ? 'classic' : 'auto');
-        Mascot.setSeasonMode(nextM);
+        var nextIdx = (order.indexOf(curM) + 1) % order.length;
+        Mascot.setSeasonMode(order[nextIdx]);
         ui.renderMascotHero(false, 'happy');
         if (FX && ui.getCurrentScreen() === 'home') FX.startAmbientBg(true);
         renderAdminModal();
@@ -1633,7 +1727,8 @@
       s.fontStyle = 'standard';
       s.ownedFonts = ['standard'];
       s.unlockedStages = [1];
-      State.save();
+      if (State.resetMascotShop) State.resetMascotShop();
+      else State.save();
       ui.applyVisualStyle();
       ui.renderHome(true);
       ui.showToast('Покупки и ключи сброшены');
@@ -1957,11 +2052,71 @@
       }
     });
 
-    // Shop modal
+    // Shop modal (Mascot Wardrobe + Palettes + Tiles + Fonts)
     $('modal-shop').addEventListener('click', function (e) {
       var tab = e.target.closest('[data-shop-tab]');
       if (tab) {
         activeShopTab = tab.getAttribute('data-shop-tab');
+        renderShopModal();
+        return;
+      }
+      var wSlot = e.target.closest('[data-wardrobe-slot]');
+      if (wSlot) {
+        activeWardrobeSlot = wSlot.getAttribute('data-wardrobe-slot') || 'hats';
+        ui.haptic('light');
+        renderShopModal();
+        return;
+      }
+      if (e.target.closest('[data-shop-reset-look]')) {
+        resetShopPreviewToEquipped();
+        ui.haptic('light');
+        renderShopModal();
+        return;
+      }
+      var mPick = e.target.closest('[data-mascot-pick]');
+      if (mPick) {
+        var mp = mPick.getAttribute('data-mascot-pick').split(':');
+        if (State.equipMascotItem(mp[0], mp[1])) {
+          if (mp[0] === 'hats') shopPreview.hat = mp[1];
+          else if (mp[0] === 'eyes') shopPreview.eyes = mp[1];
+          else if (mp[0] === 'outfits') shopPreview.outfit = mp[1];
+          ui.renderMascotHero(true, 'wink');
+          renderShopModal();
+          ui.haptic('light');
+          ui.playSfx('playToggle');
+        }
+        return;
+      }
+      var mBuy = e.target.closest('[data-mascot-buy]');
+      if (mBuy) {
+        var mb = mBuy.getAttribute('data-mascot-buy').split(':');
+        var mRes = State.buyMascotItem(mb[0], mb[1]);
+        if (!mRes.ok) {
+          ui.haptic('err');
+          ui.playSfx('playError');
+          ui.updateCoinDisplays('shake');
+          ui.showToast('Недостаточно монет (нужно ' + (mRes.price || 0) + ')');
+          return;
+        }
+        if (mb[0] === 'hats') shopPreview.hat = mb[1];
+        else if (mb[0] === 'eyes') shopPreview.eyes = mb[1];
+        else if (mb[0] === 'outfits') shopPreview.outfit = mb[1];
+        ui.updateCoinDisplays('pop');
+        ui.updateProfileBadge();
+        ui.renderMascotHero(true, 'wink');
+        renderShopModal();
+        ui.haptic('ok');
+        ui.playSfx('playCoin');
+        ui.showToast('Обновка «' + (mRes.name || '') + '» надета!');
+        return;
+      }
+      var mPrev = e.target.closest('[data-mascot-preview]');
+      if (mPrev) {
+        var mpp = mPrev.getAttribute('data-mascot-preview').split(':');
+        if (mpp[0] === 'hats') shopPreview.hat = mpp[1];
+        else if (mpp[0] === 'eyes') shopPreview.eyes = mpp[1];
+        else if (mpp[0] === 'outfits') shopPreview.outfit = mpp[1];
+        ui.haptic('light');
         renderShopModal();
         return;
       }

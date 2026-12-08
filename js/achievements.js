@@ -6,7 +6,10 @@
     var pals = Math.max(0, (s.ownedPalettes ? s.ownedPalettes.length : 2) - 2);
     var tiles = Math.max(0, (s.ownedTiles ? s.ownedTiles.length : 1) - 1);
     var fonts = Math.max(0, (s.ownedFonts ? s.ownedFonts.length : 1) - 1);
-    return pals + tiles + fonts;
+    var mOwned = (s.mOwned || 0) >>> 0;
+    var mascotCnt = 0;
+    while (mOwned) { mascotCnt += (mOwned & 1); mOwned >>>= 1; }
+    return pals + tiles + fonts + mascotCnt;
   }
 
   function getVocabLearnedCount() {

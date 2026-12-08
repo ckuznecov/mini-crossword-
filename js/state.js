@@ -79,7 +79,30 @@
       { id: 'serif',    name: 'Газетный',  price: 150, sample: 'АБВ' },
       { id: 'mono',     name: 'Машинка',   price: 250, sample: 'АБВ' },
       { id: 'round',    name: 'Округлый',  price: 350, sample: 'АБВ' }
-    ]
+    ],
+    mascot: {
+      hats: [
+        { id: 'none',       bit: -1, name: 'Без убора',       price: 0,   desc: 'Классический розовый ластик',     swatches: ['#F472B6', '#CBD5E1'] },
+        { id: 'cap',        bit: 0,  name: 'Кепка',           price: 120, desc: 'Спортивная синяя кепка со звездой', swatches: ['#3B82F6', '#FCD34D'] },
+        { id: 'beanie',     bit: 1,  name: 'Шапка-бини',      price: 160, desc: 'Уютная вязаная шапка с помпоном', swatches: ['#FB7185', '#BE123C'] },
+        { id: 'santa',      bit: 2,  name: 'Зимний колпак',   price: 180, desc: 'Плюшевый новогодний колпак',      swatches: ['#E11D48', '#FFFFFF'] },
+        { id: 'headphones', bit: 3,  name: 'Наушники',        price: 240, desc: 'Студийные наушники с подсветкой', swatches: ['#475569', '#38BDF8'] },
+        { id: 'crown',      bit: 4,  name: 'Корона эрудита',  price: 450, desc: 'Золотая корона с самоцветами',    swatches: ['#F59E0B', '#F43F5E'] }
+      ],
+      eyes: [
+        { id: 'none',    bit: -1, name: 'Без очков',     price: 0,   desc: 'Открытый взгляд маскота',         swatches: ['#1E1B3A', '#FDE047'] },
+        { id: 'round',   bit: 5,  name: 'Умные очки',    price: 140, desc: 'Круглая классическая оправа',     swatches: ['#3B2F2F', '#BAE6FD'] },
+        { id: 'shades',  bit: 6,  name: 'Солнечные',     price: 220, desc: 'Стильные тёмные очки с бликом',   swatches: ['#0F172A', '#38BDF8'] },
+        { id: 'monocle', bit: 7,  name: 'Монокль',       price: 320, desc: 'Золотой монокль на цепочке',      swatches: ['#F59E0B', '#FEF08A'] }
+      ],
+      outfits: [
+        { id: 'none',   bit: -1, name: 'Классика',       price: 0,   desc: 'Фирменный золотой корпус',        swatches: ['#FDE047', '#EA850C'] },
+        { id: 'scarf',  bit: 8,  name: 'Уютный шарф',    price: 150, desc: 'Тёплый вязаный шарф в полоску',   swatches: ['#F43F5E', '#FDE68A'] },
+        { id: 'hoodie', bit: 9,  name: 'Худи',           price: 260, desc: 'Уличное худи с карманом и шнурками', swatches: ['#3B82F6', '#F8FAFC'] },
+        { id: 'vest',   bit: 10, name: 'Жилет и бабочка',price: 340, desc: 'Изумрудный жилет джентльмена',    swatches: ['#10B981', '#E11D48'] },
+        { id: 'cape',   bit: 11, name: 'Плащ эрудита',   price: 480, desc: 'Пурпурный плащ с золотой брошью', swatches: ['#7C3AED', '#FCD34D'] }
+      ]
+    }
   };
 
   var RANKS = [
@@ -193,6 +216,10 @@
       ownedTiles: ['classic'],
       fontStyle: 'standard',
       ownedFonts: ['standard'],
+      mHat: 'none',
+      mEyes: 'none',
+      mOutfit: 'none',
+      mOwned: 0,
       unlimitedCoins: false,
       unlockAll: false,
       stats: {
@@ -290,6 +317,21 @@
     return (typeof n === 'number' && isFinite(n) && n >= 0) ? Math.floor(n) : (fallback || 0);
   }
 
+  function findMascotCatalogItem(slot, id) {
+    var list = (SHOP.mascot && SHOP.mascot[slot]) ? SHOP.mascot[slot] : [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
+    }
+    return null;
+  }
+
+  function isMascotItemOwnedInMask(slot, id, mask) {
+    var item = findMascotCatalogItem(slot, id);
+    if (!item) return false;
+    if (item.price <= 0 || item.bit < 0) return true;
+    return (((mask >>> 0) & (1 << item.bit)) !== 0);
+  }
+
   function sanitizeState(raw) {
     var def = defaultState();
     if (!raw || typeof raw !== 'object') return def;
@@ -331,6 +373,10 @@
       ownedTiles: uniqStrings(raw.ownedTiles, ['classic']),
       fontStyle: typeof raw.fontStyle === 'string' ? raw.fontStyle : def.fontStyle,
       ownedFonts: uniqStrings(raw.ownedFonts, ['standard']),
+      mHat: typeof raw.mHat === 'string' ? raw.mHat : 'none',
+      mEyes: typeof raw.mEyes === 'string' ? raw.mEyes : 'none',
+      mOutfit: typeof raw.mOutfit === 'string' ? raw.mOutfit : 'none',
+      mOwned: ((Number(raw.mOwned) >>> 0) || 0) & 0xFFFF,
       unlimitedCoins: !!raw.unlimitedCoins,
       unlockAll: !!raw.unlockAll,
       stats: {
@@ -406,6 +452,9 @@
     if (s.ownedPalettes.indexOf(s.palette) === -1) s.palette = 'graphite';
     if (s.ownedTiles.indexOf(s.tileStyle) === -1) s.tileStyle = 'classic';
     if (s.ownedFonts.indexOf(s.fontStyle) === -1) s.fontStyle = 'standard';
+    if (!isMascotItemOwnedInMask('hats', s.mHat, s.mOwned)) s.mHat = 'none';
+    if (!isMascotItemOwnedInMask('eyes', s.mEyes, s.mOwned)) s.mEyes = 'none';
+    if (!isMascotItemOwnedInMask('outfits', s.mOutfit, s.mOwned)) s.mOutfit = 'none';
     return s;
   }
 
@@ -464,6 +513,7 @@
         merged.ownedPalettes = uniqStrings(merged.ownedPalettes, remote.ownedPalettes);
         merged.ownedTiles = uniqStrings(merged.ownedTiles, remote.ownedTiles);
         merged.ownedFonts = uniqStrings(merged.ownedFonts, remote.ownedFonts);
+        merged.mOwned = ((merged.mOwned | remote.mOwned) >>> 0) & 0xFFFF;
         merged.claimedAchievements = uniqStrings(merged.claimedAchievements, remote.claimedAchievements);
         merged.claimedStageCeremonies = uniqSortedNums(merged.claimedStageCeremonies.concat(remote.claimedStageCeremonies));
         merged.topicRewardBits = [
@@ -517,6 +567,9 @@
           if (merged.ownedPalettes.indexOf(remote.palette) !== -1) merged.palette = remote.palette;
           if (merged.ownedTiles.indexOf(remote.tileStyle) !== -1) merged.tileStyle = remote.tileStyle;
           if (merged.ownedFonts.indexOf(remote.fontStyle) !== -1) merged.fontStyle = remote.fontStyle;
+          if (isMascotItemOwnedInMask('hats', remote.mHat, merged.mOwned)) merged.mHat = remote.mHat;
+          if (isMascotItemOwnedInMask('eyes', remote.mEyes, merged.mOwned)) merged.mEyes = remote.mEyes;
+          if (isMascotItemOwnedInMask('outfits', remote.mOutfit, merged.mOwned)) merged.mOutfit = remote.mOutfit;
           merged.shields = remote.shields;
           merged.updatedAt = Math.max(data.updatedAt, remote.updatedAt);
         } else if (remote.completed.length > data.completed.length) {
@@ -810,6 +863,65 @@
       totalEarned: totalEarned,
       rewardsLeft: Math.max(0, ECONOMY.freePlayMaxRewardsPerDay - data.freePlay.rewardsToday)
     };
+  }
+
+  // ==================== MASCOT LAYERED WARDROBE (COMPACT BITMASK) ====================
+  function getMascotLook() {
+    return {
+      hat: data.mHat || 'none',
+      eyes: data.mEyes || 'none',
+      outfit: data.mOutfit || 'none'
+    };
+  }
+
+  function isMascotItemOwned(slot, id) {
+    return isMascotItemOwnedInMask(slot, id, data.mOwned || 0);
+  }
+
+  function equipMascotItem(slot, id) {
+    if (!isMascotItemOwned(slot, id)) return false;
+    if (slot === 'hats') data.mHat = id;
+    else if (slot === 'eyes') data.mEyes = id;
+    else if (slot === 'outfits') data.mOutfit = id;
+    else return false;
+    save();
+    return true;
+  }
+
+  function buyMascotItem(slot, id) {
+    var item = findMascotCatalogItem(slot, id);
+    if (!item) return { ok: false, reason: 'missing' };
+    if (isMascotItemOwned(slot, id)) {
+      equipMascotItem(slot, id);
+      return { ok: true, already: true };
+    }
+    if (!spendCoins(item.price)) return { ok: false, reason: 'coins', price: item.price };
+    if (item.bit >= 0) {
+      data.mOwned = (((data.mOwned || 0) | (1 << item.bit)) >>> 0) & 0xFFFF;
+    }
+    if (slot === 'hats') data.mHat = id;
+    else if (slot === 'eyes') data.mEyes = id;
+    else if (slot === 'outfits') data.mOutfit = id;
+    save();
+    return { ok: true, price: item.price, name: item.name };
+  }
+
+  function countOwnedMascotItems() {
+    var m = (data.mOwned || 0) >>> 0;
+    var count = 0;
+    while (m) {
+      count += (m & 1);
+      m >>>= 1;
+    }
+    return count;
+  }
+
+  function resetMascotShop() {
+    data.mHat = 'none';
+    data.mEyes = 'none';
+    data.mOutfit = 'none';
+    data.mOwned = 0;
+    save();
   }
 
   // ==================== 100% TOPIC COMPLETION REWARDS (64-BIT COMPACT MASK) ====================
@@ -1376,6 +1488,12 @@
     recordComboBonus: recordComboBonus,
     getFreePlayStatus: getFreePlayStatus,
     recordFreePlayWin: recordFreePlayWin,
+    getMascotLook: getMascotLook,
+    isMascotItemOwned: isMascotItemOwned,
+    equipMascotItem: equipMascotItem,
+    buyMascotItem: buyMascotItem,
+    countOwnedMascotItems: countOwnedMascotItems,
+    resetMascotShop: resetMascotShop,
     isTopicRewardClaimed: isTopicRewardClaimed,
     claimTopicReward: claimTopicReward,
     resetTopicRewardsForTest: resetTopicRewardsForTest,

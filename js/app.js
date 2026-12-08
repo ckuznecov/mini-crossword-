@@ -391,8 +391,8 @@
     var btn = $('mascot-btn');
     if (btn && Mascot) {
       btn.innerHTML = Mascot.renderPencilSVG({
-        size: 154,
-        showCloud: true,
+        size: 164,
+        showGround: true,
         mood: moodOverride || 'happy'
       });
     }

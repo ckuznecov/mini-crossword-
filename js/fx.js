@@ -19,29 +19,34 @@
     }
   }
 
-  function isWinterMode() {
+  function getActiveSeason() {
     try {
       var Mascot = window.CROSSLY.Mascot;
-      return Mascot ? Mascot.isSantaHatEnabled() : true;
+      if (Mascot && typeof Mascot.getActiveSeason === 'function') return Mascot.getActiveSeason();
+      return Mascot && Mascot.isSantaHatEnabled() ? 'winter' : 'summer';
     } catch (e) {
-      return true;
+      return 'winter';
     }
   }
 
-  function initBgParticles(w, h, winter) {
+  function initBgParticles(w, h, season) {
     bgParticles = [];
-    var count = winter ? 34 : 24;
+    var isFalling = (season === 'winter' || season === 'autumn' || season === 'spring');
+    var count = season === 'winter' ? 32 : (season === 'autumn' ? 20 : 24);
     for (var i = 0; i < count; i++) {
       bgParticles.push({
         x: Math.random() * w,
         y: Math.random() * h,
-        r: winter ? (1.4 + Math.random() * 2.6) : (1.5 + Math.random() * 2.2),
-        vy: winter ? (0.32 + Math.random() * 0.58) : -(0.18 + Math.random() * 0.34),
-        vx: (Math.random() - 0.5) * 0.25,
+        r: season === 'autumn' ? (2.8 + Math.random() * 2.6) : (1.4 + Math.random() * 2.4),
+        vy: isFalling ? (0.24 + Math.random() * 0.46) : -(0.18 + Math.random() * 0.32),
+        vx: (Math.random() - 0.5) * (season === 'autumn' ? 0.38 : 0.24),
         phase: Math.random() * Math.PI * 2,
-        vphase: 0.015 + Math.random() * 0.025,
+        vphase: 0.014 + Math.random() * 0.024,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.04,
         star: (i % 5 === 0),
-        alpha: 0.28 + Math.random() * 0.52
+        shade: i % 3,
+        alpha: 0.28 + Math.random() * 0.48
       });
     }
   }
@@ -75,14 +80,14 @@
     var w = Math.max(240, Math.floor(rect.width || window.innerWidth || 380));
     var h = Math.max(320, Math.floor(rect.height || window.innerHeight || 680));
 
-    var winter = isWinterMode();
+    var season = getActiveSeason();
     if (forceReset || w !== bgWidth || h !== bgHeight || bgParticles.length === 0) {
       bgWidth = w;
       bgHeight = h;
       cv.width = Math.floor(w * dpr);
       cv.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      initBgParticles(w, h, winter);
+      initBgParticles(w, h, season);
     }
 
     cv.style.display = 'block';
@@ -109,34 +114,52 @@
       var accent = cs.getPropertyValue('--accent').trim() || '#e6a84c';
       var isPaper = document.documentElement.getAttribute('data-palette') === 'paper';
       var snowCol = isPaper ? '#93B4DC' : '#FFFFFF';
-      var wMode = isWinterMode();
+      var curSeason = getActiveSeason();
+      var falling = (curSeason === 'winter' || curSeason === 'autumn' || curSeason === 'spring');
 
       ctx.clearRect(0, 0, bgWidth, bgHeight);
 
       for (var i = 0; i < bgParticles.length; i++) {
         var p = bgParticles[i];
         p.phase += p.vphase;
-        p.x += p.vx + Math.sin(p.phase) * (wMode ? 0.34 : 0.22);
+        p.rot = (p.rot || 0) + (p.vrot || 0.02);
+        p.x += p.vx + Math.sin(p.phase) * (curSeason === 'autumn' ? 0.5 : 0.3);
         p.y += p.vy;
 
-        if (wMode && p.y > bgHeight + 10) {
-          p.y = -8;
+        if (falling && p.y > bgHeight + 12) {
+          p.y = -10;
           p.x = Math.random() * bgWidth;
-        } else if (!wMode && p.y < -10) {
-          p.y = bgHeight + 8;
+        } else if (!falling && p.y < -12) {
+          p.y = bgHeight + 10;
           p.x = Math.random() * bgWidth;
         }
-        if (p.x < -10) p.x = bgWidth + 8;
-        if (p.x > bgWidth + 10) p.x = -8;
+        if (p.x < -12) p.x = bgWidth + 10;
+        if (p.x > bgWidth + 12) p.x = -10;
 
         var twinkle = 0.55 + 0.45 * Math.sin(p.phase * 1.8);
         ctx.save();
         ctx.globalAlpha = p.alpha * twinkle;
-        if (p.star) {
-          ctx.fillStyle = wMode ? '#FFE380' : accent;
-          drawFourStar(ctx, p.x, p.y, p.r * 2.1);
+        if (curSeason === 'autumn' && !p.star) {
+          var leafCols = ['#F59E0B', '#EA580C', '#DC2626'];
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = leafCols[p.shade || 0];
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.r * 1.3, p.r * 0.65, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (curSeason === 'spring' && !p.star) {
+          var petCols = ['#FBCFE8', '#F9A8D4', '#BBF7D0'];
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = petCols[p.shade || 0];
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.r * 1.25, p.r * 0.72, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.star) {
+          ctx.fillStyle = curSeason === 'winter' ? '#FFE380' : accent;
+          drawFourStar(ctx, p.x, p.y, p.r * 2.0);
         } else {
-          ctx.fillStyle = wMode ? snowCol : accent;
+          ctx.fillStyle = curSeason === 'winter' ? snowCol : accent;
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fill();
