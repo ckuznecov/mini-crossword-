@@ -353,16 +353,72 @@
     }
   }
 
-  function getLearnedCount() {
+  function getLearnedMap() {
     backfillFromCompletedIfEmpty();
-    var map = loadVocab();
-    return Object.keys(map).length;
+    return loadVocab();
+  }
+
+  function getLearnedCount() {
+    return Object.keys(getLearnedMap()).length;
+  }
+
+  function isTopicCompleted(topicId) {
+    var Dict = window.CROSSLY.Dict;
+    if (!Dict || !Dict.CATEGORIES || !Dict.CATEGORIES[topicId]) return false;
+    var arr = Dict.CATEGORIES[topicId];
+    if (arr.length === 0) return false;
+    var map = getLearnedMap();
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] && arr[i].w && !map[arr[i].w]) return false;
+    }
+    return true;
+  }
+
+  function getTopicStatsForSize(topicId, gridSize) {
+    var Dict = window.CROSSLY.Dict;
+    var sz = Math.max(5, Math.min(10, Math.floor(Number(gridSize) || 7)));
+    var arr = (Dict && Dict.CATEGORIES && Dict.CATEGORIES[topicId]) ? Dict.CATEGORIES[topicId] : [];
+    var map = getLearnedMap();
+    var total = 0;
+    var learned = 0;
+    var unlearnedTotal = 0;
+    var unlearnedFit = 0;
+    var minUnlearnedLen = 99;
+    var maxUnlearnedLen = 0;
+    var seen = {};
+
+    for (var i = 0; i < arr.length; i++) {
+      var it = arr[i];
+      if (!it || !it.w || seen[it.w]) continue;
+      seen[it.w] = true;
+      total++;
+      if (map[it.w]) {
+        learned++;
+      } else {
+        unlearnedTotal++;
+        var L = it.w.length;
+        if (L <= sz) unlearnedFit++;
+        if (L < minUnlearnedLen) minUnlearnedLen = L;
+        if (L > maxUnlearnedLen) maxUnlearnedLen = L;
+      }
+    }
+    if (unlearnedTotal === 0) minUnlearnedLen = 0;
+    return {
+      total: total,
+      learned: learned,
+      done: total > 0 && learned >= total,
+      unlearnedTotal: unlearnedTotal,
+      unlearnedFit: unlearnedFit,
+      minUnlearnedLen: minUnlearnedLen,
+      maxUnlearnedLen: maxUnlearnedLen
+    };
   }
 
   function getTopicProgress() {
-    backfillFromCompletedIfEmpty();
-    var map = loadVocab();
+    var map = getLearnedMap();
     var Dict = window.CROSSLY.Dict;
+    var State = window.CROSSLY.State;
+    var rewardAmt = (State && State.ECONOMY && State.ECONOMY.topicMasterReward) ? State.ECONOMY.topicMasterReward : 50;
     var catIds = Dict.CATEGORY_IDS || [];
     var topics = [];
     var seenWords = {};
@@ -373,21 +429,35 @@
       var label = (Dict.getCategoryLabel ? Dict.getCategoryLabel(cid) : '') || CAT_LABELS[cid] || cid;
       var total = 0;
       var learned = 0;
+      var minUnl = 99;
+      var maxUnl = 0;
       for (var j = 0; j < arr.length; j++) {
         var it = arr[j];
         if (!it || !it.w || seenWords[it.w]) continue;
         seenWords[it.w] = true;
         total++;
-        if (map[it.w]) learned++;
+        if (map[it.w]) {
+          learned++;
+        } else {
+          if (it.w.length < minUnl) minUnl = it.w.length;
+          if (it.w.length > maxUnl) maxUnl = it.w.length;
+        }
       }
       if (total > 0) {
+        var done = learned >= total;
+        var rewardClaimed = !!(State && State.isTopicRewardClaimed && State.isTopicRewardClaimed(cid));
         topics.push({
           id: cid,
           label: label,
           learned: learned,
           total: total,
           pct: Math.round((learned / total) * 100),
-          done: learned >= total,
+          done: done,
+          rewardClaimed: rewardClaimed,
+          canClaimReward: done && !rewardClaimed,
+          reward: rewardAmt,
+          minUnlearnedLen: done ? 0 : minUnl,
+          maxUnlearnedLen: done ? 0 : maxUnl,
           isSpecial: false
         });
       }
@@ -416,11 +486,17 @@
         total: thTotal,
         pct: Math.round((thLearned / thTotal) * 100),
         done: thLearned >= thTotal,
+        rewardClaimed: false,
+        canClaimReward: false,
+        reward: 0,
+        minUnlearnedLen: 0,
+        maxUnlearnedLen: 0,
         isSpecial: true
       });
     }
 
     topics.sort(function (a, b) {
+      if (a.canClaimReward !== b.canClaimReward) return a.canClaimReward ? -1 : 1;
       if (a.done !== b.done) return a.done ? -1 : 1;
       if (b.pct !== a.pct) return b.pct - a.pct;
       if (b.learned !== a.learned) return b.learned - a.learned;
@@ -428,15 +504,44 @@
     });
 
     var completedTopics = 0;
+    var unclaimedCount = 0;
     for (var c = 0; c < topics.length; c++) {
-      if (!topics[c].isSpecial && topics[c].done) completedTopics++;
+      if (!topics[c].isSpecial) {
+        if (topics[c].done) completedTopics++;
+        if (topics[c].canClaimReward) unclaimedCount++;
+      }
     }
 
     return {
       topics: topics,
       coreCount: catIds.length,
-      completedTopics: completedTopics
+      completedTopics: completedTopics,
+      unclaimedCount: unclaimedCount,
+      rewardAmount: rewardAmt
     };
+  }
+
+  function getUnclaimedTopicCount() {
+    var map = getLearnedMap();
+    var Dict = window.CROSSLY.Dict;
+    var State = window.CROSSLY.State;
+    if (!Dict || !Dict.CATEGORY_IDS || !State || !State.isTopicRewardClaimed) return 0;
+    var count = 0;
+    for (var i = 0; i < Dict.CATEGORY_IDS.length; i++) {
+      var cid = Dict.CATEGORY_IDS[i];
+      if (State.isTopicRewardClaimed(cid)) continue;
+      var arr = Dict.CATEGORIES[cid] || [];
+      if (arr.length === 0) continue;
+      var allDone = true;
+      for (var j = 0; j < arr.length; j++) {
+        if (arr[j] && arr[j].w && !map[arr[j].w]) {
+          allDone = false;
+          break;
+        }
+      }
+      if (allDone) count++;
+    }
+    return count;
   }
 
   function getVocabSummary() {
@@ -476,8 +581,12 @@
 
   window.CROSSLY.Vocab = {
     recordWords: recordWords,
+    getLearnedMap: getLearnedMap,
     getLearnedCount: getLearnedCount,
+    isTopicCompleted: isTopicCompleted,
+    getTopicStatsForSize: getTopicStatsForSize,
     getTopicProgress: getTopicProgress,
+    getUnclaimedTopicCount: getUnclaimedTopicCount,
     getVocabSummary: getVocabSummary,
     mergeWithCloud: mergeWithCloud,
     flushCloudSync: flushCloudSync,

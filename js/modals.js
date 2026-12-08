@@ -40,6 +40,9 @@
   // Free Play selection state
   var fpSelectedSize = 7;
   var fpSelectedDiff = 'mixed';
+  var fpSelectedTopic = '';
+  var fpTopicPickerOpen = false;
+  var fpTopicQuery = '';
 
   // ==================== MODAL: DAILY GIFT (7 DAYS + SHIELD) ====================
   function renderDailyCard() {
@@ -271,10 +274,96 @@
     }
   }
 
-  // ==================== MODAL: FREE PLAY SELECTOR (NEW IN v9.0) ====================
+  // ==================== MODAL: FREE PLAY SELECTOR (SIZE + DIFFICULTY + 50 TOPICS) ====================
+  function openFreePlayForTopic(topicId) {
+    var ui = UI();
+    fpSelectedTopic = (topicId && Dict.CATEGORIES[topicId]) ? topicId : '';
+    fpTopicPickerOpen = false;
+    fpTopicQuery = '';
+    if (fpSelectedTopic && Vocab && Vocab.getTopicStatsForSize) {
+      var ts = Vocab.getTopicStatsForSize(fpSelectedTopic, fpSelectedSize);
+      if (!ts.done && ts.unlearnedFit === 0 && ts.minUnlearnedLen > fpSelectedSize) {
+        fpSelectedSize = Math.min(10, Math.max(7, ts.minUnlearnedLen));
+      }
+    }
+    renderFreePlayModal();
+    ui.openModal('modal-freeplay');
+  }
+
+  function renderFreePlayTopicListOnly() {
+    var listEl = $('fp-topic-list');
+    if (!listEl || !Vocab || typeof Vocab.getTopicProgress !== 'function') return;
+    var tp = Vocab.getTopicProgress();
+    var q = fpTopicQuery.trim().toLowerCase().replace(/ё/g, 'е');
+
+    var coreTopics = [];
+    for (var i = 0; i < tp.topics.length; i++) {
+      var item = tp.topics[i];
+      if (item.isSpecial) continue;
+      if (q && item.label.toLowerCase().replace(/ё/g, 'е').indexOf(q) === -1) continue;
+      coreTopics.push(item);
+    }
+
+    var allBtnHtml = !q
+      ? '<button type="button" class="fp-topic-all' + (!fpSelectedTopic ? ' active' : '') + '" data-fp-pick-topic="">' +
+          '<span>' + Icons.svgIcon('shuffle', 14) + ' Все 50 тем (случайные слова)</span>' +
+          '<small>' + (!fpSelectedTopic ? 'Выбрано' : '4 029 слов') + '</small>' +
+        '</button>'
+      : '';
+
+    if (coreTopics.length === 0) {
+      listEl.innerHTML = allBtnHtml + '<div class="vocab-empty">Темы по вашему запросу не найдены.</div>';
+      return;
+    }
+
+    var cardsHtml = '';
+    for (var j = 0; j < coreTopics.length; j++) {
+      var t = coreTopics[j];
+      var isSel = fpSelectedTopic === t.id;
+      var cls = 'vocab-topic-card' + (t.done ? ' done' : '') + (isSel ? ' fp-picked' : '');
+      var badge = t.done
+        ? Icons.svgIcon('check', 12) + ' 100%'
+        : (t.learned + '/' + t.total);
+      cardsHtml +=
+        '<button type="button" class="' + cls + '" data-fp-pick-topic="' + t.id + '">' +
+          '<div class="vocab-topic-top">' +
+            '<span class="vocab-topic-name">' + escapeHtml(t.label) + '</span>' +
+            '<span class="vocab-topic-stat">' + badge + '</span>' +
+          '</div>' +
+          '<div class="vocab-topic-track"><div class="vocab-topic-fill" style="width:' + t.pct + '%"></div></div>' +
+        '</button>';
+    }
+
+    listEl.innerHTML = allBtnHtml + '<div class="vocab-topics-grid">' + cardsHtml + '</div>';
+  }
+
   function renderFreePlayModal() {
     var box = $('freeplay-body');
     if (!box) return;
+
+    if (fpTopicPickerOpen) {
+      box.innerHTML =
+        '<div class="fp-picker-head">' +
+          '<button type="button" class="btn-mini" data-fp-close-topics="1">' + Icons.svgIcon('back', 14) + ' Назад</button>' +
+          '<span class="fp-picker-title">Выберите тему слов</span>' +
+        '</div>' +
+        '<div class="vocab-search-box">' +
+          Icons.svgIcon('search', 14) +
+          '<input id="fp-topic-search" type="text" placeholder="Поиск среди 50 тем..." value="' + escapeHtml(fpTopicQuery) + '">' +
+        '</div>' +
+        '<div id="fp-topic-list" class="fp-topic-list"></div>';
+
+      renderFreePlayTopicListOnly();
+      var sInp = $('fp-topic-search');
+      if (sInp) {
+        sInp.oninput = function () {
+          fpTopicQuery = sInp.value || '';
+          renderFreePlayTopicListOnly();
+        };
+      }
+      return;
+    }
+
     var fpSt = State.getFreePlayStatus();
     var rew = State.ECONOMY.freePlayRewards[fpSelectedSize] || 8;
     var sizes = [
@@ -289,7 +378,7 @@
       { id: 'easy',   name: 'Лёгкая',    desc: 'Повседневные слова' },
       { id: 'medium', name: 'Средняя',   desc: 'Баланс и эрудиция' },
       { id: 'hard',   name: 'Сложная',   desc: 'Для знатоков слов' },
-      { id: 'mixed',  name: 'Смешанная', desc: 'Все 4 029 слов базы' }
+      { id: 'mixed',  name: 'Смешанная', desc: 'Все слова темы' }
     ];
 
     var sizesHtml = '';
@@ -314,19 +403,47 @@
         '</button>';
     }
 
+    var topicName = fpSelectedTopic ? Dict.getCategoryLabel(fpSelectedTopic) : 'Все 50 тем';
+    var topicSub = 'Случайные слова из всей базы (4 029 слов)';
+    var topicHintHtml = '';
+    if (fpSelectedTopic && Vocab && Vocab.getTopicStatsForSize) {
+      var ts = Vocab.getTopicStatsForSize(fpSelectedTopic, fpSelectedSize);
+      topicSub = ts.done
+        ? ('Собрано 100% (' + ts.total + '/' + ts.total + ' слов)')
+        : ('Открыто ' + ts.learned + ' из ' + ts.total + ' · Приоритет новым словам');
+      if (!ts.done && ts.unlearnedFit === 0 && ts.minUnlearnedLen > fpSelectedSize) {
+        topicHintHtml =
+          '<div class="fp-topic-warn">' +
+            'Все слова ≤' + fpSelectedSize + ' букв в этой теме уже открыты — выберите поле <strong>' + ts.minUnlearnedLen + '×' + ts.minUnlearnedLen + '</strong> или больше!' +
+          '</div>';
+      }
+    }
+
     var rewInfo = fpSt.rewardsLeft > 0
       ? 'Награда: <strong>+' + rew + ' ' + Icons.coinSVG(12) + '</strong> (+' + State.ECONOMY.freePlayCleanBonus + ' чисто) · С наградой сегодня: <strong>' + fpSt.rewardsLeft + '/' + fpSt.maxPerDay + '</strong>'
       : 'Дневной лимит монет выбран (' + fpSt.maxPerDay + '/' + fpSt.maxPerDay + '), но решать можно без ограничений!';
 
+    var ctaTitle = fpSelectedTopic
+      ? ('Играть: ' + escapeHtml(topicName) + ' · ' + fpSelectedSize + '×' + fpSelectedSize)
+      : ('Собрать кроссворд ' + fpSelectedSize + '×' + fpSelectedSize);
+
     box.innerHTML =
-      '<div class="wager-note">Бесконечные случайные кроссворды из всех 50 категорий базы — для разминки, удовольствия и пополнения «Словаря эрудита».</div>' +
+      '<div class="fp-section-label">Тема слов</div>' +
+      '<button type="button" class="fp-topic-trigger' + (fpSelectedTopic ? ' picked' : '') + '" data-fp-open-topics="1">' +
+        '<div class="fp-topic-trigger-left">' +
+          '<div class="fp-topic-trigger-name">' + Icons.svgIcon('books', 15) + ' ' + escapeHtml(topicName) + '</div>' +
+          '<div class="fp-topic-trigger-sub">' + topicSub + '</div>' +
+        '</div>' +
+        '<span class="fp-topic-trigger-btn">' + (fpSelectedTopic ? 'Сменить' : 'Выбрать') + '</span>' +
+      '</button>' +
+      topicHintHtml +
       '<div class="fp-section-label">Размер поля</div>' +
       '<div class="fp-size-grid">' + sizesHtml + '</div>' +
       '<div class="fp-section-label">Сложность слов</div>' +
       '<div class="fp-diff-grid">' + diffsHtml + '</div>' +
       '<div class="wager-note" style="text-align:center">' + rewInfo + '</div>' +
       '<button type="button" class="btn-cta" data-fp-start="1">' +
-        Icons.svgIcon('play', 15) + ' Собрать кроссворд ' + fpSelectedSize + '×' + fpSelectedSize +
+        Icons.svgIcon('play', 15) + ' ' + ctaTitle +
       '</button>';
   }
 
@@ -396,6 +513,11 @@
     if (qStatus && qStatus.canClaimChest) {
       alertsHtml += '<button type="button" id="btn-ceremony-chest" class="win-ach-alert">' + Icons.svgIcon('chest', 15) + ' Все 3 задания дня выполнены! Забрать +' + qStatus.reward + ' ' + Icons.coinSVG(13) + '</button>';
     }
+    var unclaimedTopics = (Vocab && Vocab.getUnclaimedTopicCount) ? Vocab.getUnclaimedTopicCount() : 0;
+    if (unclaimedTopics > 0) {
+      var tRewC = (State.ECONOMY && State.ECONOMY.topicMasterReward) || 50;
+      alertsHtml += '<button type="button" id="btn-ceremony-topic-rew" class="win-ach-alert">' + Icons.svgIcon('bookOpen', 15) + ' Тема собрана на 100%! Забрать +' + tRewC + ' ' + Icons.coinSVG(13) + '</button>';
+    }
     var unclaimedAch = Achievements ? Achievements.getUnclaimedCount() : 0;
     if (unclaimedAch > 0) {
       alertsHtml += '<button type="button" id="btn-ceremony-ach" class="win-ach-alert">' + Icons.svgIcon('award', 15) + ' Доступна награда в достижениях (' + unclaimedAch + ')</button>';
@@ -435,6 +557,14 @@
           cChestBtn.remove();
           ui.showToast('Сундук дня открыт: +' + cRes.reward + ' монет!');
         }
+      };
+    }
+    var cTopicBtn = $('btn-ceremony-topic-rew');
+    if (cTopicBtn) {
+      cTopicBtn.onclick = function () {
+        ui.closeModal('modal-ceremony');
+        ui.showScreen('home');
+        openProfile('vocab', 'topics');
       };
     }
     var cAchBtn = $('btn-ceremony-ach');
@@ -736,7 +866,7 @@
       '<button type="button" class="btn-secondary" data-replay-onboard="1">' +
         Icons.svgIcon('help', 16) + ' Показать обучение' +
       '</button>' +
-      '<div class="settings-footer">CROSSLY · v9.3</div>';
+      '<div class="settings-footer">CROSSLY · v9.4</div>';
   }
 
   // ==================== ONBOARDING (3 QUICK CARDS) ====================
@@ -813,8 +943,12 @@
   }
 
   // ==================== PROFILE MODAL (2 TABS: STATS/ACH/SHARE + ERUDITE DICTIONARY & 50 TOPICS) ====================
-  function openProfile(tab) {
+  function openProfile(tab, subFilter) {
     if (tab) activeProfileTab = tab;
+    if (subFilter) {
+      vocabFilter = subFilter;
+      if (subFilter === 'topics') vocabQuery = '';
+    }
     renderProfileModal();
     UI().openModal('modal-profile');
   }
@@ -844,9 +978,17 @@
   }
 
   function renderProfileModal() {
+    var unclAchTab = Achievements ? Achievements.getUnclaimedCount() : 0;
+    var unclTopTab = (Vocab && Vocab.getUnclaimedTopicCount) ? Vocab.getUnclaimedTopicCount() : 0;
     var tabs = document.querySelectorAll('[data-profile-tab]');
     for (var t = 0; t < tabs.length; t++) {
-      tabs[t].classList.toggle('active', tabs[t].getAttribute('data-profile-tab') === activeProfileTab);
+      var tk = tabs[t].getAttribute('data-profile-tab');
+      tabs[t].classList.toggle('active', tk === activeProfileTab);
+      if (tk === 'stats') {
+        tabs[t].innerHTML = 'Достижения' + (unclAchTab > 0 ? ' <span class="tab-count-pill">' + unclAchTab + '</span>' : '');
+      } else if (tk === 'vocab') {
+        tabs[t].innerHTML = 'Словарь эрудита' + (unclTopTab > 0 ? ' <span class="tab-count-pill">' + unclTopTab + '</span>' : '');
+      }
     }
 
     if (activeProfileTab === 'vocab') {
@@ -920,12 +1062,20 @@
 
     var activeTopicHtml = '';
     if (vocabTopicId && vocabFilter !== 'topics') {
+      var canPlayTopic = !!(Dict.CATEGORIES && Dict.CATEGORIES[vocabTopicId]);
+      var playTopicBtn = canPlayTopic
+        ? '<button type="button" class="vocab-topic-play" data-play-vocab-topic="' + vocabTopicId + '">' + Icons.svgIcon('play', 11) + ' Играть</button>'
+        : '';
       activeTopicHtml =
         '<div class="vocab-active-topic">' +
-          '<span>Тема: <strong>' + escapeHtml(vocabTopicLabel) + '</strong></span>' +
-          '<button type="button" class="vocab-topic-clear" data-clear-vocab-topic="1">' + Icons.svgIcon('close', 13) + ' Сбросить</button>' +
+          '<span class="vocab-active-topic-lbl">Тема: <strong>' + escapeHtml(vocabTopicLabel) + '</strong></span>' +
+          '<div class="vocab-active-topic-btns">' +
+            playTopicBtn +
+            '<button type="button" class="vocab-topic-clear" data-clear-vocab-topic="1">' + Icons.svgIcon('close', 13) + '</button>' +
+          '</div>' +
         '</div>';
     }
+    var unclTopFilter = (Vocab && Vocab.getUnclaimedTopicCount) ? Vocab.getUnclaimedTopicCount() : 0;
 
     var placeholder = vocabFilter === 'topics' ? 'Поиск среди 50 тем...' : 'Поиск слова или темы...';
 
@@ -943,7 +1093,7 @@
           '</div>' +
           '<div class="vocab-filter-group">' +
             '<button type="button" class="vocab-filter-btn' + (vocabFilter === 'learned' ? ' active' : '') + '" data-vocab-filter="learned">Открытые</button>' +
-            '<button type="button" class="vocab-filter-btn' + (vocabFilter === 'topics' ? ' active' : '') + '" data-vocab-filter="topics">Темы</button>' +
+            '<button type="button" class="vocab-filter-btn' + (vocabFilter === 'topics' ? ' active' : '') + (unclTopFilter > 0 ? ' has-alert' : '') + '" data-vocab-filter="topics">Темы' + (unclTopFilter > 0 ? ' +' + unclTopFilter : '') + '</button>' +
             '<button type="button" class="vocab-filter-btn' + (vocabFilter === 'all' ? ' active' : '') + '" data-vocab-filter="all">Все</button>' +
           '</div>' +
         '</div>' +
@@ -987,25 +1137,39 @@
 
     var headHtml =
       '<div class="vocab-topics-summary">' +
-        '<span>Всего категорий: <strong>' + tp.coreCount + '</strong></span>' +
         '<span>Собрано на 100%: <strong>' + tp.completedTopics + ' / ' + tp.coreCount + '</strong></span>' +
+        '<span>За тему: <strong>+' + (tp.rewardAmount || 50) + ' ' + Icons.coinSVG(12) + '</strong></span>' +
       '</div>';
 
     var cardsHtml = '';
     for (var j = 0; j < matched.length; j++) {
       var t = matched[j];
-      var cls = 'vocab-topic-card' + (t.done ? ' done' : '') + (t.isSpecial ? ' special' : '');
-      var badge = t.done
-        ? Icons.svgIcon('check', 12) + ' 100%'
-        : (t.learned + '/' + t.total);
-      cardsHtml +=
-        '<button type="button" class="' + cls + '" data-pick-vocab-topic="' + t.id + '" data-pick-vocab-label="' + escapeHtml(t.label) + '">' +
-          '<div class="vocab-topic-top">' +
-            '<span class="vocab-topic-name">' + escapeHtml(t.label) + '</span>' +
-            '<span class="vocab-topic-stat">' + badge + '</span>' +
-          '</div>' +
-          '<div class="vocab-topic-track"><div class="vocab-topic-fill" style="width:' + t.pct + '%"></div></div>' +
-        '</button>';
+      if (t.canClaimReward) {
+        cardsHtml +=
+          '<div class="vocab-topic-card ready" data-pick-vocab-topic="' + t.id + '" data-pick-vocab-label="' + escapeHtml(t.label) + '">' +
+            '<div class="vocab-topic-ready-left">' +
+              '<div class="vocab-topic-top">' +
+                '<span class="vocab-topic-name">' + Icons.svgIcon('crown', 13) + ' ' + escapeHtml(t.label) + '</span>' +
+                '<span class="vocab-topic-stat">100% (' + t.total + '/' + t.total + ')</span>' +
+              '</div>' +
+              '<div class="vocab-topic-track"><div class="vocab-topic-fill" style="width:100%"></div></div>' +
+            '</div>' +
+            '<button type="button" class="btn-mini primary" data-claim-topic-rew="' + t.id + '">+' + t.reward + ' ' + Icons.coinSVG(13) + '</button>' +
+          '</div>';
+      } else {
+        var cls = 'vocab-topic-card' + (t.done ? ' done' : '') + (t.isSpecial ? ' special' : '');
+        var badge = t.done
+          ? (Icons.svgIcon(t.rewardClaimed ? 'crown' : 'check', 12) + ' 100%')
+          : (t.learned + '/' + t.total);
+        cardsHtml +=
+          '<button type="button" class="' + cls + '" data-pick-vocab-topic="' + t.id + '" data-pick-vocab-label="' + escapeHtml(t.label) + '">' +
+            '<div class="vocab-topic-top">' +
+              '<span class="vocab-topic-name">' + escapeHtml(t.label) + '</span>' +
+              '<span class="vocab-topic-stat">' + badge + '</span>' +
+            '</div>' +
+            '<div class="vocab-topic-track"><div class="vocab-topic-fill" style="width:' + t.pct + '%"></div></div>' +
+          '</button>';
+      }
     }
 
     listEl.innerHTML = headHtml + '<div class="vocab-topics-grid">' + cardsHtml + '</div>';
@@ -1307,6 +1471,7 @@
         '<button type="button" class="admin-btn" data-adm="resetQuests">Сброс заданий дня</button>' +
         '<button type="button" class="admin-btn" data-adm="testDuel">Тест дуэли (вход)</button>' +
         '<button type="button" class="admin-btn" data-adm="testCeremony">Тест церемонии этапа</button>' +
+        '<button type="button" class="admin-btn" data-adm="testTopic100">Тест темы 100%</button>' +
         '<button type="button" class="admin-btn" data-adm="resetHome">Сброс ярлыка</button>' +
         '<button type="button" class="admin-btn" data-adm="resetAch">Сбросить достижения</button>' +
         '<button type="button" class="admin-btn" data-adm="showOnboard">Показать обучение</button>' +
@@ -1428,11 +1593,25 @@
       State.resetHomeScreenForTest();
       ui.renderHomeBanner();
       ui.showToast('Статус ярлыка сброшен');
+    } else if (act === 'testTopic100') {
+      var testCid = 'insects';
+      var arr = (Dict.CATEGORIES && Dict.CATEGORIES[testCid]) ? Dict.CATEGORIES[testCid] : [];
+      var wordsToAdd = [];
+      for (var ti = 0; ti < arr.length; ti++) {
+        if (arr[ti] && arr[ti].w) wordsToAdd.push(arr[ti].w);
+      }
+      if (Vocab) Vocab.recordWords(wordsToAdd);
+      if (State.resetTopicRewardsForTest) State.resetTopicRewardsForTest();
+      ui.updateProfileBadge();
+      ui.closeModal('modal-admin');
+      openProfile('vocab', 'topics');
+      ui.showToast('Тема «Насекомые» открыта на 100%! Можно забрать +50', 2600);
     } else if (act === 'resetAch') {
       s.claimedAchievements = [];
-      State.save();
+      if (State.resetTopicRewardsForTest) State.resetTopicRewardsForTest();
+      else State.save();
       ui.updateProfileBadge();
-      ui.showToast('Полученные достижения сброшены');
+      ui.showToast('Достижения и награды тем сброшены');
     } else if (act === 'showOnboard') {
       State.setOnboardingSeen(false);
       ui.closeModal('modal-admin');
@@ -1538,8 +1717,37 @@
       }
     });
 
-    // Free Play Modal
+    // Free Play Modal (Size + Difficulty + 50 Topics Picker)
     $('freeplay-body').addEventListener('click', function (e) {
+      if (e.target.closest('[data-fp-open-topics]')) {
+        fpTopicPickerOpen = true;
+        fpTopicQuery = '';
+        ui.haptic('light');
+        renderFreePlayModal();
+        return;
+      }
+      if (e.target.closest('[data-fp-close-topics]')) {
+        fpTopicPickerOpen = false;
+        fpTopicQuery = '';
+        ui.haptic('light');
+        renderFreePlayModal();
+        return;
+      }
+      var pickTopic = e.target.closest('[data-fp-pick-topic]');
+      if (pickTopic) {
+        fpSelectedTopic = pickTopic.getAttribute('data-fp-pick-topic') || '';
+        fpTopicPickerOpen = false;
+        fpTopicQuery = '';
+        if (fpSelectedTopic && Vocab && Vocab.getTopicStatsForSize) {
+          var tsPick = Vocab.getTopicStatsForSize(fpSelectedTopic, fpSelectedSize);
+          if (!tsPick.done && tsPick.unlearnedFit === 0 && tsPick.minUnlearnedLen > fpSelectedSize) {
+            fpSelectedSize = Math.min(10, tsPick.minUnlearnedLen);
+          }
+        }
+        ui.haptic('light');
+        renderFreePlayModal();
+        return;
+      }
       var szBtn = e.target.closest('[data-fp-size]');
       if (szBtn) {
         fpSelectedSize = Number(szBtn.getAttribute('data-fp-size')) || 7;
@@ -1557,7 +1765,7 @@
       if (e.target.closest('[data-fp-start]')) {
         ui.closeModal('modal-freeplay');
         ui.setReturnScreen('home');
-        Game().openFreePlay(fpSelectedSize, fpSelectedDiff);
+        Game().openFreePlay(fpSelectedSize, fpSelectedDiff, fpSelectedTopic);
       }
     });
 
@@ -1692,6 +1900,30 @@
         renderVocabTab();
         return;
       }
+      var claimTopicBtn = e.target.closest('[data-claim-topic-rew]');
+      if (claimTopicBtn) {
+        e.stopPropagation();
+        var cidClaim = claimTopicBtn.getAttribute('data-claim-topic-rew');
+        var tRes = State.claimTopicReward(cidClaim);
+        if (tRes.ok) {
+          var tLbl = Dict.getCategoryLabel(cidClaim);
+          ui.haptic('ok');
+          ui.playSfx('playCoin');
+          ui.updateCoinDisplays('pop', claimTopicBtn);
+          ui.triggerMascotWink('Тема собрана на 100%!');
+          ui.updateProfileBadge();
+          renderProfileModal();
+          ui.showToast('Тема «' + tLbl + '» на 100%: +' + tRes.reward + ' монет!', 2800);
+        }
+        return;
+      }
+      var playTopicBtn = e.target.closest('[data-play-vocab-topic]');
+      if (playTopicBtn) {
+        var cidPlay = playTopicBtn.getAttribute('data-play-vocab-topic');
+        ui.closeModal('modal-profile');
+        openFreePlayForTopic(cidPlay);
+        return;
+      }
       var topicBtn = e.target.closest('[data-pick-vocab-topic]');
       if (topicBtn) {
         vocabTopicId = topicBtn.getAttribute('data-pick-vocab-topic') || '';
@@ -1819,6 +2051,7 @@
     renderQuestsModal: renderQuestsModal,
     renderDailyPuzzleCard: renderDailyPuzzleCard,
     renderFreePlayModal: renderFreePlayModal,
+    openFreePlayForTopic: openFreePlayForTopic,
     openCeremonyModal: openCeremonyModal,
     renderArchiveModal: renderArchiveModal,
     renderDuelModal: renderDuelModal,

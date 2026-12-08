@@ -431,6 +431,8 @@
       isFreePlay: !!meta.isFreePlay,
       freePlayDiff: meta.freePlayDiff || '',
       freePlayLabel: meta.freePlayLabel || '',
+      freePlayTopic: meta.freePlayTopic || '',
+      freePlayTopicLabel: meta.freePlayTopicLabel || '',
       goldenCell: goldenCell,
       grid: grid,
       words: words,
@@ -464,7 +466,7 @@
     return 1.5 + (profile.minDiff - d);
   }
 
-  function runLayoutEngine(sz, target, baseSeed, isThematic, poolOrCats, excludeSet, maxAttempts, diffProfile) {
+  function runLayoutEngine(sz, target, baseSeed, isThematic, poolOrCats, excludeSet, maxAttempts, diffProfile, preferUnlearnedMap) {
     var best = null;
     var attempts = maxAttempts || 20;
     var quotas = computeDiffQuotas(target, diffProfile);
@@ -486,9 +488,17 @@
           if (tw && tw.w && tw.w.length <= sz) cand.push(tw);
         }
         shuffleInPlace(cand, rng);
-        if (diffProfile) {
+        if (preferUnlearnedMap || diffProfile) {
           cand.sort(function (a, b) {
-            return diffPriorityRank(a.d, diffProfile) - diffPriorityRank(b.d, diffProfile);
+            if (preferUnlearnedMap) {
+              var aKnown = preferUnlearnedMap[a.w] ? 1 : 0;
+              var bKnown = preferUnlearnedMap[b.w] ? 1 : 0;
+              if (aKnown !== bKnown) return aKnown - bKnown;
+            }
+            if (diffProfile) {
+              return diffPriorityRank(a.d, diffProfile) - diffPriorityRank(b.d, diffProfile);
+            }
+            return 0;
           });
         }
       } else {
@@ -641,11 +651,17 @@
             if ((placed[di].diff || 2) > diffProfile.maxDiff) overMax++;
           }
         }
-        var totalQuality = placed.length * 20 + quotaHit * 3 - overMax * 10;
+        var unlearnedHit = 0;
+        if (preferUnlearnedMap) {
+          for (var ui = 0; ui < placed.length; ui++) {
+            if (!preferUnlearnedMap[placed[ui].word]) unlearnedHit++;
+          }
+        }
+        var totalQuality = placed.length * 20 + quotaHit * 3 + unlearnedHit * 5 - overMax * 10;
         if (!best || totalQuality > best.quality) {
           best = { grid: grid, placed: placed, quality: totalQuality };
         }
-        if (placed.length >= target && quotaHit >= target && overMax === 0) break;
+        if (!preferUnlearnedMap && placed.length >= target && quotaHit >= target && overMax === 0) break;
       }
     }
 
@@ -866,7 +882,7 @@
     );
   }
 
-  function buildFreePlayPuzzle(size, diffKey, seedOverride) {
+  function buildFreePlayPuzzle(size, diffKey, seedOverride, topicId) {
     var Dict = window.CROSSLY.Dict;
     var sz = Math.max(5, Math.min(10, Math.floor(Number(size) || 7)));
     var dk = FREEPLAY_DIFF_PROFILES[diffKey] ? diffKey : 'mixed';
@@ -876,7 +892,21 @@
       ? seedOverride
       : ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
     var seed = (rawSeed >>> 0) || 24681357;
-    var res = runLayoutEngine(sz, target, seed, false, Dict.CATEGORIES, {}, 24, profile);
+
+    var chosenTopic = (topicId && topicId !== 'all' && Dict.CATEGORIES[topicId] && Dict.CATEGORIES[topicId].length > 0)
+      ? topicId
+      : '';
+    var topicLabel = chosenTopic ? Dict.getCategoryLabel(chosenTopic) : '';
+    var res;
+
+    if (chosenTopic) {
+      var Vocab = window.CROSSLY.Vocab;
+      var learnedMap = (Vocab && typeof Vocab.getLearnedMap === 'function') ? Vocab.getLearnedMap() : null;
+      res = runLayoutEngine(sz, target, seed, true, Dict.CATEGORIES[chosenTopic], {}, 28, profile, learnedMap);
+    } else {
+      res = runLayoutEngine(sz, target, seed, false, Dict.CATEGORIES, {}, 24, profile);
+    }
+
     return finalizePuzzle(
       {
         level: 0,
@@ -887,7 +917,9 @@
         isDuel: false,
         isFreePlay: true,
         freePlayDiff: dk,
-        freePlayLabel: profile.label
+        freePlayLabel: profile.label,
+        freePlayTopic: chosenTopic,
+        freePlayTopicLabel: topicLabel
       },
       sz,
       res.grid,

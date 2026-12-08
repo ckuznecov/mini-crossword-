@@ -53,7 +53,8 @@
     comboMilestones: { 3: 3, 5: 5, 7: 8, 10: 12 },
     freePlayRewards: { 5: 5, 6: 7, 7: 9, 8: 12, 9: 15, 10: 18 },
     freePlayCleanBonus: 4,
-    freePlayMaxRewardsPerDay: 8
+    freePlayMaxRewardsPerDay: 8,
+    topicMasterReward: 50
   };
 
   var SHOP = {
@@ -232,6 +233,7 @@
       },
       claimedAchievements: [],
       claimedStageCeremonies: [],
+      topicRewardBits: [0, 0],
       freePlay: {
         date: '',
         rewardsToday: 0,
@@ -379,6 +381,9 @@
       },
       claimedAchievements: uniqStrings(raw.claimedAchievements, []),
       claimedStageCeremonies: uniqSortedNums(raw.claimedStageCeremonies),
+      topicRewardBits: Array.isArray(raw.topicRewardBits)
+        ? [((Number(raw.topicRewardBits[0]) >>> 0) || 0), ((Number(raw.topicRewardBits[1]) >>> 0) || 0)]
+        : [0, 0],
       freePlay: {
         date: typeof rawFP.date === 'string' ? rawFP.date : '',
         rewardsToday: Math.min(ECONOMY.freePlayMaxRewardsPerDay, nonNegInt(rawFP.rewardsToday, 0)),
@@ -461,6 +466,10 @@
         merged.ownedFonts = uniqStrings(merged.ownedFonts, remote.ownedFonts);
         merged.claimedAchievements = uniqStrings(merged.claimedAchievements, remote.claimedAchievements);
         merged.claimedStageCeremonies = uniqSortedNums(merged.claimedStageCeremonies.concat(remote.claimedStageCeremonies));
+        merged.topicRewardBits = [
+          ((merged.topicRewardBits[0] | remote.topicRewardBits[0]) >>> 0),
+          ((merged.topicRewardBits[1] | remote.topicRewardBits[1]) >>> 0)
+        ];
         merged.freePlay.totalSolved = Math.max(merged.freePlay.totalSolved, remote.freePlay.totalSolved);
         merged.archiveUnlocked = uniqStrings(merged.archiveUnlocked, remote.archiveUnlocked).slice(-35);
         merged.duel.beatenIds = uniqStrings(merged.duel.beatenIds, remote.duel.beatenIds).slice(-25);
@@ -801,6 +810,48 @@
       totalEarned: totalEarned,
       rewardsLeft: Math.max(0, ECONOMY.freePlayMaxRewardsPerDay - data.freePlay.rewardsToday)
     };
+  }
+
+  // ==================== 100% TOPIC COMPLETION REWARDS (64-BIT COMPACT MASK) ====================
+  function getTopicBitIndex(topicId) {
+    var Dict = window.CROSSLY.Dict;
+    if (!Dict || !Array.isArray(Dict.CATEGORY_IDS)) return -1;
+    var idx = Dict.CATEGORY_IDS.indexOf(topicId);
+    return (idx >= 0 && idx < 64) ? idx : -1;
+  }
+
+  function isTopicRewardClaimed(topicId) {
+    var idx = getTopicBitIndex(topicId);
+    if (idx < 0) return false;
+    var bits = data.topicRewardBits || [0, 0];
+    var wordIdx = idx >> 5;
+    var mask = (1 << (idx & 31)) >>> 0;
+    return ((bits[wordIdx] >>> 0) & mask) !== 0;
+  }
+
+  function claimTopicReward(topicId) {
+    var idx = getTopicBitIndex(topicId);
+    if (idx < 0) return { ok: false, reason: 'invalid' };
+    if (isTopicRewardClaimed(topicId)) return { ok: false, reason: 'claimed' };
+    var Vocab = window.CROSSLY.Vocab;
+    if (!Vocab || typeof Vocab.isTopicCompleted !== 'function' || !Vocab.isTopicCompleted(topicId)) {
+      return { ok: false, reason: 'incomplete' };
+    }
+    if (!Array.isArray(data.topicRewardBits) || data.topicRewardBits.length < 2) {
+      data.topicRewardBits = [0, 0];
+    }
+    var wordIdx = idx >> 5;
+    var mask = (1 << (idx & 31)) >>> 0;
+    data.topicRewardBits[wordIdx] = ((data.topicRewardBits[wordIdx] >>> 0) | mask) >>> 0;
+    var reward = ECONOMY.topicMasterReward || 50;
+    data.coins += reward;
+    save();
+    return { ok: true, reward: reward };
+  }
+
+  function resetTopicRewardsForTest() {
+    data.topicRewardBits = [0, 0];
+    save();
   }
 
   // ==================== DAILY PUZZLE & ARCHIVE (21 DAYS) ====================
@@ -1325,6 +1376,9 @@
     recordComboBonus: recordComboBonus,
     getFreePlayStatus: getFreePlayStatus,
     recordFreePlayWin: recordFreePlayWin,
+    isTopicRewardClaimed: isTopicRewardClaimed,
+    claimTopicReward: claimTopicReward,
+    resetTopicRewardsForTest: resetTopicRewardsForTest,
     processStartParam: processStartParam,
     getInviteStatus: getInviteStatus,
     claimInviteSendBonus: claimInviteSendBonus,

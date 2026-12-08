@@ -362,8 +362,8 @@
     startPuzzle(Generator.buildDailyPuzzle(dp.dateKey, false));
   }
 
-  function openFreePlay(size, diffKey) {
-    startPuzzle(Generator.buildFreePlayPuzzle(size, diffKey));
+  function openFreePlay(size, diffKey, topicId) {
+    startPuzzle(Generator.buildFreePlayPuzzle(size, diffKey, undefined, topicId));
   }
 
   function startWager(tierId) {
@@ -487,7 +487,8 @@
     } else if (puzzle.isArchive) {
       pill.innerHTML = Icons.svgIcon('archive', 14) + ' ' + State.formatDateShort(puzzle.dailyDate) + ' · <span id="game-mode-timer">' + ui.formatMS(modeElapsedSec) + '</span>';
     } else if (puzzle.isFreePlay) {
-      pill.innerHTML = Icons.svgIcon('shuffle', 14) + ' Свободная · ' + sz + '×' + sz;
+      var fpTitle = puzzle.freePlayTopicLabel ? puzzle.freePlayTopicLabel : 'Свободная';
+      pill.innerHTML = Icons.svgIcon('shuffle', 14) + ' ' + fpTitle + ' · ' + sz + '×' + sz;
     } else if (puzzle.isThematic && puzzle.theme) {
       pill.innerHTML = Icons.svgIcon(puzzle.theme.icon, 14) + ' Тема: ' + puzzle.theme.fullTitle;
     } else {
@@ -1141,7 +1142,9 @@
       var fpRes = State.recordFreePlayWin(currentPuzzle.size, usedHint, levelErrors);
       earnedNow = fpRes.totalEarned;
       titleText = 'Кроссворд решён!';
-      subText = 'Свободная игра · ' + currentPuzzle.size + '×' + currentPuzzle.size + ' · ' + currentPuzzle.freePlayLabel;
+      subText = currentPuzzle.freePlayTopicLabel
+        ? ('Тема: ' + currentPuzzle.freePlayTopicLabel + ' · ' + currentPuzzle.size + '×' + currentPuzzle.size)
+        : ('Свободная игра · ' + currentPuzzle.size + '×' + currentPuzzle.size + ' · ' + currentPuzzle.freePlayLabel);
 
       if (fpRes.totalEarned > 0) {
         rowsHtml += '<div class="reward-row"><span>За прохождение</span><span class="reward-val">+' + fpRes.baseCoins + ' ' + Icons.coinSVG(15) + '</span></div>';
@@ -1151,10 +1154,24 @@
       } else {
         rowsHtml += '<div class="reward-row"><span>Режим тренировки</span><span class="reward-val">Отлично!</span></div>';
       }
+      if (currentPuzzle.freePlayTopic && Vocab && Vocab.getTopicStatsForSize) {
+        var tSt = Vocab.getTopicStatsForSize(currentPuzzle.freePlayTopic, currentPuzzle.size);
+        var tVal = tSt.done
+          ? (Icons.svgIcon('check', 13) + ' 100% (' + tSt.total + '/' + tSt.total + ')')
+          : (tSt.learned + ' / ' + tSt.total);
+        rowsHtml += '<div class="reward-row"><span>Словарь · ' + currentPuzzle.freePlayTopicLabel + '</span><span class="reward-val">' + tVal + '</span></div>';
+      }
       if (maxComboInPuzzle >= 3) {
         rowsHtml += '<div class="reward-row"><span>Лучшее комбо</span><span class="reward-val">' + Icons.svgIcon('zap', 13) + ' ×' + maxComboInPuzzle + '</span></div>';
       }
-      nextBtnHtml = '<button type="button" id="btn-win-fp-again" class="btn-cta">' + Icons.svgIcon('shuffle', 15) + ' Ещё кроссворд ' + currentPuzzle.size + '×' + currentPuzzle.size + '</button>';
+      var nextFpSize = currentPuzzle.size;
+      if (currentPuzzle.freePlayTopic && Vocab && Vocab.getTopicStatsForSize) {
+        var nextTs = Vocab.getTopicStatsForSize(currentPuzzle.freePlayTopic, nextFpSize);
+        if (!nextTs.done && nextTs.unlearnedFit === 0 && nextTs.minUnlearnedLen > nextFpSize) {
+          nextFpSize = Math.min(10, nextTs.minUnlearnedLen);
+        }
+      }
+      nextBtnHtml = '<button type="button" id="btn-win-fp-again" class="btn-cta" data-next-fp-size="' + nextFpSize + '">' + Icons.svgIcon('shuffle', 15) + ' Ещё кроссворд ' + nextFpSize + '×' + nextFpSize + '</button>';
     } else if (currentPuzzle.isDuel) {
       var mySec = Math.max(1, modeElapsedSec);
       var isIncoming = currentPuzzle.duelTargetSec > 0;
@@ -1252,6 +1269,11 @@
     if (qStatus && qStatus.canClaimChest) {
       alertsHtml += '<button type="button" id="btn-win-chest" class="win-ach-alert">' + Icons.svgIcon('chest', 15) + ' Все 3 задания дня выполнены! Забрать +' + qStatus.reward + ' ' + Icons.coinSVG(13) + '</button>';
     }
+    var unclaimedTopics = (Vocab && Vocab.getUnclaimedTopicCount) ? Vocab.getUnclaimedTopicCount() : 0;
+    if (unclaimedTopics > 0) {
+      var tRew = (State.ECONOMY && State.ECONOMY.topicMasterReward) || 50;
+      alertsHtml += '<button type="button" id="btn-win-topic-rew" class="win-ach-alert">' + Icons.svgIcon('bookOpen', 15) + ' Тема собрана на 100%! Забрать +' + tRew + ' ' + Icons.coinSVG(13) + '</button>';
+    }
     var unclaimedAch = Achievements.getUnclaimedCount();
     if (unclaimedAch > 0) {
       alertsHtml += '<button type="button" id="btn-win-ach" class="win-ach-alert">' + Icons.svgIcon('award', 15) + ' Доступна награда в достижениях (' + unclaimedAch + ')</button>';
@@ -1307,6 +1329,14 @@
         }
       };
     }
+    var topicRewBtn = $('btn-win-topic-rew');
+    if (topicRewBtn) {
+      topicRewBtn.onclick = function () {
+        ui.closeModal('modal-win');
+        ui.showScreen('home');
+        modals.openProfile('vocab', 'topics');
+      };
+    }
     var achBtn = $('btn-win-ach');
     if (achBtn) {
       achBtn.onclick = function () {
@@ -1342,10 +1372,12 @@
     var fpAgainBtn = $('btn-win-fp-again');
     if (fpAgainBtn) {
       fpAgainBtn.onclick = function () {
-        var szNext = currentPuzzle.size;
+        var szAttr = Number(fpAgainBtn.getAttribute('data-next-fp-size'));
+        var szNext = (szAttr >= 5 && szAttr <= 10) ? szAttr : currentPuzzle.size;
         var diffNext = currentPuzzle.freePlayDiff || 'mixed';
+        var topicNext = currentPuzzle.freePlayTopic || '';
         ui.closeModal('modal-win');
-        openFreePlay(szNext, diffNext);
+        openFreePlay(szNext, diffNext, topicNext);
       };
     }
     var againBtn = $('btn-win-again');

@@ -127,8 +127,10 @@
 
   function updateProfileBadge() {
     var dot = $('profile-dot');
-    if (!dot || !Achievements) return;
-    dot.classList.toggle('show', Achievements.getUnclaimedCount() > 0);
+    if (!dot) return;
+    var achCount = (Achievements && typeof Achievements.getUnclaimedCount === 'function') ? Achievements.getUnclaimedCount() : 0;
+    var topCount = (Vocab && typeof Vocab.getUnclaimedTopicCount === 'function') ? Vocab.getUnclaimedTopicCount() : 0;
+    dot.classList.toggle('show', (achCount + topCount) > 0);
   }
 
   // ==================== SPLASH SCREEN ====================
