@@ -1,27 +1,27 @@
 'use strict';
 
-var CACHE_NAME = 'crossly-static-v9.4';
+var CACHE_NAME = 'crossly-static-v9.5';
 var CORE_ASSETS = [
   './',
   './index.html',
-  './style.css?v=18',
+  './style.css?v=19',
   './manifest.json?v=14',
   './js/platform.js?v=13',
   './js/icons.js?v=11',
-  './js/mascot.js?v=15',
+  './js/mascot.js?v=19',
   './js/dict.js?v=16',
   './js/dict_pack1.js?v=8',
   './js/dict_pack2.js?v=16',
   './js/dict_pack3.js?v=10',
   './js/generator.js?v=18',
-  './js/state.js?v=18',
+  './js/state.js?v=19',
   './js/audio.js?v=11',
-  './js/achievements.js?v=15',
+  './js/achievements.js?v=19',
   './js/quests.js?v=18',
-  './js/fx.js?v=7',
-  './js/modals.js?v=18',
+  './js/fx.js?v=19',
+  './js/modals.js?v=19',
   './js/game.js?v=18',
-  './js/app.js?v=18'
+  './js/app.js?v=19'
 ];
 
 self.addEventListener('install', function (event) {
